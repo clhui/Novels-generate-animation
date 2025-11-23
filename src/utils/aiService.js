@@ -319,6 +319,10 @@ ${content}
         case 'openai':
           console.log('🎨 调用OpenAI文生图方法');
           return await this.generateImageWithOpenAI(prompt, config, options);
+        case 'ComfyUI':
+        case 'comfyui':
+          console.log('🎨 调用ComfyUI文生图方法');
+          return await this.generateImageWithComfyUI(prompt, config, options);
         default:
           throw new Error(`❌ 不支持的文生图模型类型: ${config.modelType}`);
       }
@@ -505,6 +509,71 @@ ${content}
   }
 
   /**
+   * 使用ComfyUI进行图片生成（文生图）
+   */
+  static async generateImageWithComfyUI(prompt, config, options = {}) {
+    try {
+      console.log('📝 调用ComfyUI文生图 API...');
+      
+      const comfyUIUrl = config.endpoint || 'http://127.0.0.1:8188';
+      const workflowTemplate = config.workflowTemplate || options.workflowTemplate;
+      const nodeMapping = config.nodeMapping || options.nodeMapping || {};
+      
+      if (!workflowTemplate) {
+        throw new Error('❌ 未提供工作流模板，无法生成图片');
+      }
+      
+      // 导入 ComfyUITaskService
+      const { ComfyUITaskService } = require('./comfyuiTaskService');
+      
+      // 使用公用的任务执行流程
+      const result = await ComfyUITaskService.executeTask({
+        comfyuiUrl: comfyUIUrl,
+        scenarioType: 'text2image',
+        nodeMapping: nodeMapping,
+        workflowTemplate: workflowTemplate,
+        params: {
+          prompt: prompt,
+          ...options  // 支持 negative_prompt, steps, cfg_scale 等参数
+        }
+      });
+      
+      // 从输出中提取图片
+      if (!result.outputs) {
+        throw new Error('❌ ComfyUI 返回的结果不包含输出数据');
+      }
+      
+      const imageFiles = ComfyUITaskService.extractOutputFiles(result.outputs, 'text2image', comfyUIUrl);
+      
+      if (!imageFiles.images || imageFiles.images.length === 0) {
+        throw new Error('❌ 工作流未生成任何图片');
+      }
+      
+      const imageUrl = imageFiles.images[0].url;
+      
+      if (!imageUrl) {
+        throw new Error('❌ 图片输出中不包含有效的 URL');
+      }
+      
+      console.log(`📥 从 ComfyUI 下载生成的图片`);
+      const axios = require('axios');
+      const imageResponse = await axios.get(imageUrl, {
+        responseType: 'arraybuffer',
+        timeout: 30000
+      });
+      
+      console.log(`✅ 图片下载成功，大小: ${imageResponse.data.length} 字节`);
+      return Buffer.from(imageResponse.data);
+      
+    } catch (error) {
+      console.error('❌ ComfyUI文生图失败:', error.message);
+      throw error;
+    }
+  }
+
+  // ... existing code ...
+
+  /**
    * 生成音频
    */
   static async generateAudioFromPrompt(prompt, options = {}) {
@@ -537,10 +606,13 @@ ${content}
         case 'openai':
           console.log('🎤 调用OpenAI TTS方法');
           return await this.generateAudioWithOpenAI(prompt, config, options);
+        case 'ComfyUI':
+        case 'comfyui':
+          console.log('🎤 调用ComfyUI TTS方法');
+          return await this.generateAudioWithComfyUI(prompt, config, options);
         default:
           throw new Error(`❌ 不支持的音频模型类型: ${config.modelType}`);
       }
-      
     } catch (error) {
       console.error('❌ 音频生成失败:', error.message);
       throw error;
@@ -651,11 +723,9 @@ ${content}
         return Buffer.from(audioResponse.data);
       }
       
-      // 降级方案：返回模拟音频数据（用于测试）
+    // 返回模拟的MP3文件（用于测试）
       console.warn('⚠️ 未能从API获取有效的音频数据，返回模拟数据');
       return Buffer.from([0xFF, 0xFB, 0x90, 0x00]); // MP3文件头
-      
-      
     } catch (error) {
       console.error('❌ 阿里云TTS失败:', error.message);
       throw error;
@@ -691,6 +761,189 @@ ${content}
       
     } catch (error) {
       console.error('❌ OpenAI TTS失败:', error.message);
+      throw error;
+    }
+  }
+
+  /**
+   * 使用ComfyUI进行音频生成 (TTS)
+   */
+  static async generateAudioWithComfyUI(prompt, config, options = {}) {
+    try {
+      console.log('📝 调用ComfyUI TTS API...');
+      
+      // TODO: 实现ComfyUI TTS生成逻辑
+      // 这里应该调用ComfyUI的文生语音工作流
+      console.warn('⚠️ ComfyUI TTS功能待实现，暂时返回模拟数据');
+      
+      // 返回模拟的MP3文件
+      return Buffer.from([0xFF, 0xFB, 0x90, 0x00]);
+    } catch (error) {
+      console.error('❌ ComfyUI TTS失败:', error.message);
+      throw error;
+    }
+  }
+
+  /**
+   * 生成音乐
+   * @param {string} prompt - 音乐描述提示词
+   * @param {object} options - 生成选项
+   * @returns {Buffer} 音乐二进制数据
+   */
+  static async generateMusicFromPrompt(prompt, options = {}) {
+    try {
+      console.log('🎵 生成音乐:', prompt.substring(0, 50));
+      
+      const { ApiConfigDAO } = require('../db/apiConfig');
+      
+      // 获取指定的API配置
+      let config = null;
+      if (options.configId) {
+        config = ApiConfigDAO.findById(options.configId);
+      }
+      
+      if (!config || !config.enabled) {
+        throw new Error('❌ 未找到可用的音乐生成API配置，请先配置文生音乐API');
+      }
+      
+      console.log(`✅ 使用配置: ${config.name} (${config.modelType} - ${config.modelName})`);
+      
+      // 根据模型类型调用不同的方法
+      switch (config.modelType) {
+        case 'ComfyUI':
+        case 'comfyui':
+          console.log('🎶 调用ComfyUI音乐生成方法');
+          return await this.generateMusicWithComfyUI(prompt, config, options);
+        case '阿里云':
+        case '阿里':
+        case 'alibaba':
+        case 'aliyun':
+          console.log('🎶 调用阿里云音乐生成方法');
+          return await this.generateMusicWithAlibaba(prompt, config, options);
+        default:
+          console.warn(`⚠️ 不支持的音乐模型: ${config.modelType}，使用模拟数据`);
+          // 返回模拟的MP3文件
+          return Buffer.from([0xFF, 0xFB, 0x90, 0x00]);
+      }
+      
+    } catch (error) {
+      console.error('❌ 音乐生成失败:', error.message);
+      throw error;
+    }
+  }
+
+  /**
+   * 使用ComfyUI生成音乐
+   */
+  static async generateMusicWithComfyUI(prompt, config, options = {}) {
+    try {
+      console.log('📝 调用ComfyUI文生音乐API...');
+      // TODO: 实现ComfyUI音乐生成逻辑
+      // 这里应该调用ComfyUI的文生音乐工作流
+      console.warn('⚠️ ComfyUI音乐生成功能待实现');
+      return Buffer.from([0xFF, 0xFB, 0x90, 0x00]);
+    } catch (error) {
+      console.error('❌ ComfyUI音乐生成失败:', error.message);
+      throw error;
+    }
+  }
+
+  /**
+   * 使用阿里云生成音乐
+   */
+  static async generateMusicWithAlibaba(prompt, config, options = {}) {
+    const axios = require('axios');
+    
+    try {
+      console.log('📝 调用阿里云文生音乐API...');
+      // TODO: 实现阿里云音乐生成逻辑
+      // 这里应该调用阿里云的文生音乐API
+      console.warn('⚠️ 阿里云音乐生成功能待实现');
+      return Buffer.from([0xFF, 0xFB, 0x90, 0x00]);
+    } catch (error) {
+      console.error('❌ 阿里云音乐生成失败:', error.message);
+      throw error;
+    }
+  }
+
+  /**
+   * 生成音效
+   * @param {string} prompt - 音效描述提示词
+   * @param {object} options - 生成选项
+   * @returns {Buffer} 音效二进制数据
+   */
+  static async generateSoundFromPrompt(prompt, options = {}) {
+    try {
+      console.log('🔊 生成音效:', prompt.substring(0, 50));
+      
+      const { ApiConfigDAO } = require('../db/apiConfig');
+      
+      // 获取指定的API配置
+      let config = null;
+      if (options.configId) {
+        config = ApiConfigDAO.findById(options.configId);
+      }
+      
+      if (!config || !config.enabled) {
+        throw new Error('❌ 未找到可用的音效生成API配置，请先配置文生音效API');
+      }
+      
+      console.log(`✅ 使用配置: ${config.name} (${config.modelType} - ${config.modelName})`);
+      
+      // 根据模型类型调用不同的方法
+      switch (config.modelType) {
+        case 'ComfyUI':
+        case 'comfyui':
+          console.log('🎵 调用ComfyUI音效生成方法');
+          return await this.generateSoundWithComfyUI(prompt, config, options);
+        case '阿里云':
+        case '阿里':
+        case 'alibaba':
+        case 'aliyun':
+          console.log('🎵 调用阿里云音效生成方法');
+          return await this.generateSoundWithAlibaba(prompt, config, options);
+        default:
+          console.warn(`⚠️ 不支持的音效模型: ${config.modelType}，使用模拟数据`);
+          // 返回模拟的MP3文件
+          return Buffer.from([0xFF, 0xFB, 0x90, 0x00]);
+      }
+      
+    } catch (error) {
+      console.error('❌ 音效生成失败:', error.message);
+      throw error;
+    }
+  }
+
+  /**
+   * 使用ComfyUI生成音效
+   */
+  static async generateSoundWithComfyUI(prompt, config, options = {}) {
+    try {
+      console.log('📝 调用ComfyUI文生音效API...');
+      // TODO: 实现ComfyUI音效生成逻辑
+      // 这里应该调用ComfyUI的文生音效工作流
+      console.warn('⚠️ ComfyUI音效生成功能待实现');
+      return Buffer.from([0xFF, 0xFB, 0x90, 0x00]);
+    } catch (error) {
+      console.error('❌ ComfyUI音效生成失败:', error.message);
+      throw error;
+    }
+  }
+
+  /**
+   * 使用阿里云生成音效
+   */
+  static async generateSoundWithAlibaba(prompt, config, options = {}) {
+    const axios = require('axios');
+    
+    try {
+      console.log('📝 调用阿里云文生音效API...');
+      // TODO: 实现阿里云音效生成逻辑
+      // 这里应该调用阿里云的文生音效API
+      console.warn('⚠️ 阿里云音效生成功能待实现');
+      return Buffer.from([0xFF, 0xFB, 0x90, 0x00]);
+    } catch (error) {
+      console.error('❌ 阿里云音效生成失败:', error.message);
       throw error;
     }
   }

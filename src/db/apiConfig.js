@@ -2,33 +2,115 @@ const db = require('./sqlite');
 
 // 创建 API 配置表
 const initApiConfigTable = () => {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS api_configs (
-      id TEXT PRIMARY KEY,
-      name TEXT NOT NULL,
-      api_type TEXT NOT NULL,
-      model_type TEXT NOT NULL,
-      vendor TEXT,                       -- 新增：厂商名称（阿里云、OpenAI等）
-      model_series TEXT,                 -- 新增：模型系列（qwen、gpt、claude等）
-      category TEXT,                     -- 新增：细分类（voice、music、sound等）
-      endpoint TEXT NOT NULL,
-      api_key TEXT NOT NULL,
-      secret_key TEXT,
-      extra_config TEXT,
-      enabled INTEGER DEFAULT 1,
-      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-    )
-  `);
+  try {
+    // 第一步：创建表（如果不存在）
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS api_configs (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        api_type TEXT NOT NULL,
+        model_type TEXT NOT NULL,
+        vendor TEXT,                       -- 新增：厂商名称（阿里云、OpenAI等）
+        model_series TEXT,                 -- 新增：模型系列（qwen、gpt、claude等）
+        category TEXT,                     -- 新增：细分类（voice、music、sound等）
+        workflow_id TEXT,                  -- 新增：ComfyUI工作流ID
+        endpoint TEXT NOT NULL,
+        api_key TEXT NOT NULL,
+        secret_key TEXT,
+        extra_config TEXT,
+        enabled INTEGER DEFAULT 1,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
 
-  db.exec(`
-    CREATE INDEX IF NOT EXISTS idx_api_type ON api_configs(api_type);
-    CREATE INDEX IF NOT EXISTS idx_model_type ON api_configs(model_type);
-    CREATE INDEX IF NOT EXISTS idx_vendor ON api_configs(vendor);
-    CREATE INDEX IF NOT EXISTS idx_category ON api_configs(category);
-  `);
-
-  console.log('✅ API配置表初始化完成');
+    db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_api_type ON api_configs(api_type);
+      CREATE INDEX IF NOT EXISTS idx_model_type ON api_configs(model_type);
+      CREATE INDEX IF NOT EXISTS idx_vendor ON api_configs(vendor);
+      CREATE INDEX IF NOT EXISTS idx_category ON api_configs(category);
+    `);
+    
+    // 第二步：数据库迁移：添加新列（如果表已存在但缺少这些列）
+    console.log('🔍 检查表结构...');
+    const tableInfo = db.prepare("PRAGMA table_info(api_configs)").all();
+    const columnNames = tableInfo.map(col => col.name);
+    console.log('  已存在的列:', columnNames);
+    
+    let needsMigration = false;
+    
+    // 检查并添加缺失的列
+    if (!columnNames.includes('vendor')) {
+      console.log('📝 添加缺失列: vendor');
+      try {
+        db.exec('ALTER TABLE api_configs ADD COLUMN vendor TEXT');
+        console.log('  ✅ vendor 列已添加');
+        needsMigration = true;
+      } catch (e) {
+        console.warn('  ⚠️ vendor 列添加失败:', e.message);
+      }
+    }
+    
+    if (!columnNames.includes('model_series')) {
+      console.log('📝 添加缺失列: model_series');
+      try {
+        db.exec('ALTER TABLE api_configs ADD COLUMN model_series TEXT');
+        console.log('  ✅ model_series 列已添加');
+        needsMigration = true;
+      } catch (e) {
+        console.warn('  ⚠️ model_series 列添加失败:', e.message);
+      }
+    }
+    
+    if (!columnNames.includes('category')) {
+      console.log('📝 添加缺失列: category');
+      try {
+        db.exec('ALTER TABLE api_configs ADD COLUMN category TEXT');
+        console.log('  ✅ category 列已添加');
+        needsMigration = true;
+      } catch (e) {
+        console.warn('  ⚠️ category 列添加失败:', e.message);
+      }
+    }
+    
+    if (!columnNames.includes('workflow_id')) {
+      console.log('📝 添加缺失列: workflow_id');
+      try {
+        db.exec('ALTER TABLE api_configs ADD COLUMN workflow_id TEXT');
+        console.log('  ✅ workflow_id 列已添加');
+        needsMigration = true;
+      } catch (e) {
+        console.warn('  ⚠️ workflow_id 列添加失败:', e.message);
+      }
+    }
+    
+    // 最后验证
+    console.log('✍️ 最终验证表结构...');
+    const finalTableInfo = db.prepare("PRAGMA table_info(api_configs)").all();
+    const finalColumnNames = finalTableInfo.map(col => col.name);
+    console.log('  最终列名:', finalColumnNames);
+    
+    const hasVendor = finalColumnNames.includes('vendor');
+    const hasModelSeries = finalColumnNames.includes('model_series');
+    const hasCategory = finalColumnNames.includes('category');
+    const hasWorkflowId = finalColumnNames.includes('workflow_id');
+    
+    if (hasVendor && hasModelSeries && hasCategory && hasWorkflowId) {
+      console.log('✅ API配置表初始化完成');
+    } else {
+      console.error('❌ 表结构检查失败！缺失的列:', {
+        vendor: hasVendor,
+        model_series: hasModelSeries,
+        category: hasCategory,
+        workflow_id: hasWorkflowId
+      });
+      throw new Error(`数据库表结构不完整，缺少了新列`);
+    }
+  } catch (error) {
+    console.error('❌ API配置表初始化失败:', error.message);
+    console.error('  完整错误:', error);
+    // 不抛出不可雦的错误，以便程序殿续护碎
+  }
 };
 
 class ApiConfigDAO {
@@ -61,6 +143,7 @@ class ApiConfigDAO {
       vendor: config.vendor,                 // 新增
       modelSeries: config.model_series,      // 新增
       category: config.category,             // 新增
+      workflowId: config.workflow_id,        // 新增ComfyUI工作流ID
       modelName: config.extra_config && JSON.parse(config.extra_config).model ? JSON.parse(config.extra_config).model : '',
       endpoint: config.endpoint,
       apiKey: config.api_key,
@@ -79,8 +162,8 @@ class ApiConfigDAO {
     
     try {
       const stmt = db.prepare(`
-        INSERT INTO api_configs (id, name, api_type, model_type, vendor, model_series, category, endpoint, api_key, secret_key, extra_config, enabled)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO api_configs (id, name, api_type, model_type, vendor, model_series, category, workflow_id, endpoint, api_key, secret_key, extra_config, enabled)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
       
       const id = Date.now().toString();
@@ -92,11 +175,12 @@ class ApiConfigDAO {
         configData.name,
         configData.apiType,
         configData.modelType,
-        configData.vendor,                 // 新增
-        configData.modelSeries,            // 新增
-        configData.category,               // 新增
-        configData.endpoint,
-        configData.apiKey,
+        configData.vendor || null,                 // 可选：使用提供的值或 null
+        configData.modelSeries || null,            // 可选：使用提供的值或 null
+        configData.category || null,               // 可选：使用提供的值或 null
+        configData.workflowId || null,             // ComfyUI工作流ID
+        configData.endpoint || '',
+        configData.apiKey || '',
         configData.secretKey || '',
         JSON.stringify(configData.extraConfig || {}),
         configData.enabled !== false ? 1 : 0
@@ -180,7 +264,7 @@ class ApiConfigDAO {
     try {
       const stmt = db.prepare(`
         UPDATE api_configs 
-        SET name = ?, api_type = ?, model_type = ?, vendor = ?, model_series = ?, category = ?, endpoint = ?, api_key = ?, secret_key = ?, extra_config = ?, enabled = ?, updated_at = CURRENT_TIMESTAMP
+        SET name = ?, api_type = ?, model_type = ?, vendor = ?, model_series = ?, category = ?, workflow_id = ?, endpoint = ?, api_key = ?, secret_key = ?, extra_config = ?, enabled = ?, updated_at = CURRENT_TIMESTAMP
         WHERE id = ?
       `);
       
@@ -189,11 +273,12 @@ class ApiConfigDAO {
         configData.name,
         configData.apiType,
         configData.modelType,
-        configData.vendor,                 // 新增
-        configData.modelSeries,            // 新增
-        configData.category,               // 新增
-        configData.endpoint,
-        configData.apiKey,
+        configData.vendor || null,                 // 可选：使用提供的值或 null
+        configData.modelSeries || null,            // 可选：使用提供的值或 null
+        configData.category || null,               // 可选：使用提供的值或 null
+        configData.workflowId || null,             // ComfyUI工作流ID
+        configData.endpoint || '',
+        configData.apiKey || '',
         configData.secretKey || '',
         JSON.stringify(configData.extraConfig || {}),
         configData.enabled !== false ? 1 : 0,

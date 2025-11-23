@@ -193,9 +193,12 @@ class CustomWorkflowDAO {
     let parsedContent = content;
     try {
       if (typeof content === 'string') {
+        console.log(`📝 正在解析工作流 ${workflow.id}，JSON 长度: ${content.length} 字符`);
         parsedContent = JSON.parse(content);
+        console.log(`✅ 解析成功，得到的对象键数: ${Object.keys(parsedContent).length}`);
       }
     } catch (e) {
+      console.error(`❌ 解析 ${workflow.id} 的 JSON 失败:`, e.message);
       parsedContent = content;
     }
 

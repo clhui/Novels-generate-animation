@@ -18,16 +18,19 @@ const path = require('path');
 class ValidationService {
   /**
    * 验证API配置
-   * @param {Object} config - 配置对象 { endpoint, apiKey, modelType, modelName, apiType, secretKey, extraConfig }
+   * @param {Object} config - 配置对象 { endpoint, apiKey, modelType, modelName, apiType, secretKey, extraConfig, params, workflowTemplate }
    * @returns {Promise} { success, message, data }
    */
   static async validateConfig(config) {
-    const { endpoint, apiKey, modelType, modelName, apiType, secretKey, extraConfig } = config;
+    const { endpoint, apiKey, modelType, modelName, apiType, secretKey, extraConfig, params, workflowTemplate } = config;
 
     console.log('\n========== 验证API配置 =========');
     console.log('API类型:', apiType);
     console.log('模型类型:', modelType);
     console.log('模型名称:', modelName);
+    if (params) {
+      console.log('📋 包含参数（真实执行模式）');
+    }
 
     // 根据apiType分类验证
     switch (apiType) {
@@ -229,6 +232,10 @@ class ValidationService {
           }
           throw new Error('API返回格式异常');
 
+        case 'ComfyUI':
+          // ComfyUI本地模型
+          return this.validateComfyUI(config);
+
         default:
           throw new Error(`不支持的模型类型: ${modelType}`);
       }
@@ -244,6 +251,11 @@ class ValidationService {
     const { endpoint, apiKey, modelType, modelName } = config;
 
     try {
+      // 检查是否为ComfyUI
+      if (modelType === 'ComfyUI') {
+        return this.validateComfyUI(config);
+      }
+      
       // 图生图API暂未广泛实现，先返回未实现提示
       return {
         success: false,
@@ -261,6 +273,11 @@ class ValidationService {
     const { endpoint, apiKey, modelType, modelName } = config;
 
     try {
+      // 检查是否为ComfyUI
+      if (modelType === 'ComfyUI') {
+        return this.validateComfyUI(config);
+      }
+      
       // 文生视频API暂未广泛实现
       return {
         success: false,
@@ -278,6 +295,11 @@ class ValidationService {
     const { endpoint, apiKey, modelType, modelName } = config;
 
     try {
+      // 检查是否为ComfyUI
+      if (modelType === 'ComfyUI') {
+        return this.validateComfyUI(config);
+      }
+      
       // 图生视频API暂未广泛实现
       return {
         success: false,
@@ -341,6 +363,10 @@ class ValidationService {
             };
           }
           throw new Error('API返回格式异常');
+
+        case 'ComfyUI':
+          // ComfyUI本地模型
+          return this.validateComfyUI(config);
 
         default:
           throw new Error(`不支持的模型类型: ${modelType}`);
@@ -650,39 +676,175 @@ class ValidationService {
    * 验证ComfyUI
    */
   static async validateComfyUI(config) {
-    const { endpoint, extraConfig } = config;
+    const { endpoint, apiType, workflowTemplate, params } = config;
 
     try {
-      const baseUrl = endpoint.replace('/prompt', '');
+      // 处理端点 URL
+      let baseUrl = endpoint;
+      if (baseUrl.endsWith('/prompt')) {
+        baseUrl = baseUrl.replace('/prompt', '');
+      }
+      if (baseUrl.endsWith('/')) {
+        baseUrl = baseUrl.slice(0, -1);
+      }
+
+      console.log('ComfyUI 端点:', baseUrl);
+      
+      // 第一步：检查连接
       const historyResponse = await axios.get(`${baseUrl}/history`, { timeout: 5000 });
 
-      if (historyResponse.status === 200) {
-        let message = '✅ ComfyUI服务正常，已连接';
+      if (historyResponse.status !== 200) {
+        throw new Error('ComfyUI 服务连接失败');
+      }
 
-        if (extraConfig?.workflow_template) {
-          const workflowPath = path.join(process.cwd(), 'comfyui_workflows', extraConfig.workflow_template);
-          if (fs.existsSync(workflowPath)) {
-            const workflowContent = fs.readFileSync(workflowPath, 'utf8');
-            const workflow = JSON.parse(workflowContent);
-            const nodeCount = Object.keys(workflow).length;
-            message = `✅ ComfyUI服务正常，工作流已加载 (${nodeCount} 个节点)`;
-          }
-        }
-
+      // 如果还没有提供参数，返回需要参数输入的标记
+      if (!params) {
+        console.log('ComfyUI 连接正常，需要用户输入参数');
         return {
           success: true,
-          message: message,
-          data: { status: 'connected', timestamp: new Date().toISOString() }
+          message: '✅ ComfyUI服务正常，请输入参数进行真实验证',
+          data: {
+            status: 'connected',
+            requiresParams: true,
+            apiType: apiType,
+            endpoint: baseUrl
+          }
         };
       }
+
+      // 第二步：有参数时，执行真实任务
+      console.log('开始执行ComfyUI任务验证，场景:', apiType);
+      
+      // 导入任务服务
+      const { ComfyUITaskService } = require('./comfyuiTaskService');
+      
+      // 获取工作流模板（需要从已保存的工作流中获取）
+      const { CustomWorkflowDAO } = require('../db/customWorkflowDAO');
+      const workflow = CustomWorkflowDAO.findById(workflowTemplate);
+      
+      if (!workflow) {
+        throw new Error(`工作流 ${workflowTemplate} 不存在`);
+      }
+
+      console.log('📖 工作流信息:');
+      console.log('  - ID:', workflow.id);
+      console.log('  - 名称:', workflow.name);
+      console.log('  - 场景类型:', workflow.scenarioType);
+      console.log('  - 节点映射:', Object.keys(workflow.nodeMapping || {}));
+
+      const workflowContent = typeof workflow.content === 'string' 
+        ? JSON.parse(workflow.content) 
+        : workflow.content;
+
+      console.log('🔍 工作流内容类型:', typeof workflowContent);
+      if (typeof workflowContent === 'object') {
+        const keys = Object.keys(workflowContent);
+        console.log('  - 首个key:', keys[0]);
+        console.log('  - 总共有', keys.length, '个节点');
+      }
+
+      // 执行任务
+      const result = await ComfyUITaskService.executeTask({
+        comfyuiUrl: baseUrl,
+        scenarioType: apiType,
+        nodeMapping: workflow.nodeMapping,
+        workflowTemplate: workflowContent,
+        params: params
+      });
+
+      // 提取输出
+      const outputs = ComfyUITaskService.extractOutputFiles(result.outputs, apiType);
+
+      // 为输出文件添加 ComfyUI URL
+      console.log('\n🔄 正在为输出文件添加 URL...');
+      const outputsWithUrls = this._addComfyUIUrlsToOutputs(outputs, baseUrl);
+      console.log('✅ URL 添加完成');
+
+      console.log('✅ ComfyUI任务验证成功');
+      return {
+        success: true,
+        message: '✅ ComfyUI了任务执行成功',
+        data: {
+          status: 'completed',
+          taskId: result.taskId,
+          outputs: outputsWithUrls,  // 使用添加了 URL 的输出
+          timestamp: new Date().toISOString()
+        }
+      };
+
     } catch (error) {
       return this.handleValidationError(error, 'ComfyUI');
     }
   }
 
   /**
-   * 处理验证错误
+   * 为 ComfyUI 输出的文件添加完整 URL
    */
+  static _addComfyUIUrlsToOutputs(outputs, endpoint) {
+    const result = { ...outputs };
+    console.log('\n========== ComfyUI URL 转换开始 =========');
+    console.log('端点:', endpoint);
+    
+    // 为每个图片添加 URL
+    if (result.images && result.images.length > 0) {
+      console.log(`\n🖼️  处理 ${result.images.length} 张图片...`);
+      result.images = result.images.map((img, index) => {
+        // 构建完整 URL，包括 subfolder
+        let filename = img.filename;
+        if (img.subfolder) {
+          filename = `${img.subfolder}/${img.filename}`;
+        }
+        const url = `${endpoint}/api/view?filename=${filename}&type=output`;
+        console.log(`  [✅ ${index + 1}] ${img.filename}`);
+        console.log(`       URL: ${url}`);
+        return {
+          ...img,
+          url: url  // 添加完整 URL
+        };
+      });
+    }
+    
+    // 视频处理
+    if (result.videos && result.videos.length > 0) {
+      console.log(`\n🎬 处理 ${result.videos.length} 个视频...`);
+      result.videos = result.videos.map((video, index) => {
+        let filename = video.filename;
+        if (video.subfolder) {
+          filename = `${video.subfolder}/${video.filename}`;
+        }
+        const url = `${endpoint}/api/view?filename=${filename}&type=output`;
+        console.log(`  [✅ ${index + 1}] ${video.filename}`);
+        console.log(`       URL: ${url}`);
+        return {
+          ...video,
+          url: url  // 添加完整 URL
+        };
+      });
+    }
+    
+    // 音频处理
+    if (result.audios && result.audios.length > 0) {
+      console.log(`\n🎵 处理 ${result.audios.length} 个音频...`);
+      result.audios = result.audios.map((audio, index) => {
+        let filename = audio.filename;
+        if (audio.subfolder) {
+          filename = `${audio.subfolder}/${audio.filename}`;
+        }
+        const url = `${endpoint}/api/view?filename=${filename}&type=output`;
+        console.log(`  [✅ ${index + 1}] ${audio.filename}`);
+        console.log(`       URL: ${url}`);
+        return {
+          ...audio,
+          url: url  // 添加完整 URL
+        };
+      });
+    }
+    
+    console.log('\n========== URL 转换完成 =========\n');
+    return result;
+  }
+
+  
   static handleValidationError(error, modelType) {
     console.error('验证错误:', error.message);
 

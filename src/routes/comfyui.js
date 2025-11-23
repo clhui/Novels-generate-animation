@@ -752,6 +752,25 @@ router.post('/save-workflow-config', async (req, res) => {
     console.log(`节点总数: ${Object.keys(workflow).length}`);
     console.log(`配置参数: ${mappingKeys.join(', ')}`);
     console.log(`工作流ID: ${newWorkflow.id}`);
+    
+    // 诊断：检查 links 是否被正确保存
+    if (workflow.links && Array.isArray(workflow.links)) {
+      console.log(`✅ 工作流包含 ${workflow.links.length} 条链接定义`);
+    } else {
+      console.warn(`⚠️ 工作流不包含 links 信息`);
+    }
+    
+    // 检查保存后的数据
+    const savedWorkflow = newWorkflow.content;
+    if (savedWorkflow.links && Array.isArray(savedWorkflow.links)) {
+      console.log(`✅ 数据库中已保存 ${savedWorkflow.links.length} 条链接定义`);
+    } else {
+      console.warn(`⚠️ 数据库中的工作流不包含 links 信息`);
+    }
+    
+    // 检查保存的内容大小
+    const contentStr = typeof savedWorkflow === 'string' ? savedWorkflow : JSON.stringify(savedWorkflow);
+    console.log(`✅ 保存的 content 大小: ${contentStr.length} 字节`);
     console.log('========== 保存完成 =========\n');
 
     res.json({
@@ -764,7 +783,9 @@ router.post('/save-workflow-config', async (req, res) => {
         nodeCount: newWorkflow.nodeCount,
         mappedParams: newWorkflow.mappedParams,
         createdAt: newWorkflow.createdAt
-      }
+      },
+      // 返回完整的工作流定义内容
+      content: newWorkflow.content
     });
   } catch (error) {
     console.error('❌ 保存工作流配置失败:', error.message);

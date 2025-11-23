@@ -38,8 +38,8 @@ const initTestData = () => {
         endpoint: 'http://localhost:8188/prompt',
         apiKey: '',
         secretKey: '',
+        workflowId: 'sdxl_base.json',  // 单独的工作流ID字段
         extraConfig: {
-          workflow_template: 'sdxl_base.json',
           positive_prompt_node_id: '6',
           negative_prompt_node_id: '7',
           checkpoint_loader_node_id: '4',

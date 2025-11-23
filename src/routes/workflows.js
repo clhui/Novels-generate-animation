@@ -5,6 +5,7 @@
 const express = require('express');
 const router = express.Router();
 const { CustomWorkflowDAO } = require('../db/customWorkflowDAO');
+const WorkflowManager = require('../utils/WorkflowManager');
 
 // 获取所有自定义工作流
 router.get('/', (req, res) => {
@@ -31,25 +32,25 @@ router.get('/category/:category', (req, res) => {
     }
 });
 
-// 获取单个工作流
+// 获取单个工作流（支持内置和自定义）
 router.get('/:id', (req, res) => {
     res.set('Content-Type', 'application/json; charset=utf-8');
     try {
         const { id } = req.params;
+        const workflowManager = new WorkflowManager();
         
-        // 尝试通过ID查找
-        let workflow = CustomWorkflowDAO.findById(id);
-        
-        // 如果未找到，尝试通过名称查找
-        if (!workflow) {
-            const allWorkflows = CustomWorkflowDAO.findAll();
-            workflow = allWorkflows.find(w => w.name === id);
-        }
+        // 使用 WorkflowManager 查找工作流（同时支持内置和自定义）
+        const workflow = workflowManager.getWorkflow(id);
         
         if (!workflow) {
             return res.status(404).json({ error: '工作流不存在' });
         }
         
+        // 确保返回完整的工作流内容
+        if (workflow && workflow.content) {
+            const contentStr = typeof workflow.content === 'string' ? workflow.content : JSON.stringify(workflow.content);
+            console.log(`✅ 返回工作流 ${id}（${workflow.type}），content 大小: ${contentStr.length} 字符`);
+        }
         res.json({ success: true, ...workflow, content: workflow.content });
     } catch (error) {
         console.error('获取工作流失败:', error);

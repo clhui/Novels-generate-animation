@@ -39,6 +39,38 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/comfyui_workflows', express.static(path.join(__dirname, 'comfyui_workflows')));
 
+// 本地文件访问路由 (new)
+app.get('/api/files/*', (req, res) => {
+  const filePath = path.join(__dirname, req.params[0]);
+  
+  // 安全检查：确保路径不超出特定目录
+  const resolvedPath = path.resolve(filePath);
+  const allowedDirs = [
+    path.resolve(path.join(__dirname, 'downloads')),
+    path.resolve(path.join(__dirname, 'public'))
+  ];
+  
+  const isAllowed = allowedDirs.some(dir => resolvedPath.startsWith(dir));
+  
+  if (!isAllowed) {
+    return res.status(403).json({
+      success: false,
+      message: '访问被拒绝'
+    });
+  }
+  
+  // 检查文件是否存在
+  if (!fs.existsSync(resolvedPath)) {
+    return res.status(404).json({
+      success: false,
+      message: '文件不存在'
+    });
+  }
+  
+  // 返回文件
+  res.sendFile(resolvedPath);
+});
+
 // 工作流管理路由
 const workflowRoutes = require('./src/routes/workflows');
 app.use('/api/workflows', workflowRoutes);
@@ -54,6 +86,10 @@ app.use('/api/scenarios', scenarioRoutes);
 // ComfyUI 统一生成路由 (new)
 const comfyuiRoutes = require('./src/routes/comfyui');
 app.use('/api/comfyui', comfyuiRoutes);
+
+// ComfyUI 任务路由 (new)
+const comfyuiTaskRoutes = require('./src/routes/comfyui-task');
+app.use('/api/comfyui', comfyuiTaskRoutes);
 
 // ==================== 预设管理API ====================
 // 获取所有预设
@@ -224,7 +260,13 @@ app.get('/api/workflows/:id', (req, res) => {
   try {
     const workflow = workflowManager.getWorkflow(req.params.id);
     if (!workflow) {
+      console.warn(`⚠️ 工作流 ${req.params.id} 不存在`);
       return res.status(404).json({ success: false, message: '工作流不存在' });
+    }
+    console.log(`✅ 获取工作流 ${req.params.id}，类型: ${workflow.type}，content存在: ${workflow.content !== undefined}`);
+    if (workflow.content) {
+      const contentStr = typeof workflow.content === 'string' ? workflow.content : JSON.stringify(workflow.content);
+      console.log(`   content大小: ${contentStr.length} 字符`);
     }
     // 返回完整的工作流信息，包括 content 字段
     res.json({ success: true, workflow, content: workflow.content });
@@ -724,7 +766,7 @@ app.post('/api/assets/:assetId/generate', async (req, res) => {
     console.log('req.body:', JSON.stringify(req.body, null, 2));
     console.log('Content-Type:', req.get('content-type'));
     
-    const { mediaType, temperature, configId } = req.body;
+    const { mediaType, assetCategory, temperature, configId } = req.body;
     
     // 验证参数
     if (!mediaType || !configId) {
@@ -756,13 +798,27 @@ app.post('/api/assets/:assetId/generate', async (req, res) => {
       return res.status(404).json({ success: false, message: 'API配置不存在' });
     }
     
-    // ℹ️ 不再严格检查 apiType，改为验证模型类型是否支持对应的生成方式
-    const requiredCapability = mediaType === 'image' ? 'text2image' : 'text2voice';
+    // 根据素材分类自动映射到对应的API类型
+    let requiredCapability = mediaType === 'image' ? 'text2image' : 'text2voice';
+    
+    // 如果是音频，根据素材分类选择更具体的API类型
+    if (mediaType === 'audio' && assetCategory) {
+      const categoryToApiType = {
+        'voice': 'text2voice',        // 文生语音
+        'music': 'text2music',        // 文生音乐
+        'sound': 'text2sound'         // 文生音效
+      };
+      requiredCapability = categoryToApiType[assetCategory] || 'text2voice';
+    }
+    
+    console.log(`📋 素材分类: ${assetCategory || '未指定'} -> API类型: ${requiredCapability}`);
     
     // 验证模型是否支持此生成方式
     const supportedModels = {
       'text2image': ['阿里云', 'OpenAI', 'Anthropic', 'Stable Diffusion', 'ComfyUI'],
-      'text2voice': ['阿里云', 'OpenAI', 'ComfyUI']
+      'text2voice': ['阿里云', 'OpenAI', 'ComfyUI'],
+      'text2music': ['ComfyUI', '阿里云'],
+      'text2sound': ['ComfyUI', '阿里云']
     };
     
     const supportedForType = supportedModels[requiredCapability] || [];
@@ -770,7 +826,13 @@ app.post('/api/assets/:assetId/generate', async (req, res) => {
       console.warn(`⚠️ 警告: 模型${config.modelType}可能不支持${requiredCapability}，但仍尝试调用`);
     }
     
-    console.log(`\n========== 开始生成${mediaType === 'image' ? '图片' : '音频'} =========`);
+    const mediaLabel = mediaType === 'image' ? '图片' : '音频';
+    const scenarioLabel = requiredCapability === 'text2image' ? '文生图' :
+                          requiredCapability === 'text2voice' ? '文生语音' :
+                          requiredCapability === 'text2music' ? '文生音乐' :
+                          requiredCapability === 'text2sound' ? '文生音效' : '生成';
+    
+    console.log(`\n========== 开始生成${mediaLabel} (${scenarioLabel}) =========`);
     console.log(`素材: ${asset.name}`);
     console.log(`提示词: ${asset.prompt}`);
     console.log(`API: ${config.name} (${config.modelType})`);
@@ -786,10 +848,49 @@ app.post('/api/assets/:assetId/generate', async (req, res) => {
     try {
       if (mediaType === 'image') {
         // 调用文生图API
-        const imageData = await AIService.generateImageFromPrompt(asset.prompt, {
-          configId: configId,
+        // 对于ComfyUI，需要提供工作流和节点映射
+        let imageOptions = {
+          configId: configId,  // ✅ 必须包含 configId
+          scenarioType: 'text2image',
           temperature: temperature || 0.7
-        });
+        };
+        
+        // 如果是ComfyUI，从配置中加载工作流信息
+        if (config.modelType === 'ComfyUI' || config.modelType === 'comfyui') {
+          const { CustomWorkflowDAO } = require('./src/db/customWorkflowDAO');
+          
+          // 首先尝试从 workflowId 字段获取（主要方式）
+          let workflowId = config.workflowId;
+          
+          // 如果没有，尝试从 extraConfig 中获取
+          if (!workflowId && config.extraConfig) {
+            try {
+              const extraConfig = typeof config.extraConfig === 'string' 
+                ? JSON.parse(config.extraConfig) 
+                : config.extraConfig;
+              workflowId = extraConfig.workflowId || extraConfig.workflow_id;
+            } catch (e) {
+              console.warn('⚠️ 解析extraConfig失败:', e.message);
+            }
+          }
+          
+          if (workflowId) {
+            // 从数据库加载完整的工作流配置
+            const workflow = CustomWorkflowDAO.findById(workflowId);
+            if (workflow) {
+              console.log(`📋 加载ComfyUI工作流: ${workflow.name}`);
+              imageOptions.workflowTemplate = workflow.content;
+              imageOptions.nodeMapping = workflow.nodeMapping || {};
+              console.log(`   ✅ 工作流加载成功，包含 ${Object.keys(workflow.nodeMapping || {}).length} 个参数映射`);
+            } else {
+              console.warn(`⚠️ 工作流配置 ${workflowId} 不存在`);
+            }
+          } else {
+            console.warn('⚠️ 未在配置中找到ComfyUI工作流ID');
+          }
+        }
+        
+        const imageData = await AIService.generateImageFromPrompt(asset.prompt, imageOptions);
         
         // 保存图片文件
         const fileName = `asset_${assetId}_${Date.now()}.png`;
@@ -806,13 +907,26 @@ app.post('/api/assets/:assetId/generate', async (req, res) => {
         console.log(`✅ 图片生成成功: ${fileUrl}`);
         
       } else if (mediaType === 'audio') {
-        // 调用文生音频API
+        // 根据assetCategory选择正确的生成方法
         const duration = req.body.duration || 30;
-        const audioData = await AIService.generateAudioFromPrompt(asset.prompt, {
+        const audioOptions = {
           configId: configId,
+          scenarioType: requiredCapability,
           temperature: temperature || 0.7,
           duration: duration
-        });
+        };
+        
+        let audioData;
+        if (requiredCapability === 'text2music') {
+          // 文生音乐
+          audioData = await AIService.generateMusicFromPrompt(asset.prompt, audioOptions);
+        } else if (requiredCapability === 'text2sound') {
+          // 文生音效
+          audioData = await AIService.generateSoundFromPrompt(asset.prompt, audioOptions);
+        } else {
+          // 默认文生语音
+          audioData = await AIService.generateAudioFromPrompt(asset.prompt, audioOptions);
+        }
         
         // 保存音频文件
         const fileName = `asset_${assetId}_${Date.now()}.mp3`;
@@ -826,7 +940,7 @@ app.post('/api/assets/:assetId/generate', async (req, res) => {
         fs.writeFileSync(filePath, audioData);
         fileUrl = `/assets/${fileName}`;
         
-        console.log(`✅ 音频生成成功: ${fileUrl}`);
+        console.log(`✅ ${scenarioLabel}生成成功: ${fileUrl}`);
       }
       
       // 更新素材文件路径
@@ -1040,21 +1154,36 @@ app.post('/api/validate-config', async (req, res) => {
   
   try {
     const jsonData = req.body;
-    const { endpoint, apiKey, modelType, modelName, secretKey, apiType } = jsonData;
+    const { endpoint, apiKey, modelType, modelName, secretKey, apiType, workflowTemplate, params } = jsonData;
     
     console.log('\n========== 验证API配置 =========');
     console.log('API类型:', apiType);
     console.log('模型类型:', modelType);
     console.log('模型名称:', modelName);
+    if (params) {
+      console.log('📋 包含参数数据（用于真实任务执行）');
+    }
     
-    if (!endpoint || !apiKey || !modelType) {
+    // ComfyUI 不需要 API Key，其他 API 需要
+    if (!endpoint || !modelType) {
       console.log('❌ 缺少必要参数');
       res.status(400).json({ success: false, message: '缺少必要的参数' });
       return;
     }
     
+    // 如果不是 ComfyUI，则需要检查 apiKey
+    if (modelType !== 'ComfyUI' && !apiKey) {
+      console.log('❌ 非ComfyUI API缺少API Key');
+      res.status(400).json({ success: false, message: '该API类型需要API Key' });
+      return;
+    }
+    
     // 使用统一的验证服务
-    const result = await ValidationService.validateConfig(jsonData);
+    const result = await ValidationService.validateConfig({
+      ...jsonData,
+      workflowTemplate: workflowTemplate,
+      params: params
+    });
     
     res.json(result);
   } catch (error) {

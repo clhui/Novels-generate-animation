@@ -1414,12 +1414,14 @@
         function startGenerate() {
             const assetId = document.getElementById('generateAssetId').value;
             const mediaType = document.getElementById('generateMediaType').value;
+            const assetCategory = document.getElementById('generateAssetCategory').value;
             const temperature = parseFloat(document.getElementById('generateTemperature').value) || 0.7;
             const configId = document.getElementById('generateApiKey').value;
             
             console.log('\n========== 开始生成 =========');
             console.log(`assetId: ${assetId}`);
             console.log(`mediaType: ${mediaType}`);
+            console.log(`assetCategory: ${assetCategory}`);
             console.log(`temperature: ${temperature}`);
             console.log(`configId: ${configId}`);
             
@@ -1447,10 +1449,11 @@
             // 调用后端 API生成媒体
             const requestBody = {
                 mediaType: mediaType,
+                assetCategory: assetCategory,
                 temperature: temperature,
                 configId: configId
             };
-            console.log('\n调用后端API: /api/assets/' + assetId + '/generate');
+            console.log('\n\u8c03用后端 API: /api/assets/' + assetId + '/generate');
             console.log('\n请求体:', JSON.stringify(requestBody, null, 2));
             
             fetch(`/api/assets/${assetId}/generate`, {

@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<!DOCTYPE html>
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
@@ -570,6 +570,125 @@
             pointer-events: auto;
         }
 
+        /* === 验证结果显示区域 === */
+        #validationResultContainer {
+            display: none;
+            margin-top: 2rem;
+            padding: 2rem;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            border-left: 5px solid #27ae60;
+        }
+
+        #validationResultContainer.show {
+            display: block;
+            animation: slideDown 0.3s ease-out;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 1rem;
+        }
+
+        .result-header h2 {
+            margin: 0;
+            color: #27ae60;
+            font-size: 1.5rem;
+        }
+
+        .result-close-btn {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #999;
+            padding: 0;
+        }
+
+        .result-content {
+            margin-bottom: 1.5rem;
+        }
+
+        .result-section {
+            margin-bottom: 1.5rem;
+            padding-bottom: 1.5rem;
+            border-bottom: 1px solid #eee;
+        }
+
+        .result-section:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+        }
+
+        .result-section-title {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 1rem;
+            font-size: 1.1rem;
+        }
+
+        .result-image {
+            max-width: 100%;
+            max-height: 500px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            margin-bottom: 1rem;
+        }
+
+        .result-image-url {
+            padding: 10px;
+            background: #f5f5f5;
+            border-radius: 4px;
+            word-break: break-all;
+            font-size: 0.85rem;
+            color: #666;
+        }
+
+        .result-text {
+            padding: 1rem;
+            background: #f9f9f9;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            max-height: 300px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            line-height: 1.6;
+        }
+
+        .result-audio {
+            width: 100%;
+            height: 40px;
+            margin-bottom: 1rem;
+        }
+
+        .result-json {
+            padding: 1rem;
+            background: #f5f5f5;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            overflow-x: auto;
+            font-size: 12px;
+            font-family: 'Courier New', monospace;
+        }
+
         /* === API 适配器样式 === */
         .adapter-selector {
             display: flex;
@@ -894,7 +1013,7 @@
                                 <select id="savedWorkflowConfigId" onchange="loadSavedWorkflowConfig()" style="flex: 1;">
                                     <option value="">加载工作流列表...</option>
                                 </select>
-                                <button type="button" class="btn btn-default" onclick="refreshSavedWorkflowConfigs()" style="padding: 10px 15px; white-space: nowrap;">🔄 刷新</button>
+                                <button type="button" class="btn btn-default" onclick="refreshSavedWorkflowConfigs(true)" style="padding: 10px 15px; white-space: nowrap;">🔄 刷新</button>
                             </div>
                             <div id="savedWorkflowConfigInfo" style="margin-top: 10px; padding: 10px; background: #f0f7ff; border-left: 3px solid #0066cc; border-radius: 3px; display: none;">
                                 <strong id="savedConfigTitle"></strong>
@@ -976,9 +1095,22 @@
                     <div class="form-actions">
                         <button type="button" class="btn" onclick="closeModal()" style="background: #999;">取消</button>
                         <button type="button" class="btn" id="validateBtn" style="background: #f59e0b;">🔍 验证API</button>
-                        <button type="submit" class="btn btn-success">保存配置</button>
+                        <button type="button" class="btn btn-success" id="saveBtn" onclick="saveFormData()" disabled style="opacity: 0.5; cursor: not-allowed;">💾 保存配置</button>
                     </div>
                 </form>
+                
+                <!-- 验证结果显示区域 -->
+                <div id="validationResultContainer" class="">
+                    <div class="result-header">
+                        <h2>✅ 验证结果</h2>
+                    </div>
+                    <div id="validationResultContent" class="result-content">
+                        <!-- 动态生成的结果内容将显示在这里 -->
+                    </div>
+                    <div style="margin-top: 2rem; padding-top: 2rem; border-top: 1px solid #ddd; display: flex; gap: 10px;">
+                        <button type="button" class="btn btn-success" onclick="closeValidationResult()" style="flex: 1; margin: 0;">✅ 确认，关闭结果</button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -1541,6 +1673,17 @@
                 }
             }
         });
+        
+        // 处理扩展相关的错误
+        window.addEventListener('error', function(event) {
+            // 捕获 "Could not establish connection. Receiving end does not exist." 错误
+            if (event.message && (event.message.includes('Could not establish connection') || event.message.includes('Receiving end does not exist'))) {
+                // 这是浏览器扩展的错误，不影响功能，忽略它
+                event.preventDefault();
+                console.log('⚠️ 浏览器扩展通信错误被忽略');
+                return true;
+            }
+        }, true);
 
         let currentTab = 'all';
         let currentConfigs = [];
@@ -1792,10 +1935,7 @@
                 // 显示ComfyUI参数部分
                 if (promptParamsSection) promptParamsSection.style.display = 'block';
                 if (samplerParamsSection) samplerParamsSection.style.display = 'block';
-                // 加载已保存的工作流配置
-                refreshSavedWorkflowConfigs().catch(err => {
-                    console.error('❌ 刷新工作流配置失败:', err);
-                });
+                // 注意：不在这里调用refreshSavedWorkflowConfigs()，由编辑函数在必要时调用
             } else {
                 console.log('✅ 选择了其他API厂商，显示云API配置部分');
                 if (comfyuiSection) comfyuiSection.style.display = 'none';
@@ -2019,10 +2159,18 @@
 
         // 选择工作流类型 (内置或自定义)
         function selectWorkflowType(type) {
+            console.log('📄 选择工作流类型:', type);
+            
             const builtinBtn = document.getElementById('builtinWorkflowBtn');
             const customBtn = document.getElementById('customWorkflowBtn');
             const builtinSection = document.getElementById('builtinWorkflowSection');
             const customSection = document.getElementById('customWorkflowSection');
+            
+            // 检查元素是否存在
+            if (!builtinBtn || !customBtn || !builtinSection || !customSection) {
+                console.warn('⚠️ 工作流管理元素不存在，跳过工作流空新选操作');
+                return;
+            }
             
             if (type === 'builtin') {
                 // 选择内置工作流
@@ -2281,6 +2429,17 @@
             // 关闭时，启用apiType下拉所，为下次添加打下基础
             document.getElementById('apiType').disabled = false;
             document.getElementById('configForm').reset();
+            
+            // 重置保存按预
+            const saveBtn = document.getElementById('saveBtn');
+            if (saveBtn) {
+                saveBtn.disabled = true;
+                saveBtn.style.opacity = '0.5';
+                saveBtn.style.cursor = 'not-allowed';
+            }
+            
+            // 清理待保存的数据
+            window.pendingFormData = null;
         }
 
         // 保存配置
@@ -2364,11 +2523,13 @@
             if (formData.modelType === 'ComfyUI') {
                 // ComfyUI专用配置
                 const apiType = document.getElementById('apiType').value;
-                const workflowSource = document.getElementById('workflowTemplate').value ? 'builtin' : 'custom';
+                const savedWorkflowElem = document.getElementById('savedWorkflowConfigId');
+                const workflowId = (savedWorkflowElem && savedWorkflowElem.value) || '';
+                
+                formData.workflowId = workflowId;
                 
                 formData.extraConfig = {
-                    workflow_source: workflowSource, // 标记是内置还是自定义
-                    workflow_template: document.getElementById('workflowTemplate').value || document.getElementById('customWorkflowId').value,
+                    workflow_source: 'saved', // 由于我们使用已保存的工作流
                 };
                             
                 // 根据API场景添加对应的参数
@@ -2427,38 +2588,94 @@
                 }
             }
 
-            // 先验证API，验证成功后才保存
+            // 先验证API，验证成功后只是批准了配置，不自动保存
             validateApiConfig(formData).then(isValid => {
                 if (!isValid) {
                     return;
                 }
 
-                // API验证成功，执行保存
-                const url = configId ? `/api/configs/${configId}` : '/api/configs';
-                const method = configId ? 'PUT' : 'POST';
+                // API验证成功，听待用户手划保存
+                console.log('✅ API验证成功，等待用户需不需要执行保存');
+                
+                // 将formData丢到全局象中，穷穷床不会丈失，且允许穷穷穷穷穷穷穷不断修改
+                window.pendingFormData = formData;
+                
+                // 批准保存按钮
+                const saveBtn = document.getElementById('saveBtn') || document.querySelector('button[type=submit]');
+                if (saveBtn) {
+                    saveBtn.disabled = false;
+                    saveBtn.style.opacity = '1';
+                    saveBtn.style.cursor = 'pointer';
+                }
+            });
+        }
 
-                fetch(url, {
-                    method: method,
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(formData)
-                })
-                .then(response => response.json())
-                .then(result => {
+        // 保存配置
+        function saveFormData() {
+            if (!window.pendingFormData) {
+                showAlert('请先验证API', 'warning');
+                return;
+            }
+
+            const formData = window.pendingFormData;
+            const configId = document.getElementById('configId').value;
+            const url = configId ? `/api/configs/${configId}` : '/api/configs';
+            const method = configId ? 'PUT' : 'POST';
+
+            console.log('💾 准备保存配置数据:');
+            console.log('  ID:', formData.id);
+            console.log('  名称:', formData.name);
+            console.log('  API类型:', formData.apiType);
+            console.log('  模型类型:', formData.modelType);
+            console.log('  完整数据:', JSON.stringify(formData, null, 2));
+
+            fetch(url, {
+                method: method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(formData)
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                return response.json();
+            })
+            .then(result => {
+                console.log('💾 后端保存响应:', result);
+                // 检查多种成功响应格式
+                const isSuccess = result.success === true || result.id !== undefined || result.code === 201 || result.code === 200 || (result.status !== 'error' && result.message !== 'Invalid request');
+                
+                if (isSuccess) {
                     showAlert(configId ? 'API配置更新成功' : 'API配置创建成功', 'success');
+                    console.log('✅ 保存成功，关闭窗口并重新加载列表');
                     closeModal();
                     loadApiConfigs();
-                })
-                .catch(error => {
-                    console.error('保存API配置失败:', error);
-                    showAlert('保存API配置失败', 'error');
-                });
+                    window.pendingFormData = null;  // 清理保存的数据
+                } else {
+                    console.error('❌ 保存失败，响应:', result);
+                    throw new Error(result.message || result.error || '保存失败');
+                }
+            })
+            .catch(error => {
+                console.error('保存API配置失败:', error);
+                showAlert('保存API配置失败: ' + (error.message || error), 'error');
             });
         }
 
         // 编辑配置
         async function editConfig(configId) {
+            console.log('🔧 编辑配置，ID:', configId);
+            console.log('📊 当前配置列表数量:', currentConfigs.length);
+            console.log('📋 当前配置列表:', currentConfigs.map(c => ({ id: c.id, name: c.name })));
+            
             const config = currentConfigs.find(c => c.id === configId);
-            if (!config) return;
+            console.log('🎯 查找结果:', config ? `找到配置: ${config.name}` : '❌ 未找到配置');
+            
+            if (!config) {
+                console.error('❌ 编辑失败：配置不存在，ID:', configId);
+                showAlert('❌ 配置不存在，请刷新后重试', 'error');
+                return;
+            }
 
             document.getElementById('configId').value = config.id;
             document.getElementById('configName').value = config.name;
@@ -2495,26 +2712,23 @@
             document.getElementById('enabled').checked = config.enabled;
 
             // 根据模型类型设置额外配置
-            if (config.modelType === 'ComfyUI' && config.extraConfig) {
-                const workflowSource = config.extraConfig.workflow_source || 'builtin';
-                const workflowId = config.extraConfig.workflow_template || '';
+            if (config.modelType === 'ComfyUI') {
+                // 儯破旧数据：儯迟矢量外配置中的workflow_template
+                const workflowId = config.workflowId || (config.extraConfig && config.extraConfig.workflow_template) || '';
+                const workflowSource = (config.extraConfig && config.extraConfig.workflow_source) || 'builtin';
                 
-                // 先需要选择工作流类型
-                if (workflowSource === 'builtin') {
-                    selectWorkflowType('builtin');
-                    // 等待一下内置工作流加载完成
-                    setTimeout(() => {
-                        document.getElementById('workflowTemplate').value = workflowId;
-                        updateWorkflowInfo();
-                    }, 200);
-                } else {
-                    selectWorkflowType('custom');
-                    // 等待一下自定义工作流加载完成
-                    setTimeout(() => {
-                        document.getElementById('customWorkflowId').value = workflowId;
-                        updateCustomWorkflowInfo();
-                    }, 200);
-                }
+                console.log('📄 ComfyUI配置模式，工作流源:', workflowSource);
+                console.log('📄 WorkflowId:', workflowId);
+                
+                // 加载已保存的工作流配置列表，并设置选中的工作流
+                refreshSavedWorkflowConfigs().then(() => {
+                    const select = document.getElementById('savedWorkflowConfigId');
+                    if (select && workflowId) {
+                        select.value = workflowId;
+                        // 触发加载工作流配置信息
+                        loadSavedWorkflowConfig();
+                    }
+                }).catch(err => console.error('❌ 加载工作流列表失败:', err));
                 
                 // 根据API场景恢复参数
                 switch (config.apiType) {
@@ -2523,35 +2737,65 @@
                     case 'image2image':
                     case 'image2video':
                         // 恢复提示词参数
-                        document.getElementById('positivePromptNodeId').value = config.extraConfig.positive_prompt_node_id || '';
-                        document.getElementById('negativePromptNodeId').value = config.extraConfig.negative_prompt_node_id || '';
+                        const positivePromptElem = document.getElementById('positivePromptNodeId');
+                        if (positivePromptElem) positivePromptElem.value = config.extraConfig.positive_prompt_node_id || '';
+                        
+                        const negativePromptElem = document.getElementById('negativePromptNodeId');
+                        if (negativePromptElem) negativePromptElem.value = config.extraConfig.negative_prompt_node_id || '';
+                        
                         // 恢复采样器参数
-                        document.getElementById('checkpointLoaderNodeId').value = config.extraConfig.checkpoint_loader_node_id || '';
-                        document.getElementById('defaultCheckpoint').value = config.extraConfig.default_checkpoint || '';
-                        document.getElementById('defaultSteps').value = config.extraConfig.default_steps || 20;
-                        document.getElementById('defaultCfg').value = config.extraConfig.default_cfg || 7.0;
-                        document.getElementById('defaultSampler').value = config.extraConfig.default_sampler || 'euler';
+                        const checkpointLoaderElem = document.getElementById('checkpointLoaderNodeId');
+                        if (checkpointLoaderElem) checkpointLoaderElem.value = config.extraConfig.checkpoint_loader_node_id || '';
+                        
+                        const defaultCheckpointElem = document.getElementById('defaultCheckpoint');
+                        if (defaultCheckpointElem) defaultCheckpointElem.value = config.extraConfig.default_checkpoint || '';
+                        
+                        const defaultStepsElem = document.getElementById('defaultSteps');
+                        if (defaultStepsElem) defaultStepsElem.value = config.extraConfig.default_steps || 20;
+                        
+                        const defaultCfgElem = document.getElementById('defaultCfg');
+                        if (defaultCfgElem) defaultCfgElem.value = config.extraConfig.default_cfg || 7.0;
+                        
+                        const defaultSamplerElem = document.getElementById('defaultSampler');
+                        if (defaultSamplerElem) defaultSamplerElem.value = config.extraConfig.default_sampler || 'euler';
                         
                         // 需要图像参数
                         if (config.apiType === 'image2image' || config.apiType === 'image2video') {
-                            document.getElementById('imageInputNodeId').value = config.extraConfig.image_input_node_id || '';
-                            document.getElementById('strengthNodeId').value = config.extraConfig.strength_node_id || '';
+                            const imageInputElem = document.getElementById('imageInputNodeId');
+                            if (imageInputElem) imageInputElem.value = config.extraConfig.image_input_node_id || '';
+                            
+                            const strengthElem = document.getElementById('strengthNodeId');
+                            if (strengthElem) strengthElem.value = config.extraConfig.strength_node_id || '';
                         }
                         break;
                     case 'text2voice':
                         // 恢复文生语音参数
-                        document.getElementById('textInputNodeId').value = config.extraConfig.text_input_node_id || '';
-                        document.getElementById('voicePresetNodeId').value = config.extraConfig.voice_preset_node_id || '';
-                        document.getElementById('defaultVoicePreset').value = config.extraConfig.default_voice_preset || 'nova';
-                        document.getElementById('defaultVoiceSpeed').value = config.extraConfig.default_voice_speed || 1.0;
+                        const textInputElem = document.getElementById('textInputNodeId');
+                        if (textInputElem) textInputElem.value = config.extraConfig.text_input_node_id || '';
+                        
+                        const voicePresetElem = document.getElementById('voicePresetNodeId');
+                        if (voicePresetElem) voicePresetElem.value = config.extraConfig.voice_preset_node_id || '';
+                        
+                        const defaultVoicePresetElem = document.getElementById('defaultVoicePreset');
+                        if (defaultVoicePresetElem) defaultVoicePresetElem.value = config.extraConfig.default_voice_preset || 'nova';
+                        
+                        const defaultVoiceSpeedElem = document.getElementById('defaultVoiceSpeed');
+                        if (defaultVoiceSpeedElem) defaultVoiceSpeedElem.value = config.extraConfig.default_voice_speed || 1.0;
                         break;
                     case 'text2music':
                     case 'text2sound':
                         // 恢复文生音乐、文生音效参数
-                        document.getElementById('audioPromptNodeId').value = config.extraConfig.audio_prompt_node_id || '';
-                        document.getElementById('durationNodeId').value = config.extraConfig.duration_node_id || '';
-                        document.getElementById('defaultDuration').value = config.extraConfig.default_duration || 30;
-                        document.getElementById('defaultTemperature').value = config.extraConfig.default_temperature || 0.7;
+                        const audioPromptElem = document.getElementById('audioPromptNodeId');
+                        if (audioPromptElem) audioPromptElem.value = config.extraConfig.audio_prompt_node_id || '';
+                        
+                        const durationElem = document.getElementById('durationNodeId');
+                        if (durationElem) durationElem.value = config.extraConfig.duration_node_id || '';
+                        
+                        const defaultDurationElem = document.getElementById('defaultDuration');
+                        if (defaultDurationElem) defaultDurationElem.value = config.extraConfig.default_duration || 30;
+                        
+                        const defaultTemperatureElem = document.getElementById('defaultTemperature');
+                        if (defaultTemperatureElem) defaultTemperatureElem.value = config.extraConfig.default_temperature || 0.7;
                         break;
                 }
             } else {
@@ -2562,7 +2806,13 @@
             toggleConfigSections();
 
             document.getElementById('modalTitle').textContent = '编辑API配置';
-            document.getElementById('configModal').classList.add('active');
+            const modal = document.getElementById('configModal');
+            if (modal) {
+                modal.classList.add('active');
+                console.log('✅ 模态框已打开');
+            } else {
+                console.error('❌ 找不到配置模态框元素');
+            }
         }
 
         // 同步模型名称
@@ -2607,9 +2857,191 @@
             }
         }
 
+        // 验证并准备配置
+        function executeValidateAndPrepare() {
+            // 收集模型旅选
+            const modelType = document.getElementById('modelType').value;
+            const modelName = document.getElementById('modelName').value;
+            const customModelName = document.getElementById('customModelName').value;
+            let selectedModel = modelName || customModelName;
+
+            const formData = {
+                name: document.getElementById('configName').value,
+                apiType: document.getElementById('apiType').value, // API使用场景
+                modelType: modelType, // API类型（厂商）
+                modelName: selectedModel, // 模型名称（ComfyUI为工作流名称）
+                endpoint: document.getElementById('endpoint').value,
+                apiKey: document.getElementById('apiKey').value,
+                secretKey: document.getElementById('secretKey').value,
+                enabled: document.getElementById('enabled').checked
+            };
+
+            // 检查必要字段
+            if (!formData.name) {
+                showAlert('请输入配置名称', 'error');
+                return;
+            }
+            if (!formData.apiType) {
+                showAlert('请选择API使用场景', 'error');
+                return;
+            }
+            if (!formData.modelType) {
+                showAlert('请选择API类型', 'error');
+                return;
+            }
+            
+            // 对ComfyUI和非 ComfyUI的验证不同
+            if (formData.modelType === 'ComfyUI') {
+                const savedWorkflowConfigId = document.getElementById('savedWorkflowConfigId');
+                            
+                if (!savedWorkflowConfigId || !savedWorkflowConfigId.value) {
+                    showAlert('请选择一个已保存的ComfyUI工作流配置', 'error');
+                    return;
+                }
+            } else {
+                if (!formData.modelName) {
+                    showAlert('请选择模型或输入模型名称', 'error');
+                    return;
+                }
+            }
+            
+            // ComfyUI不需要验证endpoint和API Key
+            if (formData.modelType !== 'ComfyUI') {
+                if (!formData.endpoint) {
+                    showAlert('请输入API端点', 'error');
+                    return;
+                }
+                
+                if (!formData.apiKey) {
+                    showAlert('请输入API Key', 'error');
+                    return;
+                }
+            }
+
+            // 根据模型类型处理额外配置
+            if (formData.modelType === 'ComfyUI') {
+                // ComfyUI专用配置
+                const apiType = document.getElementById('apiType').value;
+                const savedWorkflowElem = document.getElementById('savedWorkflowConfigId');
+                const workflowId = (savedWorkflowElem && savedWorkflowElem.value) || '';
+                
+                formData.workflowId = workflowId;
+                
+                formData.extraConfig = {
+                    workflow_source: 'saved', // 由于我们使用已保存的工作流
+                };
+                            
+                // 根据 API场景添加对应的参数
+                switch (apiType) {
+                    case 'text2image':
+                    case 'text2video':
+                    case 'image2image':
+                    case 'image2video':
+                        // 需要提示词参数
+                        const positiveElem = document.getElementById('positivePromptNodeId');
+                        if (positiveElem) formData.extraConfig.positive_prompt_node_id = positiveElem.value;
+                        
+                        const negativeElem = document.getElementById('negativePromptNodeId');
+                        if (negativeElem) formData.extraConfig.negative_prompt_node_id = negativeElem.value;
+                        
+                        // 需要采样器参数
+                        const checkpointElem = document.getElementById('checkpointLoaderNodeId');
+                        if (checkpointElem) formData.extraConfig.checkpoint_loader_node_id = checkpointElem.value;
+                        
+                        const defaultCheckElem = document.getElementById('defaultCheckpoint');
+                        if (defaultCheckElem) formData.extraConfig.default_checkpoint = defaultCheckElem.value;
+                        
+                        const stepsElem = document.getElementById('defaultSteps');
+                        if (stepsElem) formData.extraConfig.default_steps = parseInt(stepsElem.value) || 20;
+                        
+                        const cfgElem = document.getElementById('defaultCfg');
+                        if (cfgElem) formData.extraConfig.default_cfg = parseFloat(cfgElem.value) || 7.0;
+                        
+                        const samplerElem = document.getElementById('defaultSampler');
+                        if (samplerElem) formData.extraConfig.default_sampler = samplerElem.value;
+                                    
+                        // 只有图生图、图生视频需要图像参数
+                        if (apiType === 'image2image' || apiType === 'image2video') {
+                            const imgElem = document.getElementById('imageInputNodeId');
+                            if (imgElem) formData.extraConfig.image_input_node_id = imgElem.value;
+                            
+                            const strengthElem = document.getElementById('strengthNodeId');
+                            if (strengthElem) formData.extraConfig.strength_node_id = strengthElem.value;
+                        }
+                        break;
+                    case 'text2voice':
+                        // 文生语音参数
+                        const textElem = document.getElementById('textInputNodeId');
+                        if (textElem) formData.extraConfig.text_input_node_id = textElem.value;
+                        
+                        const voiceElem = document.getElementById('voicePresetNodeId');
+                        if (voiceElem) formData.extraConfig.voice_preset_node_id = voiceElem.value;
+                        
+                        const voicePresetElem = document.getElementById('defaultVoicePreset');
+                        if (voicePresetElem) formData.extraConfig.default_voice_preset = voicePresetElem.value;
+                        
+                        const voiceSpeedElem = document.getElementById('defaultVoiceSpeed');
+                        if (voiceSpeedElem) formData.extraConfig.default_voice_speed = parseFloat(voiceSpeedElem.value) || 1.0;
+                        break;
+                    case 'text2music':
+                    case 'text2sound':
+                        // 文生音乐、文生音效参数
+                        const audioElem = document.getElementById('audioPromptNodeId');
+                        if (audioElem) formData.extraConfig.audio_prompt_node_id = audioElem.value;
+                        
+                        const durationElem = document.getElementById('durationNodeId');
+                        if (durationElem) formData.extraConfig.duration_node_id = durationElem.value;
+                        
+                        const defaultDurElem = document.getElementById('defaultDuration');
+                        if (defaultDurElem) formData.extraConfig.default_duration = parseInt(defaultDurElem.value) || 30;
+                        
+                        const tempElem = document.getElementById('defaultTemperature');
+                        if (tempElem) formData.extraConfig.default_temperature = parseFloat(tempElem.value) || 0.7;
+                        break;
+                }
+            } else {
+                // 云端 API配置
+                const extraConfigText = document.getElementById('extraConfig').value.trim();
+                if (extraConfigText) {
+                    try {
+                        formData.extraConfig = JSON.parse(extraConfigText);
+                        // 将模型名称添加到额外配置中
+                        formData.extraConfig.model = formData.modelName;
+                    } catch (e) {
+                        showAlert('额外配置JSON格式错误: ' + e.message, 'error');
+                        return;
+                    }
+                } else {
+                    // 如果没有额外配置，创建一个包含模型名称的配置
+                    formData.extraConfig = { model: formData.modelName };
+                }
+            }
+
+            // 先验证API，验证成功后只是批准了配置，不自动保存
+            validateApiConfig(formData).then(isValid => {
+                if (!isValid) {
+                    return;
+                }
+
+                // API验证成功，等待用户手动保存
+                console.log('✅ API验证成功，等待用户执行保存');
+                
+                // 将formData放到全局对象中，不会丟失
+                window.pendingFormData = formData;
+                
+                // 批准保存按钮
+                const saveBtn = document.getElementById('saveBtn') || document.querySelector('button[type=submit]');
+                if (saveBtn) {
+                    saveBtn.disabled = false;
+                    saveBtn.style.opacity = '1';
+                    saveBtn.style.cursor = 'pointer';
+                }
+            });
+        }
+
+        // ... existing code ...
         // 验证API配置
         async function validateApiConfig(formData) {
-            // 检查必要字段
             if (!formData.name) {
                 showAlert('请输入配置名称', 'error');
                 return false;
@@ -2625,9 +3057,10 @@
             
             // ComfyUI需要工作流，其他API需要模型名称
             if (formData.modelType === 'ComfyUI') {
-                const workflowTemplate = document.getElementById('workflowTemplate').value;
-                if (!workflowTemplate) {
-                    showAlert('请选择工作流模板', 'error');
+                const savedWorkflowElem = document.getElementById('savedWorkflowConfigId');
+                const workflowValue = (savedWorkflowElem && savedWorkflowElem.value) || '';
+                if (!workflowValue || workflowValue.trim() === '') {
+                    showAlert('请选择工作流', 'error');
                     return false;
                 }
             } else {
@@ -2637,9 +3070,16 @@
                 }
             }
             
-            if (!formData.endpoint) {
+            // ComfyUI不一定需要API端点（可以使用默认值），其他API需要端点
+            if (formData.modelType !== 'ComfyUI' && !formData.endpoint) {
                 showAlert('请输入API端点', 'error');
                 return false;
+            }
+            
+            // 如果ComfyUI需要验证，此时才会需要默认端点
+            if (formData.modelType === 'ComfyUI' && !formData.endpoint) {
+                // 使用默认的ComfyUI端点
+                formData.endpoint = 'http://127.0.0.1:8188';
             }
             
             // ComfyUI不需要API Key
@@ -2665,12 +3105,12 @@
                     body: JSON.stringify({
                         endpoint: formData.endpoint,
                         apiKey: formData.apiKey,
-                        modelType: formData.modelType, // 使用厂商类型进行验证
+                        modelType: formData.modelType, // 使用厠商类型进行验证
                         modelName: formData.modelName, // 传递模型名称
                         secretKey: formData.secretKey || null,
                         apiType: formData.apiType, // 传递场景类型（所有API都传递，不仅ComfyUI）
                         // 如果是ComfyUI，添加工作流信息
-                        workflowTemplate: formData.modelType === 'ComfyUI' ? document.getElementById('workflowTemplate').value : undefined
+                        workflowTemplate: formData.modelType === 'ComfyUI' ? (document.getElementById('savedWorkflowConfigId') && document.getElementById('savedWorkflowConfigId').value) : undefined
                     }),
                     signal: controller.signal
                 });
@@ -2680,6 +3120,89 @@
                 const result = await response.json();
 
                 if (result.success) {
+                    // 检查ComfyUI是否需要用户输入参数进行真实验证
+                    if (formData.modelType === 'ComfyUI' && result.data?.requiresParams) {
+                        console.log('😨 ComfyUI需要用户输入参数进行验证');
+                        validateBtn.textContent = originalText;
+                        validateBtn.disabled = false;
+                        
+                        // 显示参数输入对话框
+                        const workflowConfigIdElem = document.getElementById('savedWorkflowConfigId');
+                        const workflowId = workflowConfigIdElem ? workflowConfigIdElem.value : '';
+                        
+                        window.comfyUITaskDialog.showTaskDialog(
+                            formData.apiType,
+                            result.data.endpoint,
+                            { 
+                                scenarioType: formData.apiType,
+                                id: workflowId
+                            },
+                            async (params) => {
+                                // 用户输入参数后，再次调用验证
+                                try {
+                                    const submitResponse = await fetch('/api/validate-config', {
+                                        method: 'POST',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({
+                                            endpoint: formData.endpoint,
+                                            apiKey: formData.apiKey,
+                                            modelType: formData.modelType,
+                                            apiType: formData.apiType,
+                                            workflowTemplate: workflowId,
+                                            params: params
+                                        })
+                                    });
+
+                                    const submitResult = await submitResponse.json();
+
+                                    if (submitResult.success) {
+                                        console.log('✅ 任务输出:', submitResult.data.outputs);
+                                        console.log('✅ 完整任务结果:', submitResult.data);
+                                        
+                                        // 显示成功消息
+                                        window.comfyUITaskDialog.showResult(
+                                            true,
+                                            '🚀 ComfyUI验证成功，实际执行了任务\n任务ID: ' + submitResult.data.taskId
+                                        );
+                                        
+                                        // 设置 pendingFormData，为保存按钮执行
+                                        window.pendingFormData = formData;
+                                        
+                                        // 启用保存按钮
+                                        const saveBtn = document.getElementById('saveBtn');
+                                        if (saveBtn) {
+                                            saveBtn.disabled = false;
+                                            saveBtn.style.opacity = '1';
+                                            saveBtn.style.cursor = 'pointer';
+                                        }
+                                        
+                                        // 不关闭modal，保持配置界面打开，这样用户可以看到並点击保存按钮
+                                        // 关闭参数输入对话框
+                                        window.comfyUITaskDialog.close && window.comfyUITaskDialog.close();
+                                        
+                                        // 在结果预览区域显示任务输出
+                                        if (submitResult.data) {
+                                            console.log('📊 准备显示验证结果，数据:', submitResult.data);
+                                            displayValidationResultOnPage(submitResult.data, formData.modelName, formData.modelType, submitResult.localFiles);
+                                        }
+                                    } else {
+                                        window.comfyUITaskDialog.showResult(
+                                            false,
+                                            submitResult.message || '任务执行失败'
+                                        );
+                                    }
+                                } catch (error) {
+                                    window.comfyUITaskDialog.showResult(
+                                        false,
+                                        error.message || '任务执行出错'
+                                    );
+                                }
+                            }
+                        );
+                        return true;
+                    }
+
+                    // 正常验证流程
                     // 显示详细的验证成功信息
                     let successMessage = `✅ API验证成功！\n${result.message || '配置有效'}`;
                     
@@ -2704,10 +3227,23 @@
                     
                     showAlert(successMessage, 'success');
                     
-                    // 如果有详细内容，显示详细信息模态框
+                    // 设置 pendingFormData，为保存按颁执行
+                    window.pendingFormData = formData;
+                    
+                    // 启用保存按马
+                    const saveBtn = document.getElementById('saveBtn');
+                    if (saveBtn) {
+                        saveBtn.disabled = false;
+                        saveBtn.style.opacity = '1';
+                        saveBtn.style.cursor = 'pointer';
+                    }
+                    
+                    // 不关闭modal，保持配置界面打开，这样用户可以看到並点击保存按钮
+                    // 在结果预览区域显示验证结果
                     if (result.data) {
-                        console.log('📊 准备显示验证结果模态框，数据:', result.data);
-                        showValidationResultModal(result.data, formData.modelName, formData.modelType);
+                        console.log('📊 准备显示验证结果，数据:', result.data);
+                        // 传递 localFiles 参数给显示函数
+                        displayValidationResultOnPage(result.data, formData.modelName, formData.modelType, result.localFiles);
                     } else {
                         console.warn('⚠️ result.data 为空，无法显示详细信息');
                     }
@@ -2753,6 +3289,46 @@
                 taskId: null,
                 rawData: apiResponse
             };
+            
+            // ===== ComfyUI 特殊处理 =====
+            if (modelType === 'ComfyUI' || modelType === 'comfyui') {
+                console.log('🎎 检测到 ComfyUI 返回格式');
+                
+                // 处理 outputs.images
+                if (apiResponse?.outputs?.images && apiResponse.outputs.images.length > 0) {
+                    const img = apiResponse.outputs.images[0];
+                    // 图片可能有 url 字段（来自我们的转换）或其他格式
+                    if (img.url) {
+                        extracted.imageUrl = img.url;
+                        console.log('✅ 从 outputs.images[0].url 提取:', extracted.imageUrl);
+                    }
+                }
+                
+                // 处理 outputs.videos
+                if (apiResponse?.outputs?.videos && apiResponse.outputs.videos.length > 0) {
+                    const video = apiResponse.outputs.videos[0];
+                    if (video.url) {
+                        extracted.text = `视频 URL: ${video.url}`;
+                        console.log('✅ 从 outputs.videos[0].url 提取');
+                    }
+                }
+                
+                // 处理 outputs.audios
+                if (apiResponse?.outputs?.audios && apiResponse.outputs.audios.length > 0) {
+                    const audio = apiResponse.outputs.audios[0];
+                    if (audio.url) {
+                        extracted.audioUrl = audio.url;
+                        console.log('✅ 从 outputs.audios[0].url 提取:', extracted.audioUrl);
+                    }
+                }
+                
+                // 如果没有提取到任何内容，显示成功提示
+                if (!extracted.imageUrl && !extracted.audioUrl && !extracted.text) {
+                    extracted.text = '✅ ComfyUI 验证成功！任务已完成。';
+                }
+                
+                return extracted;
+            }
             
             // Qwen TTS - 从 output.audio.url 或 output.audio_url 或 output.audio 提取音频
             if (modelType === '阿里云' && modelName && modelName.includes('tts')) {
@@ -2823,7 +3399,323 @@
                 }
             }
             
+            // 通用回退逻辑 - 尝试从响应中提取任何文本内容
+            // 1. 尝试 output.text
+            if (apiResponse?.output?.text) {
+                extracted.text = apiResponse.output.text;
+                return extracted;
+            }
+            
+            // 2. 尝试 data 字段
+            if (apiResponse?.data && typeof apiResponse.data === 'string') {
+                extracted.text = apiResponse.data;
+                return extracted;
+            }
+            
+            // 3. 尝试 result 字段
+            if (apiResponse?.result && typeof apiResponse.result === 'string') {
+                extracted.text = apiResponse.result;
+                return extracted;
+            }
+            
+            // 4. 尝试 message 字段
+            if (apiResponse?.message && typeof apiResponse.message === 'string') {
+                extracted.text = apiResponse.message;
+                return extracted;
+            }
+            
+            // 5. 如果没有提取到任何内容，显示验证成功的提示信息
+            if (!extracted.text && !extracted.audioUrl && !extracted.imageUrl) {
+                extracted.text = '✅ API 验证成功！配置有效，可以正常使用。';
+            }
+            
             return extracted;
+        }
+        
+        // 在页面的结果容器中显示 API 验证结果
+        function displayValidationResultOnPage(data, modelName, modelType, localFiles = null) {
+            console.log('📊 displayValidationResultOnPage 被调用，参数:', {data, modelName, modelType, localFiles});
+            // 智能提取内容
+            const extracted = extractContentFromAPIResponse(data, modelType, modelName);
+            console.log('📊 提取后的数据:', extracted);
+            
+            const resultContainer = document.getElementById('validationResultContainer');
+            const resultContent = document.getElementById('validationResultContent');
+            
+            let contentHtml = '';
+            
+            // 模型信息
+            contentHtml += `
+                <div class="result-section">
+                    <div style="padding: 10px; background: #f0f9ff; border-left: 4px solid #3498db; border-radius: 4px; margin-bottom: 1rem;">
+                        <strong>🔹 模型名称:</strong> ${modelName || '未指定'}
+                    </div>
+                </div>
+            `;
+            
+            // ComfyUI 特殊处理：直接从 outputs 中提取图片、视频、音频
+            if (modelType === 'ComfyUI' || modelType === 'comfyui') {
+                console.log('🎎 ComfyUI 返回格式检测');
+                
+                // 显示图片
+                if (data?.outputs?.images && data.outputs.images.length > 0) {
+                    contentHtml += `
+                        <div class="result-section">
+                            <div class="result-section-title">🖼️ ComfyUI 生成图片 (${data.outputs.images.length} 张)</div>
+                    `;
+                    
+                    for (const img of data.outputs.images) {
+                        const imgUrl = img.url;  // 使用转换后的 URL
+                        contentHtml += `
+                            <div style="margin-bottom: 15px;">
+                                <div style="text-align: center; margin-bottom: 10px;">
+                                    <img src="${imgUrl}" 
+                                         class="result-image" 
+                                         alt="ComfyUI 生成图片"
+                                         style="max-width: 100%; max-height: 400px; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.15);"
+                                         onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22200%22%3E%3Crect fill=%22%23f0f0f0%22 width=%22200%22 height=%22200%22/%3E%3Ctext x=%2250%25%22 y=%2250%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 font-family=%22Arial%22%3E图片加载失败%3C/text%3E%3C/svg%3E'">
+                                </div>
+                                <div style="margin-top: 8px; padding: 8px; background: #f5f5f5; border-radius: 4px; font-size: 11px; word-break: break-all;">
+                                    <strong>🔧 ComfyUI URL:</strong> ${imgUrl}
+                                </div>
+                                <div style="margin-top: 6px; padding: 8px; background: #f9f9f9; border-radius: 4px; font-size: 11px;">
+                                    <strong>🔍 文件名:</strong> ${img.filename}
+                                </div>
+                            </div>
+                        `;
+                    }
+                    
+                    contentHtml += `</div>`;
+                }
+                
+                // 显示视频
+                if (data?.outputs?.videos && data.outputs.videos.length > 0) {
+                    contentHtml += `
+                        <div class="result-section">
+                            <div class="result-section-title">🎬 ComfyUI 生成视频 (${data.outputs.videos.length} 个)</div>
+                    `;
+                    
+                    for (const video of data.outputs.videos) {
+                        const videoUrl = video.url;
+                        contentHtml += `
+                            <div style="margin-bottom: 15px;">
+                                <video controls style="width: 100%; max-height: 400px; border-radius: 6px;">
+                                    <source src="${videoUrl}" type="video/mp4">
+                                    你的浏览器不支持 video 元素
+                                </video>
+                                <div style="margin-top: 8px; padding: 8px; background: #f5f5f5; border-radius: 4px; font-size: 11px; word-break: break-all;">
+                                    <strong>🔧 URL:</strong> ${videoUrl}
+                                </div>
+                            </div>
+                        `;
+                    }
+                    
+                    contentHtml += `</div>`;
+                }
+                
+                // 显示音频
+                if (data?.outputs?.audios && data.outputs.audios.length > 0) {
+                    contentHtml += `
+                        <div class="result-section">
+                            <div class="result-section-title">🎵 ComfyUI 生成音频 (${data.outputs.audios.length} 个)</div>
+                    `;
+                    
+                    for (const audio of data.outputs.audios) {
+                        const audioUrl = audio.url;
+                        contentHtml += `
+                            <div style="margin-bottom: 15px;">
+                                <audio controls class="result-audio" style="width: 100%;">
+                                    <source src="${audioUrl}" type="audio/mpeg">
+                                    你的浏览器不支持 audio 元素
+                                </audio>
+                                <div style="margin-top: 8px; padding: 8px; background: #f5f5f5; border-radius: 4px; font-size: 11px; word-break: break-all;">
+                                    <strong>🔧 URL:</strong> ${audioUrl}
+                                </div>
+                            </div>
+                        `;
+                    }
+                    
+                    contentHtml += `</div>`;
+                }
+            }
+            
+            // 先显示本地下载的文件
+            if (localFiles && localFiles.files && localFiles.files.length > 0) {
+                console.log('🎉 检测到本地文件:', localFiles.files);
+                
+                // 按文件类型分组
+                const imageFiles = localFiles.files.filter(f => f.type === 'image');
+                const audioFiles = localFiles.files.filter(f => f.type === 'audio');
+                const videoFiles = localFiles.files.filter(f => f.type === 'video');
+                
+                // 显示本地图片
+                if (imageFiles.length > 0) {
+                    contentHtml += `
+                        <div class="result-section">
+                            <div class="result-section-title">🖼️ 本地可访问图片 (${imageFiles.length} 张)</div>
+                    `;
+                    
+                    for (const file of imageFiles) {
+                        contentHtml += `
+                            <div style="margin-bottom: 15px;">
+                                <div style="text-align: center; margin-bottom: 10px;">
+                                    <img src="${file.accessiblePath}" 
+                                         class="result-image" 
+                                         alt="本地图片"
+                                         style="max-width: 100%; max-height: 300px; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.15);"
+                                         onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22200%22%3E%3Crect fill=%22%23f0f0f0%22 width=%22200%22 height=%22200%22/%3E%3Ctext x=%2250%25%22 y=%2250%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 font-family=%22Arial%22%3E图片加载失败%3C/text%3E%3C/svg%3E'">
+                                </div>
+                                <div style="margin-top: 8px; padding: 8px; background: #e8f5e9; border-left: 3px solid #27ae60; border-radius: 4px; font-size: 12px;">
+                                    <strong>✅ 本地路径:</strong> ${file.localPath}
+                                </div>
+                                <div style="margin-top: 6px; padding: 8px; background: #f5f5f5; border-radius: 4px; font-size: 11px; word-break: break-all;">
+                                    <strong>🔗 访问路径:</strong> ${file.accessiblePath}
+                                </div>
+                            </div>
+                        `;
+                    }
+                    
+                    contentHtml += `</div>`;
+                }
+                
+                // 显示本地音频
+                if (audioFiles.length > 0) {
+                    contentHtml += `
+                        <div class="result-section">
+                            <div class="result-section-title">🎵 本地可访问音频 (${audioFiles.length} 个)</div>
+                    `;
+                    
+                    for (const file of audioFiles) {
+                        contentHtml += `
+                            <div style="margin-bottom: 15px;">
+                                <audio controls class="result-audio" style="width: 100%;">
+                                    <source src="${file.accessiblePath}" type="audio/mpeg">
+                                    你的浏览器不支持 audio 元素
+                                </audio>
+                                <div style="margin-top: 8px; padding: 8px; background: #e8f5e9; border-left: 3px solid #27ae60; border-radius: 4px; font-size: 12px;">
+                                    <strong>✅ 本地路径:</strong> ${file.localPath}
+                                </div>
+                            </div>
+                        `;
+                    }
+                    
+                    contentHtml += `</div>`;
+                }
+                
+                // 显示本地视频
+                if (videoFiles.length > 0) {
+                    contentHtml += `
+                        <div class="result-section">
+                            <div class="result-section-title">🎬 本地可访问视频 (${videoFiles.length} 个)</div>
+                    `;
+                    
+                    for (const file of videoFiles) {
+                        contentHtml += `
+                            <div style="margin-bottom: 15px;">
+                                <video controls style="width: 100%; max-height: 400px; border-radius: 6px;">
+                                    <source src="${file.accessiblePath}" type="video/mp4">
+                                    你的浏览器不支持 video 元素
+                                </video>
+                                <div style="margin-top: 8px; padding: 8px; background: #e8f5e9; border-left: 3px solid #27ae60; border-radius: 4px; font-size: 12px;">
+                                    <strong>✅ 本地路径:</strong> ${file.localPath}
+                                </div>
+                            </div>
+                        `;
+                    }
+                    
+                    contentHtml += `</div>`;
+                }
+            }
+            
+            // 显示提取的图片
+            if (extracted.imageUrl) {
+                console.log('🗼️ 检测到图片URL:', extracted.imageUrl);
+                contentHtml += `
+                    <div class="result-section">
+                        <div class="result-section-title">🗼️ 生成的图像</div>
+                        <div style="text-align: center; margin-bottom: 1rem;">
+                            <img src="${extracted.imageUrl}" 
+                                 class="result-image" 
+                                 alt="生成的图片"
+                                 onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22200%22%3E%3Crect fill=%22%23f0f0f0%22 width=%22200%22 height=%22200%22/%3E%3Ctext x=%2250%25%22 y=%2250%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 font-family=%22Arial%22%3E图片加载失败%3C/text%3E%3C/svg%3E'">
+                        </div>
+                        <div class="result-image-url">
+                            <strong>URL:</strong> ${extracted.imageUrl}
+                        </div>
+                        <div style="margin-top: 8px; padding: 8px; background: #fff3cd; border-radius: 4px; font-size: 12px; color: #856404;">
+                            <strong>⚠️ 提示:</strong> 图片链接有效期24小时，建议及时下载或保存
+                        </div>
+                    </div>
+                `;
+            }
+            
+            // 显示提取的音频
+            if (extracted.audioUrl) {
+                console.log('🎵 检测到音频URL:', extracted.audioUrl);
+                contentHtml += `
+                    <div class="result-section">
+                        <div class="result-section-title">🎵 音频内容</div>
+                        <audio controls class="result-audio">
+                            <source src="${extracted.audioUrl}" type="audio/mpeg">
+                            你的浏览器不支持 audio 元素
+                        </audio>
+                        <div class="result-image-url">
+                            <strong>URL:</strong> ${extracted.audioUrl}
+                        </div>
+                    </div>
+                `;
+            }
+            
+            // 显示提取的文本
+            if (extracted.text) {
+                console.log('📝 检测到文本内容');
+                contentHtml += `
+                    <div class="result-section">
+                        <div class="result-section-title">📝 验证结果</div>
+                        <div class="result-text">${extracted.text.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')}</div>
+                    </div>
+                `;
+            }
+            
+            // 显示 JSON 格式的原始数据
+            if (Object.keys(extracted.rawData).length > 0) {
+                contentHtml += `
+                    <div class="result-section">
+                        <details style="cursor: pointer;">
+                            <summary style="padding: 10px; background: #f0f0f0; border-radius: 4px; font-weight: bold; margin-bottom: 1rem;">
+                                📄 查看完整API响应数据 (JSON)
+                            </summary>
+                            <pre class="result-json">${JSON.stringify(extracted.rawData, null, 2)}</pre>
+                        </details>
+                    </div>
+                `;
+            }
+            
+            // 显示 JSON 格式的原始数据
+            if (Object.keys(data).length > 0) {
+                contentHtml += `
+                    <div class="result-section">
+                        <details style="cursor: pointer;">
+                            <summary style="padding: 10px; background: #f0f0f0; border-radius: 4px; font-weight: bold; margin-bottom: 1rem;">
+                                📄 查看详细数据 (JSON)
+                            </summary>
+                            <pre class="result-json">${JSON.stringify(data, null, 2)}</pre>
+                        </details>
+                    </div>
+                `;
+            }
+            
+            resultContent.innerHTML = contentHtml;
+            resultContainer.classList.add('show');
+            
+            // 滚动到结果区域
+            resultContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        
+        // 关闭validation结果容器
+        function closeValidationResult() {
+            const resultContainer = document.getElementById('validationResultContainer');
+            resultContainer.classList.remove('show');
         }
         
         // 显示 API 验证结果的模态框
@@ -3068,21 +3960,8 @@
             const validateBtn = document.getElementById('validateBtn');
             if (validateBtn) {
                 validateBtn.addEventListener('click', function() {
-                    // 收集表单数据
-                    const modelName = document.getElementById('modelName').value;
-                    const customModelName = document.getElementById('customModelName').value;
-                    const selectedModel = modelName || customModelName;
-                    
-                    const formData = {
-                        name: document.getElementById('configName').value,
-                        apiType: document.getElementById('apiType').value,
-                        modelType: document.getElementById('modelType').value,
-                        modelName: selectedModel,
-                        endpoint: document.getElementById('endpoint').value,
-                        apiKey: document.getElementById('apiKey').value,
-                        secretKey: document.getElementById('secretKey').value
-                    };
-                    validateApiConfig(formData);
+                    // 调用完整的验证和准备函数
+                    executeValidateAndPrepare();
                 });
             }
         });
@@ -3170,51 +4049,97 @@
 
         // ========== 新增：加载已保存的工作流配置 ==========
         
+        // 工作流列表缓存
+        let workflowsCache = null;
+        let workflowsCacheTime = 0;
+        const WORKFLOWS_CACHE_DURATION = 5 * 60 * 1000; // 5一劮（毫秒）
+        
         /**
          * 刷新已保存的工作流配置列表
+         * @param {boolean} force - 是否强制刷新（忽略缓存）
          */
-        async function refreshSavedWorkflowConfigs() {
+        async function refreshSavedWorkflowConfigs(force = false) {
             try {
-                console.log('🔄 正在刷新已保存的工作流...');
+                // 保存当前选中的值
+                const select = document.getElementById('savedWorkflowConfigId');
+                const previousValue = select ? select.value : null;
+                
+                // 检查缓存是否有效
+                const now = Date.now();
+                if (!force && workflowsCache && (now - workflowsCacheTime) < WORKFLOWS_CACHE_DURATION) {
+                    console.log('📋 使用缓存的工作流列表');
+                    updateWorkflowSelectFromCache();
+                    // 恢复之前的选中值
+                    if (previousValue && select) {
+                        select.value = previousValue;
+                    }
+                    return;
+                }
+                
+                console.log('🔄 正在加载官不存的工作流...');
                 const response = await fetch('/api/workflows-all');
                 if (!response.ok) {
                     console.error('✖ 获取工作流失败:', response.status);
-                    const select = document.getElementById('savedWorkflowConfigId');
                     if (select) select.innerHTML = '<option value="">获取工作流失败</option>';
-                    return;
+                    throw new Error(`HTTP ${response.status}`);
                 }
 
                 const data = await response.json();
                 const workflows = data.workflows || [];
-                const select = document.getElementById('savedWorkflowConfigId');
                 
-                if (!select) {
-                    console.error('✖ 未找到savedWorkflowConfigId元素');
-                    return;
+                // 保存到缓存
+                workflowsCache = workflows;
+                workflowsCacheTime = Date.now();
+                
+                updateWorkflowSelectFromCache();
+                // 恢复之前的选中值
+                if (previousValue && select) {
+                    select.value = previousValue;
                 }
-
-                if (workflows.length === 0) {
-                    console.log('ℹ️ 暂无已保存的工作流');
-                    select.innerHTML = '<option value="">暂无已保存的工作流</option>';
-                    return;
-                }
-
-                select.innerHTML = [
-                    '<option value="">请选择已保存的工作流</option>',
-                    ...workflows.map(workflow => `<option value="${workflow.id}" data-scenario="${workflow.scenarioType}">${workflow.name} (${workflow.apiType || workflow.category || '自定义'})</option>`)
-                ].join('');
-
-                console.log(`✅ 已加载 ${workflows.length} 个工作流`);
             } catch (error) {
-                console.error('❌ 刷新工作流失败:', error);
+                console.error('❌ 加载工作流失败:', error);
                 const select = document.getElementById('savedWorkflowConfigId');
                 if (select) select.innerHTML = '<option value="">加载失败</option>';
+                throw error;
             }
         }
-
+        
         /**
-         * 加载选定的工作流配置
+         * 从缓存更新工作流选择下拉菜单
          */
+        function updateWorkflowSelectFromCache() {
+            const select = document.getElementById('savedWorkflowConfigId');
+            
+            if (!select) {
+                console.error('✖ 未找到savedWorkflowConfigId元素');
+                return;
+            }
+            
+            if (!workflowsCache || workflowsCache.length === 0) {
+                console.log('ℹ️ 暂无已保存的工作流');
+                select.innerHTML = '<option value="">暂无已保存的工作流</option>';
+                return;
+            }
+
+            select.innerHTML = [
+                '<option value="">请选择已保存的工作流</option>',
+                ...workflowsCache.map(workflow => `<option value="${workflow.id}" data-scenario="${workflow.scenarioType}">${workflow.name} (${workflow.apiType || workflow.category || '自定义'})</option>`)
+            ].join('');
+
+            console.log(`✅ 已加载 ${workflowsCache.length} 个工作流`);
+        }
+        
+        // 清除缓存（应用于保存新工作流后）
+        function clearWorkflowsCache() {
+            workflowsCache = null;
+            workflowsCacheTime = 0;
+            console.log('🗑️ 工作流缓存已清除');
+        }
+        
+        // 扩展到 window 对象，供其他页面收控
+        window.clearWorkflowsCache = clearWorkflowsCache;
+        
+
         async function loadSavedWorkflowConfig() {
             const configId = document.getElementById('savedWorkflowConfigId').value;
             if (!configId) {
@@ -3288,6 +4213,9 @@
     
     <!-- ComfyUI 工作流分析工具 -->
     <script src="js/workflow-analyzer.js"></script>
+    
+    <!-- ComfyUI 任务参数输入对话框 -->
+    <script src="js/comfyui-task-dialog.js"></script>
     
     <!-- AdapterFormEngine 样式表 -->
     <link rel="stylesheet" href="css/adapter-form.css">

@@ -819,6 +819,15 @@
             }
 
             try {
+                // 解析上传的文件内容为 JSON 对象（确保保存完整的工作流定义）
+                let workflowContent;
+                try {
+                    workflowContent = JSON.parse(uploadedFileContent);
+                } catch (parseError) {
+                    alert('JSON 格式错误，请检查工作流文件');
+                    return;
+                }
+
                 const response = await fetch('/api/workflows', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -827,7 +836,7 @@
                         category,
                         apiType: category,
                         description,
-                        content: uploadedFileContent
+                        content: workflowContent
                     })
                 });
 
@@ -1351,8 +1360,11 @@
                 
                 // 初始化编辑模式的表单
                 sidebarWorkflowData = data.content || data.workflow?.content;
+                // 保存原始的完整工作流JSON
+                sidebarOriginalWorkflowData = sidebarWorkflowData;
                 if (typeof sidebarWorkflowData === 'string') {
                     sidebarWorkflowData = JSON.parse(sidebarWorkflowData);
+                    sidebarOriginalWorkflowData = sidebarWorkflowData;
                 }
                 
                 // 预填充已有的配置信息
@@ -1478,7 +1490,8 @@
 
         // ============ 配置向导侧边栏函数 ============
         // 全局状态
-        let sidebarWorkflowData = null;
+        let sidebarWorkflowData = null;  // 转换后的格式，用于界面操作
+        let sidebarOriginalWorkflowData = null;  // 保存原始完整的工作流JSON
         let sidebarSelectedScenario = null;
         let sidebarScenarioParams = null;
         let sidebarNodeMapping = {};
@@ -1509,6 +1522,7 @@
         // 重置表单
         function sidebarResetForm() {
             sidebarWorkflowData = null;
+            sidebarOriginalWorkflowData = null;  // 也需要重置sidebarOriginalWorkflowData
             sidebarSelectedScenario = null;
             sidebarScenarioParams = null;
             sidebarNodeMapping = {};
@@ -1621,6 +1635,9 @@
             try {
                 const content = await file.text();
                 const data = JSON.parse(content);
+                
+                // 保存原始的完整工作流JSON
+                sidebarOriginalWorkflowData = JSON.parse(JSON.stringify(data));
                 
                 // 处理格式：ComfyUI标准格式或老格式
                 if (data.nodes && Array.isArray(data.nodes)) {
@@ -1912,6 +1929,9 @@
                 }
                 
                 // 处理工作流数据
+                // 保存原始的完整工作流JSON
+                sidebarOriginalWorkflowData = result.workflow;
+                // 也不转换，直接使用原始数据
                 sidebarWorkflowData = result.workflow;
                 sidebarSelectedFile = { name: `history_${promptId.substring(0, 8)}.json` };
                 
@@ -2468,11 +2488,15 @@
                 }
             }
             console.log('获取到的工作流名称:', customName);
+            
+            // 使用原始的完整工作流JSON（如果有的话），否则使用转换后的格式
+            const workflowToSave = sidebarOriginalWorkflowData || sidebarWorkflowData;
+            
             const config = {
                 workflowName: customName,
                 scenarioType: sidebarSelectedScenario,
                 nodeMapping: sidebarNodeMapping,
-                workflow: sidebarWorkflowData
+                workflow: workflowToSave
             };
 
             try {
@@ -2480,10 +2504,12 @@
                 console.log('保存时 window.editingWorkflowId:', window.editingWorkflowId);  // 调试日志
                 if (window.editingWorkflowId) {
                     // 编辑模式：更新现有的工作流
+                    // 使用原始的完整工作流JSON（如果有的话），否则使用转换后的格式
+                    const workflowToSave = sidebarOriginalWorkflowData || sidebarWorkflowData;
                     const updatePayload = {
                         name: customName,
                         description: window.editingWorkflowData.description || '',
-                        content: sidebarWorkflowData,
+                        content: workflowToSave,
                         scenarioType: sidebarSelectedScenario,
                         nodeMapping: sidebarNodeMapping,
                         mappedParams: config
@@ -2503,7 +2529,11 @@
                         window.editingWorkflowId = null;
                         window.editingWorkflowData = null;
                         closeConfigGuideSidebar();
-                        // 延迟刷新，确保侧边栏关闭后再刷新列表
+                        // 清除 api-config.html 中的工作流缓存
+                        if (window.clearWorkflowsCache) {
+                            window.clearWorkflowsCache();
+                        }
+                        // 延迟刷新，确保侧边栏关闭hou再刷新列表
                         setTimeout(() => {
                             console.log('准备刷新工作流列表...');
                             loadWorkflows();
@@ -2525,7 +2555,11 @@
                     if (data.success) {
                         alert('✅ ' + data.message);
                         closeConfigGuideSidebar();
-                        // 延迟刷新，确保侧边栏关闭后再刷新列表
+                        // 清除 api-config.html 中的工作流缓存
+                        if (window.clearWorkflowsCache) {
+                            window.clearWorkflowsCache();
+                        }
+                        // 延迟刷新，确保侧边栏关闭hou再刷新列表
                         setTimeout(() => {
                             console.log('新建模式：准备刷新工作流列表...');
                             loadWorkflows();
@@ -2919,6 +2953,88 @@
                 });
         }
 
+    </script>
+
+    <!-- ComfyUI 任务对话框脚本 -->
+    <script src="js/comfyui-task-dialog.js"></script>
+
+    <script>
+        /**
+         * 提交任务到 ComfyUI 的示例函数
+         * 可以从工作流管理界面调用
+         */
+        function submitTaskToComfyUI(workflowId) {
+            // 获取工作流信息
+            fetch(`/api/workflows/${workflowId}`)
+                .then(r => r.json())
+                .then(data => {
+                    const workflow = data.workflow || data;
+
+                    // 验证工作流配置
+                    fetch('/api/comfyui/task/validate', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            workflowId: workflow.id,
+                            scenarioType: workflow.scenarioType
+                        })
+                    })
+                        .then(r => r.json())
+                        .then(validateResult => {
+                            if (!validateResult.success) {
+                                alert('❌ 工作流配置错误: ' + validateResult.message);
+                                return;
+                            }
+
+                            // 显示参数输入对话框
+                            window.comfyUITaskDialog.showTaskDialog(
+                                workflow.scenarioType,
+                                'http://127.0.0.1:8188',  // ComfyUI 服务器地址
+                                workflow,
+                                async (params) => {
+                                    // 用户提交参数后的回调
+                                    try {
+                                        const submitResponse = await fetch('/api/comfyui/task/submit', {
+                                            method: 'POST',
+                                            headers: { 'Content-Type': 'application/json' },
+                                            body: JSON.stringify({
+                                                workflowId: workflow.id,
+                                                scenarioType: workflow.scenarioType,
+                                                params: params
+                                            })
+                                        });
+
+                                        const submitResult = await submitResponse.json();
+
+                                        if (submitResult.success) {
+                                            window.comfyUITaskDialog.showResult(
+                                                true,
+                                                '任务提交成功！任务ID: ' + submitResult.taskId
+                                            );
+                                            console.log('任务输出:', submitResult.outputs);
+                                        } else {
+                                            window.comfyUITaskDialog.showResult(
+                                                false,
+                                                submitResult.message || '任务提交失败'
+                                            );
+                                        }
+                                    } catch (error) {
+                                        window.comfyUITaskDialog.showResult(
+                                            false,
+                                            error.message || '任务提交出错'
+                                        );
+                                    }
+                                }
+                            );
+                        })
+                        .catch(error => {
+                            alert('❌ 验证工作流失败: ' + error.message);
+                        });
+                })
+                .catch(error => {
+                    alert('❌ 获取工作流失败: ' + error.message);
+                });
+        }
     </script>
 </body>
 </html>

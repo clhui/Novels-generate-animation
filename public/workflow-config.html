@@ -501,7 +501,8 @@
 
     <script>
         // 全局状态
-        let workflowData = null;
+        let workflowData = null;  // 转换后的格式，用于界面操作
+        let originalWorkflowData = null;  // 保存原始完整的工作流JSON
         let selectedScenario = null;
         let scenarioParams = null;
         let nodeMapping = {};
@@ -518,8 +519,11 @@
                 reader.onload = function(event) {
                     try {
                         const data = JSON.parse(event.target.result);
+                        // 保存原始的完整工作流JSON
+                        originalWorkflowData = JSON.parse(JSON.stringify(data));
+                        
                         // 适配两种格式：
-                        // 1. ComfyUI 标准格式：{ nodes: [...] }
+                        // 1. ComfyUI 标准格式：{ nodes: [...], links: [...], ... }
                         // 2. 老格式：{ nodeId: {...}, ... }
                         if (data.nodes && Array.isArray(data.nodes)) {
                             // ComfyUI 标准格式，转换为易用格式
@@ -533,6 +537,15 @@
                                     inputs: node.inputs || []
                                 };
                             });
+                            // 保留 links 信息（至关重要！）
+                            if (data.links && Array.isArray(data.links)) {
+                                workflowData.links = data.links;
+                            }
+                            // 保留其他元数据
+                            if (data.groups) workflowData.groups = data.groups;
+                            if (data.config) workflowData.config = data.config;
+                            if (data.extra) workflowData.extra = data.extra;
+                            if (data.version !== undefined) workflowData.version = data.version;
                         } else {
                             // 老格式，直接使用
                             workflowData = data;
@@ -835,11 +848,14 @@
                 return;
             }
 
+            // 使用原始的完整工作流JSON（如果有的话），否则使用转换后的格式
+            const workflowToSave = originalWorkflowData || workflowData;
+
             const config = {
                 workflowName: document.getElementById('customWorkflowName').value.trim(),
                 scenarioType: selectedScenario,
                 nodeMapping: nodeMapping,
-                workflow: workflowData
+                workflow: workflowToSave
             };
 
             try {
@@ -865,6 +881,7 @@
         // 重置表单
         function resetForm() {
             workflowData = null;
+            originalWorkflowData = null;  // 也需要重置originalWorkflowData
             selectedScenario = null;
             scenarioParams = null;
             nodeMapping = {};
@@ -1169,6 +1186,15 @@
                             inputs: node.inputs || []
                         };
                     });
+                    // 保留 links 信息（至关重要！）
+                    if (workflowData.links && Array.isArray(workflowData.links)) {
+                        window.workflowData.links = workflowData.links;
+                    }
+                    // 保留其他元数据
+                    if (workflowData.groups) window.workflowData.groups = workflowData.groups;
+                    if (workflowData.config) window.workflowData.config = workflowData.config;
+                    if (workflowData.extra) window.workflowData.extra = workflowData.extra;
+                    if (workflowData.version !== undefined) window.workflowData.version = workflowData.version;
                 } else {
                     window.workflowData = workflowData;
                 }
