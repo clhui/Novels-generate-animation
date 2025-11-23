@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<!DOCTYPE html>
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
@@ -3175,17 +3175,17 @@
          */
         async function refreshSavedWorkflowConfigs() {
             try {
-                console.log('🔄 正在刷新已保存的工作流配置...');
-                const response = await fetch('/api/comfyui/workflow-configs');
+                console.log('🔄 正在刷新已保存的工作流...');
+                const response = await fetch('/api/workflows-all');
                 if (!response.ok) {
-                    console.error('✖ 获取工作流配置失败:', response.status);
+                    console.error('✖ 获取工作流失败:', response.status);
                     const select = document.getElementById('savedWorkflowConfigId');
-                    if (select) select.innerHTML = '<option value="">获取配置失败</option>';
+                    if (select) select.innerHTML = '<option value="">获取工作流失败</option>';
                     return;
                 }
 
                 const data = await response.json();
-                const configs = data.data || [];
+                const workflows = data.workflows || [];
                 const select = document.getElementById('savedWorkflowConfigId');
                 
                 if (!select) {
@@ -3193,20 +3193,20 @@
                     return;
                 }
 
-                if (configs.length === 0) {
-                    console.log('ℹ️ 暂无已保存的工作流配置');
-                    select.innerHTML = '<option value="">暂无已保存的工作流配置</option>';
+                if (workflows.length === 0) {
+                    console.log('ℹ️ 暂无已保存的工作流');
+                    select.innerHTML = '<option value="">暂无已保存的工作流</option>';
                     return;
                 }
 
                 select.innerHTML = [
-                    '<option value="">请选择已保存的工作流配置</option>',
-                    ...configs.map(config => `<option value="${config.id}" data-scenario="${config.scenarioType}">${config.name} (${config.scenarioType})</option>`)
+                    '<option value="">请选择已保存的工作流</option>',
+                    ...workflows.map(workflow => `<option value="${workflow.id}" data-scenario="${workflow.scenarioType}">${workflow.name} (${workflow.apiType || workflow.category || '自定义'})</option>`)
                 ].join('');
 
-                console.log(`✅ 已加载 ${configs.length} 个工作流配置`);
+                console.log(`✅ 已加载 ${workflows.length} 个工作流`);
             } catch (error) {
-                console.error('❌ 刷新工作流配置失败:', error);
+                console.error('❌ 刷新工作流失败:', error);
                 const select = document.getElementById('savedWorkflowConfigId');
                 if (select) select.innerHTML = '<option value="">加载失败</option>';
             }
@@ -3223,34 +3223,35 @@
             }
 
             try {
-                const response = await fetch(`/api/comfyui/workflow-config/${configId}`);
+                const response = await fetch(`/api/workflows/${configId}`);
                 if (!response.ok) {
-                    console.error('获取工作流配置失败:', response.status);
+                    console.error('获取工作流失败:', response.status);
                     return;
                 }
 
-                const config = await response.json();
+                const data = await response.json();
+                const workflow = data.workflow || data;
                 
                 // 显示配置信息
-                document.getElementById('savedConfigTitle').textContent = `📋 ${config.name}`;
+                document.getElementById('savedConfigTitle').textContent = `📋 ${workflow.name}`;
                 document.getElementById('savedConfigDesc').innerHTML = `
-                    <strong>场景类型:</strong> ${config.scenarioType}<br>
-                    <strong>节点总数:</strong> ${config.nodeCount}<br>
-                    <strong>已配置参数:</strong> ${config.mappedParams.join(', ') || '无'}
+                    <strong>场景类型:</strong> ${workflow.scenarioType}<br>
+                    <strong>节点总数:</strong> ${workflow.nodeCount}<br>
+                    <strong>已配置参数:</strong> ${Object.keys(workflow.nodeMapping || {}).join(', ') || '无'}
                 `;
                 document.getElementById('savedWorkflowConfigInfo').style.display = 'block';
 
                 // 自动显示节点配置信息
                 console.log('🔄 正在展示工作流节点配置...');
-                displayWorkflowNodeIds(config);
+                displayWorkflowNodeIds(workflow);
 
                 // 将工作流配置保存到表单中（用于后续提交）
-                document.getElementById('currentWorkflowConfig').value = JSON.stringify(config);
+                document.getElementById('currentWorkflowConfig').value = JSON.stringify(workflow);
 
-                console.log('✅ 已加载工作流配置:', config.name);
+                console.log('✅ 已加载工作流:', workflow.name);
             } catch (error) {
-                console.error('加载工作流配置失败:', error);
-                showAlert('加载工作流配置失败: ' + error.message, 'error');
+                console.error('加载工作流失败:', error);
+                showAlert('加载工作流失败: ' + error.message, 'error');
             }
         }
         

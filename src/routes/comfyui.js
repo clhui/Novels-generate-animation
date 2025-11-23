@@ -9,6 +9,7 @@ const router = express.Router();
 const ComfyUIConfigManager = require('../utils/comfyUIConfigManager');
 const { ApiConfigDAO } = require('../db/apiConfig');
 const { WorkflowConfigDAO } = require('../db/workflowConfig');
+const { CustomWorkflowDAO } = require('../db/customWorkflowDAO');
 
 let comfyManager = null;
 
@@ -714,7 +715,7 @@ router.post('/save-workflow-config', async (req, res) => {
   res.set('Content-Type', 'application/json; charset=utf-8');
 
   try {
-    const { workflowName, scenarioType, nodeMapping, workflow } = req.body;
+    const { workflowName, scenarioType, nodeMapping, workflow, mappedParams } = req.body;
 
     if (!workflowName || !scenarioType || !nodeMapping || !workflow) {
       return res.status(400).json({
@@ -732,14 +733,17 @@ router.post('/save-workflow-config', async (req, res) => {
       });
     }
 
-    // 保存到数据库
-    const config = WorkflowConfigDAO.create({
-      workflowName,
-      scenarioType,
-      nodeMapping,
-      workflow,
+    // 改为使用 CustomWorkflowDAO 保存到自定义工作流表
+    const newWorkflow = CustomWorkflowDAO.create({
+      name: workflowName,
+      apiType: scenarioType,
+      category: scenarioType,
+      description: '',
+      content: workflow,
       nodeCount: Object.keys(workflow).length,
-      description: ''
+      scenarioType: scenarioType,
+      nodeMapping: nodeMapping,
+      mappedParams: mappedParams || {}
     });
 
     console.log(`\n========== 保存工作流配置 =========`);
@@ -747,19 +751,19 @@ router.post('/save-workflow-config', async (req, res) => {
     console.log(`场景类型: ${scenarioType}`);
     console.log(`节点总数: ${Object.keys(workflow).length}`);
     console.log(`配置参数: ${mappingKeys.join(', ')}`);
-    console.log(`配置ID: ${config.id}`);
+    console.log(`工作流ID: ${newWorkflow.id}`);
     console.log('========== 保存完成 =========\n');
 
     res.json({
       success: true,
       message: '工作流配置已保存',
       config: {
-        id: config.id,
-        name: config.name,
-        scenarioType: config.scenarioType,
-        nodeCount: config.nodeCount,
-        mappedParams: config.mappedParams,
-        createdAt: config.createdAt
+        id: newWorkflow.id,
+        name: newWorkflow.name,
+        scenarioType: newWorkflow.scenarioType,
+        nodeCount: newWorkflow.nodeCount,
+        mappedParams: newWorkflow.mappedParams,
+        createdAt: newWorkflow.createdAt
       }
     });
   } catch (error) {

@@ -1358,18 +1358,22 @@
                 // 预填充已有的配置信息
                 sidebarSelectedScenario = data.scenarioType || '';
                 sidebarNodeMapping = data.nodeMapping || {};
-                sidebarCurrentStep = 2; // 跳过第一步（上传）
+                sidebarEditingWorkflowName = data.name;  // 保存编辑模式下的工作流名称
+                sidebarCurrentStep = 2; // 跳过第一步（上载）
                 sidebarSelectedFile = null;
                 
                 renderConfigGuideSidebar();
                 
-                // 预填充工作流名称
-                setTimeout(() => {
-                    const nameInput = document.getElementById('sidebarCustomWorkflowName');
+                // 预填充工作流名称 - 使用 requestAnimationFrame 确保 DOM 已渲染
+                requestAnimationFrame(() => {
+                    const nameInput = document.getElementById('sidebarEditingWorkflowNameInput');
                     if (nameInput) {
                         nameInput.value = data.name || '';
+                        console.log('设置了名称输入框的值:', data.name);
+                    } else {
+                        console.log('找不到 sidebarEditingWorkflowNameInput 输入框');
                     }
-                }, 50);
+                });
                 
                 // 如果已有场景类型，加载该场景的参数
                 if (sidebarSelectedScenario) {
@@ -1481,6 +1485,7 @@
         let sidebarComfyuiBaseUrl = null;
         let sidebarSelectedFile = null;
         let sidebarCurrentStep = 1;
+        let sidebarEditingWorkflowName = null;  // 编辑模式下的工作流名称
 
         // 打开配置向导侧边栏
         function openConfigGuideSidebar() {
@@ -1494,10 +1499,11 @@
             renderConfigGuideSidebar();
         }
 
-        // 关闭配置向导侧边栏
+        // 关闭pei置向导侧边栏
         function closeConfigGuideSidebar() {
             document.getElementById('configGuideSidebar').classList.remove('show');
             document.getElementById('configGuideBackdrop').classList.remove('show');
+            sidebarEditingWorkflowName = null;  // 清除编辑模式的工作流名称
         }
 
         // 重置表单
@@ -1557,7 +1563,8 @@
                     </div>
                     
                     ${isEditMode ? `<div style="background: #e8f5e9; border-left: 4px solid #4caf50; padding: 10px; border-radius: 5px; margin-bottom: 15px; font-size: 0.85rem; color: #2e7d32;">
-                        <strong>📄 当前工作流:</strong> ${escapeHtml(workflowName)}
+                        <strong>📄 修改工作流名称:</strong>
+                        <input type="text" id="sidebarEditingWorkflowNameInput" placeholder="输入新的工作流名称" style="width: 100%; padding: 6px; border: 1px solid #4caf50; border-radius: 4px; font-size: 0.85rem; margin-top: 8px; box-sizing: border-box;" />
                     </div>` : ''}
                     
                     <select id="sidebarScenarioType" onchange="loadSidebarScenarioParams()" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; font-size: 0.85rem;">
@@ -2445,7 +2452,22 @@
                 }
             }
 
-            const customName = document.getElementById('sidebarCustomWorkflowName')?.value?.trim() || 'Unnamed';
+            // 获取工作流名称：优先从新上传模式的输入框读取，然后是编辑模式的输入框
+            let customName = 'Unnamed';
+            // 先尝试新上传模式的输入框
+            const newUploadInput = document.getElementById('sidebarCustomWorkflowName');
+            if (newUploadInput && newUploadInput.value && newUploadInput.value.trim()) {
+                customName = newUploadInput.value.trim();
+            } else {
+                // 然后尝试编辑模式的输入框
+                const editInput = document.getElementById('sidebarEditingWorkflowNameInput');
+                if (editInput && editInput.value && editInput.value.trim()) {
+                    customName = editInput.value.trim();
+                } else if (sidebarEditingWorkflowName) {
+                    customName = sidebarEditingWorkflowName;
+                }
+            }
+            console.log('获取到的工作流名称:', customName);
             const config = {
                 workflowName: customName,
                 scenarioType: sidebarSelectedScenario,
@@ -2455,29 +2477,37 @@
 
             try {
                 // 检查是否为编辑模式
+                console.log('保存时 window.editingWorkflowId:', window.editingWorkflowId);  // 调试日志
                 if (window.editingWorkflowId) {
                     // 编辑模式：更新现有的工作流
+                    const updatePayload = {
+                        name: customName,
+                        description: window.editingWorkflowData.description || '',
+                        content: sidebarWorkflowData,
+                        scenarioType: sidebarSelectedScenario,
+                        nodeMapping: sidebarNodeMapping,
+                        mappedParams: config
+                    };
+                    console.log('编辑模式发送的数据:', updatePayload);  // 调试日志
                     const updateResponse = await fetch(`/api/workflows/${window.editingWorkflowId}`, {
                         method: 'PUT',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            name: customName,
-                            description: window.editingWorkflowData.description || '',
-                            content: sidebarWorkflowData,
-                            scenarioType: sidebarSelectedScenario,
-                            nodeMapping: sidebarNodeMapping,
-                            mappedParams: config
-                        })
+                        body: JSON.stringify(updatePayload)
                     });
 
                     const data = await updateResponse.json();
+                    console.log('API 返回的响应:', data, '状态码:', updateResponse.status);
 
                     if (data.success || updateResponse.ok) {
                         alert('✅ 工作流已更新');
                         window.editingWorkflowId = null;
                         window.editingWorkflowData = null;
                         closeConfigGuideSidebar();
-                        loadWorkflows();
+                        // 延迟刷新，确保侧边栏关闭后再刷新列表
+                        setTimeout(() => {
+                            console.log('准备刷新工作流列表...');
+                            loadWorkflows();
+                        }, 300);
                     } else {
                         alert('✖ ' + (data.message || '更新失败'));
                     }
@@ -2490,11 +2520,16 @@
                     });
 
                     const data = await response.json();
+                    console.log('新建模式 API 返回的响应:', data, '状态码:', response.status);
 
                     if (data.success) {
                         alert('✅ ' + data.message);
                         closeConfigGuideSidebar();
-                        loadWorkflows();
+                        // 延迟刷新，确保侧边栏关闭后再刷新列表
+                        setTimeout(() => {
+                            console.log('新建模式：准备刷新工作流列表...');
+                            loadWorkflows();
+                        }, 300);
                     } else {
                         alert('✖ ' + data.message);
                     }

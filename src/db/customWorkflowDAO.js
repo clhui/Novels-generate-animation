@@ -21,6 +21,9 @@ class CustomWorkflowDAO {
       // 如果提供了 ID（执行迁移时），直接使用；否则生成新 ID
       const id = workflowData.id || (Date.now().toString(36) + Math.random().toString(36).substr(2));
       const tags = Array.isArray(workflowData.tags) ? JSON.stringify(workflowData.tags) : '[]';
+      const content = typeof workflowData.content === 'string' ? workflowData.content : JSON.stringify(workflowData.content);
+      const nodeMapping = typeof workflowData.nodeMapping === 'string' ? workflowData.nodeMapping : JSON.stringify(workflowData.nodeMapping || {});
+      const mappedParams = typeof workflowData.mappedParams === 'string' ? workflowData.mappedParams : JSON.stringify(workflowData.mappedParams || {});
 
       stmt.run(
         id,
@@ -31,12 +34,12 @@ class CustomWorkflowDAO {
         tags,
         workflowData.author || 'anonymous',
         workflowData.version || '1.0.0',
-        typeof workflowData.content === 'string' ? workflowData.content : JSON.stringify(workflowData.content),
+        content,
         workflowData.nodeCount || 0,
         1,
         workflowData.scenarioType || '',  // 场景类型
-        workflowData.nodeMapping || '',   // 节点映射
-        workflowData.mappedParams || ''   // 参数映射
+        nodeMapping,   // 节点映射
+        mappedParams   // 参数映射
       );
 
       return this.findById(id);
