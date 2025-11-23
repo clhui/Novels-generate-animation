@@ -289,33 +289,51 @@ class WorkflowManager {
 
   /**
    * 删除自定义工作流（数据库）
+   * 支持通过ID或名称查找并删除工作流
    */
   deleteCustomWorkflow(workflowId) {
     try {
-      const success = CustomWorkflowDAO.delete(workflowId);
+      // 先尝试直接通过ID删除
+      let actualId = workflowId;
+      let success = CustomWorkflowDAO.delete(workflowId);
+      
+      // 如果直接ID删除失败，尝试通过名称查找
+      if (!success) {
+        try {
+          const allWorkflows = CustomWorkflowDAO.findAll();
+          const workflow = allWorkflows.find(w => w.name === workflowId || w.id === workflowId);
+          if (workflow) {
+            actualId = workflow.id;
+            success = CustomWorkflowDAO.delete(actualId);
+          }
+        } catch (searchError) {
+          console.warn(`⚠️ 通过名称查找工作流失败: ${searchError.message}`);
+        }
+      }
+      
       if (success) {
         // 同时删除对应的旧文件（如果存在）
         try {
-          const metaPath = path.join(this.customWorkflowsDir, `meta_${workflowId}.json`);
-          const contentPath = path.join(this.customWorkflowsDir, `${workflowId}.json`);
+          const metaPath = path.join(this.customWorkflowsDir, `meta_${actualId}.json`);
+          const contentPath = path.join(this.customWorkflowsDir, `${actualId}.json`);
           
           if (fs.existsSync(metaPath)) {
             fs.unlinkSync(metaPath);
-            console.log(`✅ 删除工作流元数据文件: ${workflowId}`);
+            console.log(`✅ 删除工作流元数据文件: ${actualId}`);
           }
           
           if (fs.existsSync(contentPath)) {
             fs.unlinkSync(contentPath);
-            console.log(`✅ 删除工作流内容文件: ${workflowId}`);
+            console.log(`✅ 删除工作流内容文件: ${actualId}`);
           }
         } catch (fileError) {
           console.warn(`⚠️ 删除工作流文件失败: ${fileError.message}`);
         }
         
-        console.log(`✅ 自定义工作流已删除: ${workflowId}`);
-        return { success: true, workflowId };
+        console.log(`✅ 自定义工作流已删除: ${actualId}`);
+        return { success: true, workflowId: actualId };
       } else {
-        throw new Error(`工作流不存在或删除失败`);
+        throw new Error(`工作流不存在或删除失败 (查询参数: ${workflowId})`);
       }
     } catch (error) {
       throw new Error(`删除工作流失败: ${error.message}`);

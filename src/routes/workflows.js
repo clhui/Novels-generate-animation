@@ -253,7 +253,21 @@ router.delete('/:id', (req, res) => {
                 return res.json({ success: true, message: '工作流已删除' });
             }
         } catch (err) {
-            // 数据库删除失败，继续尝试文件系统
+            // 数据库删除失败，继续
+        }
+        
+        // 如果直接ID删除失败，尝试通过名称查找
+        try {
+            const allWorkflows = CustomWorkflowDAO.findAll();
+            const workflow = allWorkflows.find(w => w.name === id || w.id === id);
+            if (workflow) {
+                const deleted = CustomWorkflowDAO.delete(workflow.id);
+                if (deleted) {
+                    return res.json({ success: true, message: '工作流已删除' });
+                }
+            }
+        } catch (err) {
+            // 名称查找失败，继续尝试文件系统
         }
 
         // 再从文件系统删除（旧方式，兼容）
@@ -266,7 +280,7 @@ router.delete('/:id', (req, res) => {
         
         // 读取现有工作流列表
         const workflows = JSON.parse(fs.readFileSync(WORKFLOW_META_FILE, 'utf-8'));
-        const workflow = workflows.find(w => w.id === id);
+        const workflow = workflows.find(w => w.id === id || w.name === id);
 
         if (!workflow) {
             return res.status(404).json({ error: '工作流不存在' });
@@ -279,7 +293,7 @@ router.delete('/:id', (req, res) => {
         }
 
         // 更新元数据文件
-        const updatedWorkflows = workflows.filter(w => w.id !== id);
+        const updatedWorkflows = workflows.filter(w => w.id !== id && w.name !== id);
         fs.writeFileSync(WORKFLOW_META_FILE, JSON.stringify(updatedWorkflows, null, 2));
 
         res.json({ success: true, message: '工作流已删除' });

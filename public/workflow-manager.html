@@ -1579,9 +1579,7 @@
                     </div>
                 </div>
 
-                <!-- Step 4: 验证和保存 -->
-                <div id="sidebarStep4" class="sidebar-step" style="margin-bottom: 20px;">
-                    <div class="sidebar-step-title">
+    <div class="sidebar-step-title">
                         <span class="step-number">${isEditMode ? '3' : '4'}</span>
                         验证和保存配置
                     </div>
@@ -1939,7 +1937,83 @@
             sidebarShowStatus('sidebarStep1Status', '✅ 工作流已加载，请继续选择场景类型', 'success');
         }
 
-        // 加载侧边栏场景参数
+        // ========== 场景参数规则定义 ==========
+        const scenarioParamRules = {
+            'text2image': {
+                name: '文生图',
+                required: ['prompt', 'negative_prompt'],
+                optional: ['sampler', 'image_output', 'checkpoint_loader'],
+                defaults: ['defaultModelFile', 'defaultSteps', 'defaultCfg', 'defaultSampler']
+            },
+            'image2image': {
+                name: '图生图',
+                required: ['prompt', 'negative_prompt', 'image_input'],
+                optional: ['sampler', 'image_output', 'checkpoint_loader', 'strength'],
+                defaults: ['defaultModelFile', 'defaultSteps', 'defaultCfg', 'defaultSampler', 'defaultStrength']
+            },
+            'text2video': {
+                name: '文生视频',
+                required: ['prompt', 'negative_prompt'],
+                optional: ['sampler', 'video_output', 'checkpoint_loader', 'frames'],
+                defaults: ['defaultModelFile', 'defaultSteps', 'defaultCfg', 'defaultSampler', 'defaultFrames']
+            },
+            'image2video': {
+                name: '图生视频',
+                required: ['prompt', 'negative_prompt', 'image_input'],
+                optional: ['sampler', 'video_output', 'checkpoint_loader', 'frames'],
+                defaults: ['defaultModelFile', 'defaultSteps', 'defaultCfg', 'defaultSampler', 'defaultFrames']
+            },
+            'text2voice': {
+                name: '文生语音',
+                required: ['text_input'],
+                optional: ['voice_preset', 'audio_output'],
+                defaults: ['defaultVoicePreset', 'defaultVoiceSpeed']
+            },
+            'text2music': {
+                name: '文生音乐',
+                required: ['audio_prompt'],
+                optional: ['duration', 'audio_output'],
+                defaults: ['defaultDuration', 'defaultTemperature']
+            },
+            'text2sound': {
+                name: '文生音效',
+                required: ['audio_prompt'],
+                optional: ['duration', 'audio_output'],
+                defaults: ['defaultDuration', 'defaultTemperature']
+            }
+        };
+        
+        // 参数标签映射
+        const parameterLabels = {
+            'prompt': '正向提示词',
+            'negative_prompt': '反向提示词',
+            'image_input': '图像输入',
+            'sampler': '采样器',
+            'image_output': '图像输出',
+            'video_output': '视频输出',
+            'checkpoint_loader': '模型加载器',
+            'strength': '强度',
+            'frames': '帧数',
+            'text_input': '文本输入',
+            'voice_preset': '声音预设',
+            'audio_prompt': '音频提示词',
+            'audio_output': '音频输出',
+            'duration': '时长',
+            'defaultModelFile': '默认模型文件',
+            'defaultSteps': '默认采样步数',
+            'defaultCfg': '默认CFG值',
+            'defaultSampler': '默认采样器',
+            'defaultStrength': '默认强度',
+            'defaultFrames': '默认帧数',
+            'defaultVoicePreset': '默认声音预设',
+            'defaultVoiceSpeed': '默认語速',
+            'defaultDuration': '默认时长',
+            'defaultTemperature': '默认采样温度'
+        };
+        
+        // ========== 场景参数规则定义 结束 ==========
+        
+        
         async function loadSidebarScenarioParams() {
             const scenarioType = document.getElementById('sidebarScenarioType').value;
 
@@ -1970,7 +2044,7 @@
                         sidebarNodeMapping = {};
                     }
 
-                    // 标记步骤 2 为完成（保留可见）
+// 标记步骤 2 为完成（保留可见）
                     document.getElementById('sidebarStep2').classList.add('completed');
                     document.getElementById('sidebarStep2').classList.remove('active');
 
@@ -1988,89 +2062,147 @@
             const container = document.getElementById('sidebarParamMapping');
             container.innerHTML = '';
 
-            if (!sidebarScenarioParams || !sidebarScenarioParams.fields) {
-                container.innerHTML = '<p style="color: #999; text-align: center;">无必填参数</p>';
+            // 使用本地规则定义的应需参数
+            const rules = scenarioParamRules[sidebarSelectedScenario];
+            if (!rules) {
+                container.innerHTML = '<p style="color: #999; text-align: center;">此场景不需要参数配置</p>';
                 return;
             }
 
-            const requiredFields = sidebarScenarioParams.fields.filter(f => f.required);
-            if (requiredFields.length === 0) {
-                container.innerHTML = '<p style="color: #999; text-align: center;">此场景无必填参数</p>';
-                return;
-            }
+            // 渲染必填参数
+            const requiredFields = rules.required.map(paramKey => ({
+                name: paramKey,
+                label: parameterLabels[paramKey] || paramKey,
+                required: true
+            }));
+            
+            // 渲染可选参数
+            const optionalFields = (rules.optional || []).map(paramKey => ({
+                name: paramKey,
+                label: parameterLabels[paramKey] || paramKey,
+                required: false
+            }));
 
-            requiredFields.forEach((field, index) => {
+            // 给所有字段渲染一个核心函数
+            const renderField = (field, index, isMandatory) => {
                 const paramDiv = document.createElement('div');
                 paramDiv.className = 'param-config';
                 paramDiv.style.cssText = 'background: white; border: 1px solid #e0e0e0; border-radius: 5px; padding: 10px; margin-bottom: 10px;';
                 paramDiv.innerHTML = `
                     <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
-                        <div style="background: #667eea; color: white; width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 0.7rem;">${index + 1}</div>
+                        <div style="background: ${isMandatory ? '#667eea' : '#9ca3af'}; color: white; width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 0.7rem;">${index + 1}</div>
                         <div>
                             <h4 style="margin: 0; color: #333; font-size: 0.9rem;">
                                 ${field.label}
-                                <span style="color: #f44336; font-weight: bold; margin-left: 5px;">*</span>
+                                ${isMandatory ? '<span style="color: #f44336; font-weight: bold; margin-left: 5px;">*</span>' : '<span style="color: #9ca3af; font-size: 0.8rem; margin-left: 5px;">可选</span>'}
                             </h4>
                         </div>
                     </div>
                     
-                    <div style="border: 1px solid #e0e0e0; border-radius: 5px; padding: 8px; background: #f9f9f9; margin-bottom: 8px;">
-                        <label style="display: block; font-weight: 600; color: #333; margin-bottom: 6px; font-size: 0.8rem;">📏 选择工作流中的节点</label>
-                        <div id="nodeSelector${index}" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 6px;"></div>
-                    </div>
-                    
-                    <div style="border: 1px solid #e0e0e0; border-radius: 5px; padding: 8px; background: #f9f9f9;">
-                        <label style="display: block; font-weight: 600; color: #333; margin-bottom: 6px; font-size: 0.8rem;">🎯 选择节点的输入字段</label>
-                        <div id="fieldSelector${index}" style="display: none; margin-top: 6px;"></div>
-                        <p id="fieldPlaceholder${index}" style="color: #999; text-align: center; margin: 0; font-size: 0.75rem;">请先选择节点 ↑</p>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <div style="border: 1px solid #e0e0e0; border-radius: 5px; padding: 8px; background: #f9f9f9;">
+                            <label style="display: block; font-weight: 600; color: #333; margin-bottom: 6px; font-size: 0.8rem;">📏 节点</label>
+                            <div id="nodeSelector${field.name}"></div>
+                        </div>
+                        
+                        <div style="border: 1px solid #e0e0e0; border-radius: 5px; padding: 8px; background: #f9f9f9;">
+                            <label style="display: block; font-weight: 600; color: #333; margin-bottom: 6px; font-size: 0.8rem;">🎯 字段</label>
+                            <div id="fieldSelector${field.name}"></div>
+                            <p id="fieldPlaceholder${field.name}" style="color: #999; text-align: center; margin: 0; font-size: 0.75rem;">请先选节点 ⬅️</p>
+                        </div>
                     </div>
                 `;
 
                 container.appendChild(paramDiv);
-                sidebarPopulateNodeSelector(index, field.name, field.label);
-            });
+                sidebarPopulateNodeSelector(field.name, field.name, field.label);
+            };
+
+            // 先渲染必填参数
+            if (requiredFields.length > 0) {
+                const requiredTitle = document.createElement('div');
+                requiredTitle.style.cssText = 'font-weight: 600; color: #667eea; margin-bottom: 15px; margin-top: 10px; font-size: 0.95rem;';
+                requiredTitle.innerHTML = '📌 必填参数';
+                container.appendChild(requiredTitle);
+                
+                requiredFields.forEach((field, idx) => {
+                    renderField(field, idx, true);
+                });
+            }
+            
+            // 再渲染可选参数
+            if (optionalFields.length > 0) {
+                const optionalTitle = document.createElement('div');
+                optionalTitle.style.cssText = 'font-weight: 600; color: #9ca3af; margin-bottom: 15px; margin-top: 20px; font-size: 0.95rem;';
+                optionalTitle.innerHTML = '⚙️ 可选参数';
+                container.appendChild(optionalTitle);
+                
+                optionalFields.forEach((field, idx) => {
+                    renderField(field, idx, false);
+                });
+            }
         }
 
         // 填充节点选择器
-        function sidebarPopulateNodeSelector(paramIndex, paramName, paramLabel) {
-            const container = document.getElementById(`nodeSelector${paramIndex}`);
+        function sidebarPopulateNodeSelector(paramName, paramIndex, paramLabel) {
+            const container = document.getElementById(`nodeSelector${paramName}`);
             container.innerHTML = '';
 
             if (Object.keys(sidebarWorkflowData).length === 0) {
-                container.innerHTML = '<p style="color: #999;">工作流中没有节点</p>';
+                container.innerHTML = '<p style="color: #999; font-size: 0.8rem;">工作流中没有节点</p>';
                 return;
             }
 
+            // 创建下拉框
+            const select = document.createElement('select');
+            select.style.cssText = 'width: 100%; padding: 10px 12px; border: 1px solid #e5e7eb; border-radius: 6px; font-size: 0.85rem; background: white; cursor: pointer; color: #333; font-weight: 500; appearance: none; padding-right: 32px; background-image: linear-gradient(45deg, transparent 45%, #667eea 45%, #667eea 55%, transparent 55%), linear-gradient(135deg, transparent 45%, #667eea 45%, #667eea 55%, transparent 55%); background-position: right 10px center, right 10px center; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; transition: all 0.3s ease;';
+            select.innerHTML = '<option value="" style="color: #999;">⬇️ 选择一个节点...</option>';
+
             Object.entries(sidebarWorkflowData).forEach(([nodeId, nodeData]) => {
-                const classType = nodeData.class_type || '未知';
                 const nodeTitle = nodeData.title || '';
                 const nodeType = nodeData.type || '';
-                const nodeItem = document.createElement('div');
-                nodeItem.style.cssText = 'padding: 8px; background: white; border: 1px solid #e0e0e0; border-radius: 5px; cursor: pointer; font-size: 0.8rem;';
-                nodeItem.innerHTML = `
-                    <div style="font-weight: 600; color: #333; margin-bottom: 3px;">节点 #${nodeId}</div>
-                    ${nodeTitle ? `<div style="color: #667eea; font-size: 0.75rem;">${nodeTitle}</div>` : ''}
-                    <div style="color: #666; font-size: 0.7rem; word-break: break-word;">Type: ${nodeType}</div>
-                `;
-
-                nodeItem.onclick = () => {
-                    container.querySelectorAll('div').forEach(item => {
-                        item.style.borderColor = '#e0e0e0';
-                        item.style.background = 'white';
-                    });
-                    nodeItem.style.borderColor = '#667eea';
-                    nodeItem.style.background = '#f0f4ff';
-                    sidebarPopulateFieldSelector(paramIndex, paramName, paramLabel, nodeId, nodeData);
-                };
-
-                container.appendChild(nodeItem);
+                const displayText = nodeTitle ? `#${nodeId} - ${nodeTitle} [${nodeType}]` : `#${nodeId} [${nodeType}]`;
+                
+                const option = document.createElement('option');
+                option.value = nodeId;
+                option.textContent = displayText;
+                option.dataset.nodeData = JSON.stringify(nodeData);
+                select.appendChild(option);
             });
+
+            // 监听选择变化
+            select.onchange = (event) => {
+                if (!event.target.value) return;
+                
+                const selectedNodeId = event.target.value;
+                const selectedOption = event.target.options[event.target.selectedIndex];
+                const nodeData = sidebarWorkflowData[selectedNodeId];
+                
+                // 变更下拉框附近的样式，突出选中状态
+                select.style.borderColor = '#667eea';
+                select.style.boxShadow = '0 0 0 3px rgba(102, 126, 234, 0.1)';
+                
+                // 加载字段选择器
+                sidebarPopulateFieldSelector(paramName, paramName, paramLabel, selectedNodeId, nodeData);
+            };
+            
+            // 涻上鼠标hover效果
+            select.onmouseover = () => {
+                select.style.borderColor = '#d1d5db';
+                select.style.backgroundColor = '#fafbfc';
+            };
+            select.onmouseout = () => {
+                if (select.value) return;
+                select.style.borderColor = '#e5e7eb';
+                select.style.backgroundColor = 'white';
+            };
+
+            container.appendChild(select);
         }
 
         // 填充字段选择器
-        async function sidebarPopulateFieldSelector(paramIndex, paramName, paramLabel, nodeId, nodeData) {
-            const container = document.getElementById(`fieldSelector${paramIndex}`);
-            const placeholder = document.getElementById(`fieldPlaceholder${paramIndex}`);
+        async function sidebarPopulateFieldSelector(paramName, paramIndex, paramLabel, nodeId, nodeData) {
+            const container = document.getElementById(`fieldSelector${paramName}`);
+            const placeholder = document.getElementById(`fieldPlaceholder${paramName}`);
             container.innerHTML = '';
             container.style.display = 'block';
             placeholder.style.display = 'none';
@@ -2082,44 +2214,124 @@
                 const data = await response.json();
                 
                 if (data.success && data.inputNames && data.inputNames.length > 0) {
+                    // 创建字段下拉框
+                    const fieldSelect = document.createElement('select');
+                    fieldSelect.style.cssText = 'width: 100%; padding: 10px 12px; border: 1px solid #e5e7eb; border-radius: 6px; font-size: 0.85rem; background: white; cursor: pointer; color: #333; font-weight: 500; appearance: none; padding-right: 32px; background-image: linear-gradient(45deg, transparent 45%, #667eea 45%, #667eea 55%, transparent 55%), linear-gradient(135deg, transparent 45%, #667eea 45%, #667eea 55%, transparent 55%); background-position: right 10px center, right 10px center; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; transition: all 0.3s ease;';
+                    fieldSelect.innerHTML = '<option value="" style="color: #999;">⬇️ 选择一个字段...</option>';
+                    
                     data.inputNames.forEach((fieldName, idx) => {
                         const fieldInfo = data.inputs[fieldName];
                         const displayValue = fieldInfo.type ? `[${fieldInfo.type}]` : '未知';
-                        const fieldItem = document.createElement('div');
-                        fieldItem.style.cssText = 'padding: 8px; background: #f9f9f9; border-radius: 5px; margin-bottom: 6px; cursor: pointer; font-size: 0.8rem; display: flex; align-items: center; justify-content: space-between;';
-                        fieldItem.innerHTML = `
-                            <span>${fieldName}</span>
-                            <span style="color: #999; font-size: 0.75rem;">${displayValue}</span>
-                        `;
-
-                        fieldItem.onclick = () => {
-                            const fieldType = fieldInfo.type;
-                            sidebarNodeMapping[paramName] = {
-                                nodeId: nodeId,
-                                fieldName: fieldName,
-                                classType: nodeType,
-                                paramLabel: paramLabel,
-                                fieldType: fieldType
-                            };
-                            
-                            // 更新选中状态
-                            container.querySelectorAll('div').forEach(item => {
-                                item.style.background = '#f9f9f9';
-                            });
-                            fieldItem.style.background = '#e8f0ff';
-                            
-                            sidebarUpdateConfigSummary();
-                        };
-
-                        container.appendChild(fieldItem);
+                        const displayText = `${fieldName} ${displayValue}`;
+                        
+                        const option = document.createElement('option');
+                        option.value = fieldName;
+                        option.textContent = displayText;
+                        option.dataset.fieldType = fieldInfo.type || 'unknown';
+                        fieldSelect.appendChild(option);
                     });
+                    
+                    // 监听字段选择
+                    fieldSelect.onchange = (e) => {
+                        if (!e.target.value) return;
+                        
+                        const selectedFieldName = e.target.value;
+                        const selectedOption = e.target.options[e.target.selectedIndex];
+                        const fieldType = selectedOption.dataset.fieldType;
+                        
+                        // 突出选中样式
+                        fieldSelect.style.borderColor = '#667eea';
+                        fieldSelect.style.boxShadow = '0 0 0 3px rgba(102, 126, 234, 0.1)';
+                        
+                        // 保存选择
+                        sidebarNodeMapping[paramName] = {
+                            nodeId: nodeId,
+                            fieldName: selectedFieldName,
+                            classType: nodeType,
+                            paramLabel: paramLabel,
+                            fieldType: fieldType
+                        };
+                        
+                        sidebarUpdateConfigSummary();
+                    };
+                    
+                    // 涻上鼠标hover效果
+                    fieldSelect.onmouseover = () => {
+                        fieldSelect.style.borderColor = '#d1d5db';
+                        fieldSelect.style.backgroundColor = '#fafbfc';
+                    };
+                    fieldSelect.onmouseout = () => {
+                        if (fieldSelect.value) return;
+                        fieldSelect.style.borderColor = '#e5e7eb';
+                        fieldSelect.style.backgroundColor = 'white';
+                    };
+                    
+                    container.appendChild(fieldSelect);
+                } else if (data.success) {
+                    // 此节点没有输入字段或初始化失败
+                    container.innerHTML = `
+                        <div style="padding: 10px; background: #f3f4f6; border-radius: 5px; font-size: 0.8rem; color: #666;">
+                            <p style="margin: 0 0 8px 0; color: #999;">📄 此节点没有配置字段</p>
+                            <p style="margin: 0; font-size: 0.75rem; color: #9ca3af;">并且可以继续选择下一个节点</p>
+                        </div>
+                    `;
                 } else {
-                    container.innerHTML = '<p style="color: #999; text-align: center; font-size: 0.8rem;">此节点没有输入字段</p>';
+                    // API 调用成功但返回错误
+                    container.innerHTML = `
+                        <div style="padding: 10px; background: #fef3c7; border-radius: 5px; font-size: 0.8rem; color: #92400e;">
+                            <p style="margin: 0 0 8px 0;">⚠️ 节点信息获取失败</p>
+                            <p style="margin: 0; font-size: 0.75rem; color: #a16207;">${data.message || '无法获取字段信息'}</p>
+                            <p style="margin: 8px 0 0 0; font-size: 0.75rem; color: #a16207;">你可以手动投始一个字段名称，或者联系管理员检查 ComfyUI 作业流</p>
+                        </div>
+                        <div style="margin-top: 10px;">
+                            <input type="text" id="manualField${paramName}" placeholder="输入字段名（例： text, seed 等）" style="width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 4px; font-size: 0.8rem; box-sizing: border-box; margin-bottom: 8px;">
+                            <button onclick="sidebarSaveManualField('${paramName}', '${nodeType}', '${nodeId}', '${paramLabel}')" style="width: 100%; padding: 8px; background: #f59e0b; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.8rem; font-weight: 600;">保存手划字段</button>
+                        </div>
+                    `;
                 }
             } catch (error) {
                 console.error('获取节点定义失败:', error);
-                container.innerHTML = '<p style="color: #f44336; text-align: center; font-size: 0.8rem;">❌ 无法获取字段信息</p>';
+                // 网络错误或连接错误
+                container.innerHTML = `
+                    <div style="padding: 10px; background: #fee2e2; border-radius: 5px; font-size: 0.8rem; color: #991b1b;">
+                        <p style="margin: 0 0 8px 0; font-weight: 600;">❌ 不能连接到 ComfyUI 服务</p>
+                        <p style="margin: 0 0 8px 0; font-size: 0.75rem;">${error.message}</p>
+                        <p style="margin: 0; font-size: 0.75rem; color: #7f1d1d;">请确保：</p>
+                        <ul style="margin: 5px 0 0 0; padding-left: 20px; font-size: 0.75rem; color: #7f1d1d;">
+                            <li>ComfyUI 服务1正在运行</li>
+                            <li>支持了此节点类型</li>
+                            <li>网络连接正常</li>
+                        </ul>
+                        <p style="margin: 8px 0 0 0; font-size: 0.75rem; color: #7f1d1d;">你也可以手动输入字段名</p>
+                    </div>
+                    <div style="margin-top: 10px;">
+                        <input type="text" id="manualField${paramName}" placeholder="输入字段名（例： text, seed 等）" style="width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 4px; font-size: 0.8rem; box-sizing: border-box; margin-bottom: 8px;">
+                        <button onclick="sidebarSaveManualField('${paramName}', '${nodeType}', '${nodeId}', '${paramLabel}')" style="width: 100%; padding: 8px; background: #f59e0b; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.8rem; font-weight: 600;">保存手划字段</button>
+                    </div>
+                `;
             }
+        }
+        
+        // 保存手动输入的字段
+        function sidebarSaveManualField(paramName, nodeType, nodeId, paramLabel) {
+            const fieldNameInput = document.getElementById(`manualField${paramName}`);
+            const fieldName = fieldNameInput.value.trim();
+            
+            if (!fieldName) {
+                alert('请输入字段名');
+                return;
+            }
+            
+            sidebarNodeMapping[paramName] = {
+                nodeId: nodeId,
+                fieldName: fieldName,
+                classType: nodeType,
+                paramLabel: paramLabel,
+                fieldType: 'UNKNOWN',
+                manual: true // 标记为手动输入
+            };
+            
+            sidebarUpdateConfigSummary();
         }
 
         // 更新配置摘要
@@ -2128,24 +2340,42 @@
             const mappedCount = Object.keys(sidebarNodeMapping).length;
             
             if (mappedCount === 0) {
-                document.getElementById('sidebarStep4').classList.remove('active');
+                const step4 = document.getElementById('sidebarStep4');
+                if (step4) step4.classList.remove('active');
                 summaryDiv.innerHTML = '<p style="color: #999; text-align: center; padding: 20px 0; font-size: 0.8rem;">📋 配置完成后，摘要将在此显示</p>';
                 return;
             }
 
+            // 检查应需参数是否都已配置
+            const rules = scenarioParamRules[sidebarSelectedScenario];
+            const missingRequired = rules ? rules.required.filter(param => !sidebarNodeMapping[param]) : [];
+            
             // 标记步骤 3 为完成（保留可见）
-            document.getElementById('sidebarStep3').classList.add('completed');
-            document.getElementById('sidebarStep3').classList.remove('active');
+            const step3 = document.getElementById('sidebarStep3');
+            if (step3) {
+                step3.classList.add('completed');
+                step3.classList.remove('active');
+            }
             
             // 激活步骤 4
-            document.getElementById('sidebarStep4').classList.add('active');
+            const step4 = document.getElementById('sidebarStep4');
+            if (step4) step4.classList.add('active');
 
             let html = `<div style="font-weight: 600; color: #667eea; margin-bottom: 10px; font-size: 0.85rem;">✅ 已配置 ${mappedCount} 个参数</div>`;
+            
+            // 显示權需的参数信息
+            if (missingRequired.length > 0) {
+                html += `<div style="padding: 10px; background: #fef3c7; border-left: 3px solid #f59e0b; border-radius: 4px; margin-bottom: 10px; font-size: 0.8rem; color: #92400e;">
+                    <strong>⚠️ 權需参数未完成:</strong> ${missingRequired.map(p => parameterLabels[p] || p).join(', ')}
+                </div>`;
+            }
 
             Object.entries(sidebarNodeMapping).forEach(([paramName, mapping], idx) => {
+                const isRequired = rules && rules.required.includes(paramName);
+                const isManual = mapping.manual ? ' (<span style="color: #f59e0b; font-size: 0.75rem;">手动</span>)' : '';
                 html += `
-                    <div style="padding: 8px; background: #f9f9f9; border-left: 3px solid #667eea; border-radius: 4px; margin-bottom: 8px; font-size: 0.8rem;">
-                        <div style="font-weight: 600; color: #333; margin-bottom: 5px;">${idx + 1}. ${mapping.paramLabel}</div>
+                    <div style="padding: 8px; background: #f9f9f9; border-left: 3px solid ${isRequired ? '#ef4444' : '#667eea'}; border-radius: 4px; margin-bottom: 8px; font-size: 0.8rem;">
+                        <div style="font-weight: 600; color: #333; margin-bottom: 5px;">${idx + 1}. ${mapping.paramLabel} ${isRequired ? '<span style="color: #ef4444;">*</span>' : '<span style="color: #9ca3af; font-size: 0.75rem;">可选</span>'} ${isManual}</div>
                         <div style="color: #666; font-size: 0.75rem;">
                             📍 节点: #${mapping.nodeId} (${mapping.classType})<br>
                             🎯 字段: ${mapping.fieldName}
@@ -2157,11 +2387,24 @@
             summaryDiv.innerHTML = html;
         }
 
-        // 保存侧边栏配置
         async function saveSidebarConfiguration() {
             if (!sidebarWorkflowData || !sidebarSelectedScenario) {
                 alert('请完成所有步骤');
                 return;
+            }
+            
+            // 验证应需参数
+            const rules = scenarioParamRules[sidebarSelectedScenario];
+            if (rules) {
+                const missingRequired = rules.required.filter(param => !sidebarNodeMapping[param]);
+                if (missingRequired.length > 0) {
+                    alert(`⚠️ 以下应需参数未配置:
+\n${missingRequired.map(p => {
+                        const rule = rules.required.find(() => p);
+                        return `• ${p}`;
+                    }).join('\n')}`);
+                    return;
+                }
             }
 
             const customName = document.getElementById('sidebarCustomWorkflowName')?.value?.trim() || 'Unnamed';

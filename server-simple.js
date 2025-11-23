@@ -276,12 +276,12 @@ app.delete('/api/workflows/:id', (req, res) => {
   try {
     const { id } = req.params;
     
-    // 删除自定义工作流
+    // 删除自定义工作流（支持通过ID或名称查找）
     const result = workflowManager.deleteCustomWorkflow(id);
     res.json({ success: true, message: '工作流已删除' });
   } catch (error) {
     console.error('工作流删除失败:', error);
-    res.status(404).json({ success: false, message: error.message });
+    res.status(400).json({ success: false, message: error.message });
   }
 });
 

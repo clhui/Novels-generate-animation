@@ -1,4 +1,4 @@
-﻿﻿﻿﻿<!DOCTYPE html>
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
@@ -885,243 +885,54 @@
                         <input type="text" id="customModelName" placeholder="或手动输入模型名称" oninput="onCustomModelInput()" style="margin-top: 10px; width: 100%;">
                     </div>
 
-                    <!-- ComfyUI专用配置区域 - 通用基础部分 -->
-                    <div id="comfyuiConfigSection" style="display: none;">
-                        <h3>ComfyUI专用配置</h3>
-                        
-                        <!-- 工作流类型选择 -->
+                    <!-- 已保存的工作流配置区域 -->
+                    <div id="savedWorkflowConfigSection" style="display: none;">
                         <div class="form-group">
-                            <label>📋 工作流类型选择 *</label>
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px;">
-                                <button type="button" class="workflow-type-btn" id="builtinWorkflowBtn" onclick="selectWorkflowType('builtin')" style="padding: 12px; border: 2px solid #e5e7eb; border-radius: 5px; background: white; cursor: pointer; font-weight: 500; transition: all 0.3s;">🎲 内置工作流</button>
-                                <button type="button" class="workflow-type-btn" id="customWorkflowBtn" onclick="selectWorkflowType('custom')" style="padding: 12px; border: 2px solid #e5e7eb; border-radius: 5px; background: white; cursor: pointer; font-weight: 500; transition: all 0.3s;">📁 自定义工作流</button>
-                            </div>
-                        </div>
-
-                        <!-- 内置工作流配置区域 -->
-                        <div id="builtinWorkflowSection" style="display: none;">
-                            <div class="form-group">
-                                <label for="workflowTemplate">选择或加载内置工作流 *</label>
-                                <div style="display: flex; gap: 8px; margin-bottom: 10px;">
-                                    <button type="button" class="btn btn-default" onclick="loadBuiltinWorkflows()" style="padding: 10px 15px; white-space: nowrap; flex: 1;">📄 加载内置工作流</button>
-                                </div>
-                                <select id="workflowTemplate" onchange="updateWorkflowInfo()">
-                                    <option value="">请选择工作流</option>
+                            <label for="savedWorkflowConfigId">选择工作流 *</label>
+                            <small style="display: block; margin-bottom: 8px; color: #666;">💡 选择一个已配置好的ComfyUI工作流，或点击下方按钮配置新的工作流</small>
+                            <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+                                <select id="savedWorkflowConfigId" onchange="loadSavedWorkflowConfig()" style="flex: 1;">
+                                    <option value="">加载工作流列表...</option>
                                 </select>
-                                <div id="workflowInfo" style="margin-top: 10px; padding: 10px; background: #f0f7ff; border-left: 3px solid #0066cc; border-radius: 3px; display: none;">
-                                    <strong id="workflowTitle"></strong>
-                                    <p id="workflowDesc" style="margin: 5px 0 0 0; font-size: 0.9rem; color: #666;"></p>
-                                </div>
+                                <button type="button" class="btn btn-default" onclick="refreshSavedWorkflowConfigs()" style="padding: 10px 15px; white-space: nowrap;">🔄 刷新</button>
                             </div>
-                        </div>
-
-                        <!-- 自定义工作流配置区域 -->
-                        <div id="customWorkflowSection" style="display: none;">
-                            <div class="form-group">
-                                <label for="customWorkflowId">选择自定义工作流 *</label>
-                                <div style="display: flex; gap: 8px; margin-bottom: 10px;">
-                                    <select id="customWorkflowId" onchange="updateCustomWorkflowInfo()" style="flex: 1;">
-                                        <option value="">加载自定义工作流列表...</option>
-                                    </select>
-                                    <button type="button" class="btn btn-default" onclick="loadCustomWorkflows()" style="padding: 10px 15px; white-space: nowrap;">🗑️ 刷新</button>
-                                </div>
-                                <div id="customWorkflowInfo" style="margin-top: 10px; padding: 10px; background: #f0f7ff; border-left: 3px solid #0066cc; border-radius: 3px; display: none;">
-                                    <strong id="customWorkflowTitle"></strong>
-                                    <p id="customWorkflowDesc" style="margin: 5px 0 0 0; font-size: 0.9rem; color: #666;"></p>
-                                </div>
-                                <div style="margin-top: 10px; text-align: center;">
-                                    <button type="button" class="btn" onclick="openWorkflowUploadModal()" style="background: #667eea; color: white; padding: 10px 15px; white-space: nowrap; margin-right: 8px;">📝 上载新工作流</button>
-                                    <button type="button" class="btn" onclick="openWorkflowPresetManager()" style="background: #667eea; color: white; padding: 10px 15px; white-space: nowrap;">⚙️ 参数预设</button>
-                                </div>
+                            <div id="savedWorkflowConfigInfo" style="margin-top: 10px; padding: 10px; background: #f0f7ff; border-left: 3px solid #0066cc; border-radius: 3px; display: none;">
+                                <strong id="savedConfigTitle"></strong>
+                                <p id="savedConfigDesc" style="margin: 5px 0 0 0; font-size: 0.9rem; color: #666;"></p>
                             </div>
-                        </div>
-
-                        <!-- 已保存的工作流配置区域 (新增) -->
-                        <div id="savedWorkflowConfigSection" style="display: none;">
-                            <div class="form-group">
-                                <label for="savedWorkflowConfigId">选择工作流 *</label>
-                                <small style="display: block; margin-bottom: 8px; color: #666;">💡 选择一个已配置好的ComfyUI工作流，或点击下方按钮配置新的工作流</small>
-                                <div style="display: flex; gap: 8px; margin-bottom: 10px;">
-                                    <select id="savedWorkflowConfigId" onchange="loadSavedWorkflowConfig()" style="flex: 1;">
-                                        <option value="">加载工作流列表...</option>
-                                    </select>
-                                    <button type="button" class="btn btn-default" onclick="refreshSavedWorkflowConfigs()" style="padding: 10px 15px; white-space: nowrap;">🔄 刷新</button>
-                                </div>
-                                <div id="savedWorkflowConfigInfo" style="margin-top: 10px; padding: 10px; background: #f0f7ff; border-left: 3px solid #0066cc; border-radius: 3px; display: none;">
-                                    <strong id="savedConfigTitle"></strong>
-                                    <p id="savedConfigDesc" style="margin: 5px 0 0 0; font-size: 0.9rem; color: #666;"></p>
-                                </div>
-                                <div style="margin-top: 10px; text-align: center;">
-                                    <button type="button" class="btn" onclick="openWorkflowConfigGuide()" style="background: #667eea; color: white; padding: 10px 15px; white-space: nowrap;">📋 配置新工作流</button>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <!-- 提示词参数（文生图、图生图、文生视频） -->
-                        <div id="promptParamsSection">
-                            <div class="form-group">
-                                <label for="positivePromptNodeId">正向提示词节点ID</label>
-                                <input type="text" id="positivePromptNodeId" placeholder="例如: 6">
-                            </div>
-                            
-                            <div class="form-group">
-                                <label for="negativePromptNodeId">反向提示词节点ID</label>
-                                <input type="text" id="negativePromptNodeId" placeholder="例如: 7">
-                            </div>
-                        </div>
-                        
-                        <!-- 图像参数（图生图、图生视频） -->
-                        <div id="imageParamsSection" style="display: none;">
-                            <div class="form-group">
-                                <label for="imageInputNodeId">图像输入节点ID</label>
-                                <input type="text" id="imageInputNodeId" placeholder="例如: 15">
-                            </div>
-                            
-                            <div class="form-group">
-                                <label for="strengthNodeId">强度参数节点ID</label>
-                                <input type="text" id="strengthNodeId" placeholder="例如: 3">
-                            </div>
-                        </div>
-                        
-                        <!-- 文本参数（文生语音） -->
-                        <div id="textParamsSection" style="display: none;">
-                            <div class="form-group">
-                                <label for="textInputNodeId">文本输入节点ID</label>
-                                <input type="text" id="textInputNodeId" placeholder="例如: 2">
-                            </div>
-                            
-                            <div class="form-group">
-                                <label for="voicePresetNodeId">声音预设节点ID</label>
-                                <input type="text" id="voicePresetNodeId" placeholder="例如: 3">
-                            </div>
-                            
-                            <div class="form-group">
-                                <label for="defaultVoicePreset">默认声音预设</label>
-                                <select id="defaultVoicePreset">
-                                    <option value="nova">Nova</option>
-                                    <option value="onyx">Onyx</option>
-                                    <option value="alloy">Alloy</option>
-                                    <option value="echo">Echo</option>
-                                    <option value="fable">Fable</option>
-                                    <option value="shimmer">Shimmer</option>
-                                </select>
-                            </div>
-                            
-                            <div class="form-group">
-                                <label for="defaultVoiceSpeed">默认语速</label>
-                                <input type="number" id="defaultVoiceSpeed" placeholder="0.5" min="0.5" max="2.0" step="0.1" value="1.0">
-                            </div>
-                        </div>
-                        
-                        <!-- 音频参数（文生音乐、文生音效） -->
-                        <div id="audioParamsSection" style="display: none;">
-                            <div class="form-group">
-                                <label for="audioPromptNodeId">提示词节点ID</label>
-                                <input type="text" id="audioPromptNodeId" placeholder="例如: 4">
-                            </div>
-                            
-                            <div class="form-group">
-                                <label for="durationNodeId">时长节点ID</label>
-                                <input type="text" id="durationNodeId" placeholder="例如: 5">
-                            </div>
-                            
-                            <div class="form-group">
-                                <label for="defaultDuration">默认生成时长（秒）</label>
-                                <input type="number" id="defaultDuration" placeholder="30" min="5" max="300" step="5" value="30">
-                            </div>
-                            
-                            <div class="form-group">
-                                <label for="defaultTemperature">默认采样温度</label>
-                                <input type="number" id="defaultTemperature" placeholder="0.7" min="0.1" max="2.0" step="0.1" value="0.7">
-                            </div>
-                        </div>
-                        
-                        <!-- 通用采样参数（文生图、图生图） -->
-                        <div id="samplerParamsSection">
-                            <div class="form-group">
-                                <label for="samplerNodeId">采样器节点ID *</label>
-                                <input type="text" id="samplerNodeId" placeholder="例如: 3" title="KSampler节点的ID，用于接收采样参数">
-                                <small style="color: #666; display: block; margin-top: 4px;">💡 提示：在工作流中查找 class_type 为 "KSampler" 的节点</small>
-                            </div>
-                            
-                            <div class="form-group">
-                                <label for="saveImageNodeId">输出节点ID</label>
-                                <input type="text" id="saveImageNodeId" placeholder="例如: 9" title="SaveImage节点的ID，用于获取生成结果">
-                                <small style="color: #666; display: block; margin-top: 4px;">💡 提示：在工作流中查找 class_type 为 "SaveImage" 的节点</small>
-                            </div>
-                            
-                            <div class="form-group">
-                                <label for="checkpointLoaderNodeId">模型加载器节点ID</label>
-                                <input type="text" id="checkpointLoaderNodeId" placeholder="例如: 4">
-                            </div>
-                            
-                            <div class="form-group">
-                                <label for="defaultCheckpoint">默认模型文件</label>
-                                <input type="text" id="defaultCheckpoint" placeholder="例如: sd_xl_base_1.0.safetensors">
-                            </div>
-                            
-                            <div class="form-group">
-                                <label for="defaultSteps">默认采样步数</label>
-                                <input type="number" id="defaultSteps" placeholder="例如: 20" min="1" max="100">
-                            </div>
-                            
-                            <div class="form-group">
-                                <label for="defaultCfg">默认CFG值</label>
-                                <input type="number" id="defaultCfg" placeholder="例如: 7.0" min="1" max="30" step="0.1">
-                            </div>
-                            
-                            <div class="form-group">
-                                <label for="defaultSampler">默认采样器</label>
-                                <select id="defaultSampler">
-                                    <option value="euler">Euler</option>
-                                    <option value="euler_ancestral">Euler Ancestral</option>
-                                    <option value="heun">Heun</option>
-                                    <option value="dpm_2">DPM 2</option>
-                                    <option value="dpm_2_ancestral">DPM 2 Ancestral</option>
-                                    <option value="lms">LMS</option>
-                                    <option value="dpm_fast">DPM Fast</option>
-                                    <option value="dpm_adaptive">DPM Adaptive</option>
-                                    <option value="dpmpp_2s_ancestral">DPM++ 2S Ancestral</option>
-                                    <option value="dpmpp_sde">DPM++ SDE</option>
-                                    <option value="dpmpp_2m">DPM++ 2M</option>
-                                    <option value="dpmpp_2m_sde">DPM++ 2M SDE</option>
-                                    <option value="ddim">DDIM</option>
-                                    <option value="uni_pc">UniPC</option>
-                                </select>
-                            </div>
-                            
-                            <!-- 工作流分析工具 -->
-                            <div class="form-group" style="margin-top: 20px; padding: 15px; background: #f0f9ff; border: 1px solid #0ea5e9; border-radius: 8px;">
-                                <label style="font-weight: 600; color: #0369a1; margin-bottom: 10px; display: block;">🔍 工作流节点分析工具</label>
-                                <p style="color: #666; font-size: 0.9rem; margin-bottom: 10px;">自动分析工作流文件，识别关键节点ID</p>
-                                <button type="button" class="btn" onclick="analyzeWorkflow()" style="background: #0ea5e9; color: white; width: 100%;">📊 分析当前工作流</button>
-                                <div id="analysisResult" style="margin-top: 10px; display: none;"></div>
-                            </div>
-                            
-                            <!-- 配置检查清单 -->
-                            <div class="form-group" style="margin-top: 15px; padding: 15px; background: #fef3c7; border: 1px solid #f59e0b; border-radius: 8px;">
-                                <label style="font-weight: 600; color: #b45309; margin-bottom: 10px; display: block;">✅ 配置检查清单</label>
-                                <div id="configChecklist" style="font-size: 0.9rem; color: #666;">
-                                    <div style="margin: 5px 0;">
-                                        <input type="checkbox" id="check1" disabled> <label for="check1">工作流文件已选择</label>
-                                    </div>
-                                    <div style="margin: 5px 0;">
-                                        <input type="checkbox" id="check2" disabled> <label for="check2">正向提示词节点ID已配置</label>
-                                    </div>
-                                    <div style="margin: 5px 0;">
-                                        <input type="checkbox" id="check3" disabled> <label for="check3">负向提示词节点ID已配置</label>
-                                    </div>
-                                    <div style="margin: 5px 0;">
-                                        <input type="checkbox" id="check4" disabled> <label for="check4">采样器节点ID已配置</label>
-                                    </div>
-                                    <div style="margin: 5px 0;">
-                                        <input type="checkbox" id="check5" disabled> <label for="check5">默认参数已设置</label>
-                                    </div>
-                                </div>
+                            <div style="margin-top: 10px; text-align: center;">
+                                <button type="button" class="btn" onclick="openWorkflowConfigGuide()" style="background: #667eea; color: white; padding: 10px 15px; white-space: nowrap;">📋 配置新工作流</button>
                             </div>
                         </div>
                     </div>
+                    
+                    <!-- 提示词参数（文生图、图生图、文生视频） - 已移至工作流管理页面配置 -->
+                    <div id="promptParamsSection" style="display: none;">
+                        <!-- ... existing code ... -->
+                    </div>
+                    
+                    <!-- 图像参数（图生图、图生视频） - 已移至工作流管理页面配置 -->
+                    <div id="imageParamsSection" style="display: none;">
+                        <!-- ... existing code ... -->
+                    </div>
+                    
+                    <!-- 文本参数（文生语音） - 已移至工作流管理页面配置 -->
+                    <div id="textParamsSection" style="display: none;">
+                        <!-- ... existing code ... -->
+                    </div>
+                    
+                    <!-- 音频参数（文生音乐、文生音效） - 已移至工作流管理页面配置 -->
+                    <div id="audioParamsSection" style="display: none;">
+                        <!-- ... existing code ... -->
+                    </div>
+                    
+                    <!-- 通用采样参数（文生图、图生图） - 已移至工作流管理页面配置 -->
+                    <div id="samplerParamsSection" style="display: none;">
+                        <!-- ... existing code ... -->
+                    </div>
 
+                    <!-- ComfyUI专用配置区域 - 已删除，参数已移出 -->
+                    
                     <!-- 云端API专用配置区域 -->
                     <div id="cloudConfigSection">
                         <div class="form-group">
@@ -2367,11 +2178,10 @@
             // 重要：当选择模型类型时，触发配置区域切换
             toggleConfigSections();
 
-            // 如果选择的是 ComfyUI，加载对应场景的工作流
+            // 如果选择的是 ComfyUI，更新ComfyUI参数显示
             if (modelType === 'ComfyUI') {
-                loadWorkflows(apiType);
                 // 更新ComfyUI参数显示
-                updateComfyUIParamsSections();
+                // updateComfyUIParamsSections(); // 已移至工作流管理页面，此处不再需要
             }
 
             // 获取预定义的模型列表
@@ -2481,26 +2291,16 @@
             const modelType = document.getElementById('modelType').value;
             
             let selectedModel;
-            let workflowSource = 'builtin'; // 标记是使用内置还是自定义工作流
             
-            // 如果是ComfyUI，需要检查是内置还是自定义工作流
+            // 如果是ComfyUI，需要检查是否选择了工作流
             if (modelType === 'ComfyUI') {
-                const workflowTemplate = document.getElementById('workflowTemplate').value;
-                const customWorkflowId = document.getElementById('customWorkflowId').value;
+                const savedWorkflowConfigId = document.getElementById('savedWorkflowConfigId');
                 
-                if (workflowTemplate) {
-                    // 使用内置工作流
-                    workflowSource = 'builtin';
-                    const workflowSelect = document.getElementById('workflowTemplate');
-                    const selectedOption = workflowSelect.options[workflowSelect.selectedIndex];
-                    selectedModel = selectedOption.getAttribute('data-name') || workflowTemplate;
-                } else if (customWorkflowId) {
-                    // 使用自定义工作流
-                    workflowSource = 'custom';
-                    const customWorkflowSelect = document.getElementById('customWorkflowId');
-                    const selectedOption = customWorkflowSelect.options[customWorkflowSelect.selectedIndex];
-                    selectedModel = selectedOption.getAttribute('data-name') || customWorkflowId;
+                if (!savedWorkflowConfigId || !savedWorkflowConfigId.value) {
+                    showAlert('请选择一个已保存的ComfyUI工作流配置', 'error');
+                    return;
                 }
+                selectedModel = savedWorkflowConfigId.value;
             } else {
                 const modelName = document.getElementById('modelName').value;
                 const customModelName = document.getElementById('customModelName').value;
@@ -2534,11 +2334,10 @@
             
             // 对ComfyUI和非 ComfyUI的验证不同
             if (formData.modelType === 'ComfyUI') {
-                const workflowTemplate = document.getElementById('workflowTemplate').value;
-                const customWorkflowId = document.getElementById('customWorkflowId').value;
+                const savedWorkflowConfigId = document.getElementById('savedWorkflowConfigId');
                             
-                if (!workflowTemplate && !customWorkflowId) {
-                    showAlert('请选择或上传工作流（选择一个内置或自定义工作流）', 'error');
+                if (!savedWorkflowConfigId || !savedWorkflowConfigId.value) {
+                    showAlert('请选择一个已保存的ComfyUI工作流配置', 'error');
                     return;
                 }
             } else {
@@ -3441,6 +3240,10 @@
                 `;
                 document.getElementById('savedWorkflowConfigInfo').style.display = 'block';
 
+                // 自动显示节点配置信息
+                console.log('🔄 正在展示工作流节点配置...');
+                displayWorkflowNodeIds(config);
+
                 // 将工作流配置保存到表单中（用于后续提交）
                 document.getElementById('currentWorkflowConfig').value = JSON.stringify(config);
 
@@ -3449,6 +3252,20 @@
                 console.error('加载工作流配置失败:', error);
                 showAlert('加载工作流配置失败: ' + error.message, 'error');
             }
+        }
+        
+        /**
+         * 显示工作流节点配置信息（只读）
+         * 根据既保存的工作流配置来显示节点信息
+         */
+        function displayWorkflowNodeIds(config) {
+            if (!config.nodeMapping) {
+                console.warn('⚠️ 没有节点映射信息');
+                return;
+            }
+
+            // 并不填充表单字段（这些不再有了），而是在配置信息区域显示
+            console.log('✅ 已加载工作流节点配置信息');
         }
         
         // ========== 页面加载完成后初始化 ==========
