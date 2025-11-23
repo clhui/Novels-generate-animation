@@ -109,9 +109,30 @@ class CustomWorkflowDAO {
 
   /**
    * 更新工作流
+   * 支持部分更新，只更新提供的字段
    */
   static update(id, workflowData) {
     try {
+      // 先获取现有的工作流数据
+      const existing = this.findById(id);
+      if (!existing) {
+        throw new Error('工作流不存在');
+      }
+
+      // 合并现有数据和新数据
+      const mergedData = {
+        name: workflowData.name !== undefined ? workflowData.name : existing.name,
+        description: workflowData.description !== undefined ? workflowData.description : existing.description,
+        apiType: workflowData.apiType !== undefined ? workflowData.apiType : existing.apiType,
+        tags: workflowData.tags !== undefined ? workflowData.tags : existing.tags,
+        version: workflowData.version !== undefined ? workflowData.version : existing.version,
+        content: workflowData.content !== undefined ? workflowData.content : existing.content,
+        nodeCount: workflowData.nodeCount !== undefined ? workflowData.nodeCount : existing.nodeCount,
+        scenarioType: workflowData.scenarioType !== undefined ? workflowData.scenarioType : existing.scenarioType,
+        nodeMapping: workflowData.nodeMapping !== undefined ? workflowData.nodeMapping : existing.nodeMapping,
+        mappedParams: workflowData.mappedParams !== undefined ? workflowData.mappedParams : existing.mappedParams
+      };
+
       const stmt = db.prepare(`
         UPDATE custom_workflows 
         SET name = ?, description = ?, api_type = ?, tags = ?, version = ?, workflow_json = ?, node_count = ?, 
@@ -119,20 +140,20 @@ class CustomWorkflowDAO {
         WHERE id = ?
       `);
 
-      const tags = Array.isArray(workflowData.tags) ? JSON.stringify(workflowData.tags) : (workflowData.tags || '[]');
-      const content = typeof workflowData.content === 'string' ? workflowData.content : JSON.stringify(workflowData.content);
-      const nodeMapping = typeof workflowData.nodeMapping === 'string' ? workflowData.nodeMapping : JSON.stringify(workflowData.nodeMapping || {});
-      const mappedParams = typeof workflowData.mappedParams === 'string' ? workflowData.mappedParams : JSON.stringify(workflowData.mappedParams || {});
+      const tags = Array.isArray(mergedData.tags) ? JSON.stringify(mergedData.tags) : (mergedData.tags || '[]');
+      const content = typeof mergedData.content === 'string' ? mergedData.content : JSON.stringify(mergedData.content);
+      const nodeMapping = typeof mergedData.nodeMapping === 'string' ? mergedData.nodeMapping : JSON.stringify(mergedData.nodeMapping || {});
+      const mappedParams = typeof mergedData.mappedParams === 'string' ? mergedData.mappedParams : JSON.stringify(mergedData.mappedParams || {});
 
       stmt.run(
-        workflowData.name,
-        workflowData.description || '',
-        workflowData.apiType || workflowData.category,
+        mergedData.name,
+        mergedData.description || '',
+        mergedData.apiType,
         tags,
-        workflowData.version || '1.0.0',
+        mergedData.version || '1.0.0',
         content,
-        workflowData.nodeCount || 0,
-        workflowData.scenarioType || '',
+        mergedData.nodeCount || 0,
+        mergedData.scenarioType || '',
         nodeMapping,
         mappedParams,
         id

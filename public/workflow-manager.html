@@ -1379,10 +1379,16 @@
                             select.value = sidebarSelectedScenario;
                             // 不禁用，允许用户修改场景类型
                             select.disabled = false;
+                            // 加载场景参数，这会自动渲染参数映射UI并填充已保存的映射
                             loadSidebarScenarioParams();
                         }
                     }, 100);
                 }
+                
+                // 加载并显示配置摘要
+                setTimeout(() => {
+                    sidebarUpdateConfigSummary();
+                }, 200);
             } catch (error) {
                 console.error('编辑工作流失败:', error);
                 alert('打开编辑面板失败: ' + error.message);
@@ -1478,6 +1484,10 @@
 
         // 打开配置向导侧边栏
         function openConfigGuideSidebar() {
+            // 清除编辑模式，以便打开新上传模式
+            window.editingWorkflowId = null;
+            window.editingWorkflowData = null;
+            
             document.getElementById('configGuideSidebar').classList.add('show');
             document.getElementById('configGuideBackdrop').classList.add('show');
             sidebarResetForm();
@@ -1579,7 +1589,7 @@
                     </div>
                 </div>
 
-    <div class="sidebar-step-title">
+                <div class="sidebar-step-title">
                         <span class="step-number">${isEditMode ? '3' : '4'}</span>
                         验证和保存配置
                     </div>
@@ -2157,6 +2167,10 @@
             select.style.cssText = 'width: 100%; padding: 10px 12px; border: 1px solid #e5e7eb; border-radius: 6px; font-size: 0.85rem; background: white; cursor: pointer; color: #333; font-weight: 500; appearance: none; padding-right: 32px; background-image: linear-gradient(45deg, transparent 45%, #667eea 45%, #667eea 55%, transparent 55%), linear-gradient(135deg, transparent 45%, #667eea 45%, #667eea 55%, transparent 55%); background-position: right 10px center, right 10px center; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; transition: all 0.3s ease;';
             select.innerHTML = '<option value="" style="color: #999;">⬇️ 选择一个节点...</option>';
 
+            // 检查编辑模式下是否已有保存的映射
+            const savedMapping = sidebarNodeMapping[paramName];
+            const savedNodeId = savedMapping ? savedMapping.nodeId : null;
+
             Object.entries(sidebarWorkflowData).forEach(([nodeId, nodeData]) => {
                 const nodeTitle = nodeData.title || '';
                 const nodeType = nodeData.type || '';
@@ -2168,6 +2182,19 @@
                 option.dataset.nodeData = JSON.stringify(nodeData);
                 select.appendChild(option);
             });
+
+            // 如果在编辑模式且有保存的映射，自动选中该节点
+            if (savedNodeId && sidebarWorkflowData[savedNodeId]) {
+                select.value = savedNodeId;
+                select.style.borderColor = '#667eea';
+                select.style.boxShadow = '0 0 0 3px rgba(102, 126, 234, 0.1)';
+                
+                // 触发 onchange 以加载字段选择器
+                setTimeout(() => {
+                    const nodeData = sidebarWorkflowData[savedNodeId];
+                    sidebarPopulateFieldSelector(paramName, paramName, paramLabel, savedNodeId, nodeData);
+                }, 50);
+            }
 
             // 监听选择变化
             select.onchange = (event) => {
@@ -2219,6 +2246,10 @@
                     fieldSelect.style.cssText = 'width: 100%; padding: 10px 12px; border: 1px solid #e5e7eb; border-radius: 6px; font-size: 0.85rem; background: white; cursor: pointer; color: #333; font-weight: 500; appearance: none; padding-right: 32px; background-image: linear-gradient(45deg, transparent 45%, #667eea 45%, #667eea 55%, transparent 55%), linear-gradient(135deg, transparent 45%, #667eea 45%, #667eea 55%, transparent 55%); background-position: right 10px center, right 10px center; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; transition: all 0.3s ease;';
                     fieldSelect.innerHTML = '<option value="" style="color: #999;">⬇️ 选择一个字段...</option>';
                     
+                    // 检查编辑模式下是否已有保存的字段
+                    const savedMapping = sidebarNodeMapping[paramName];
+                    const savedFieldName = savedMapping ? savedMapping.fieldName : null;
+                    
                     data.inputNames.forEach((fieldName, idx) => {
                         const fieldInfo = data.inputs[fieldName];
                         const displayValue = fieldInfo.type ? `[${fieldInfo.type}]` : '未知';
@@ -2230,6 +2261,13 @@
                         option.dataset.fieldType = fieldInfo.type || 'unknown';
                         fieldSelect.appendChild(option);
                     });
+                    
+                    // 如果在编辑模式且有保存的字段，自动选中
+                    if (savedFieldName) {
+                        fieldSelect.value = savedFieldName;
+                        fieldSelect.style.borderColor = '#667eea';
+                        fieldSelect.style.boxShadow = '0 0 0 3px rgba(102, 126, 234, 0.1)';
+                    }
                     
                     // 监听字段选择
                     fieldSelect.onchange = (e) => {

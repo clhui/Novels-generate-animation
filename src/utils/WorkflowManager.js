@@ -17,12 +17,11 @@ class WorkflowManager {
   }
 
   /**
-   * 确保自定义工作流目录存在
+   * 确保自定义工作流目录存在（仅供一些旧文件迁移使用）
    */
   ensureCustomWorkflowsDir() {
-    if (!fs.existsSync(this.customWorkflowsDir)) {
-      fs.mkdirSync(this.customWorkflowsDir, { recursive: true });
-    }
+    // 这个方法仅保留给旧代码，不再使用
+    // 自定义工作流全部保存到数据库
   }
 
   /**
@@ -74,14 +73,11 @@ class WorkflowManager {
   }
 
   /**
-   * 获取自定义工作流列表（从数据库为准，自动迁移旧工作流）
+   * 获取自定义工作流列表（仅使用数据库）
    */
   getCustomWorkflows() {
     try {
-      // 首先，尝试迁移文件系统中的旧工作流到数据库
-      this._migrateOldWorkflows();
-      
-      // 然后从数据库加载
+      // 仅从数据库加载
       const customWorkflows = CustomWorkflowDAO.findAll();
       console.log(`✅ 从数据库加载了 ${customWorkflows.length} 个自定义工作流`);
       return customWorkflows;
@@ -91,65 +87,6 @@ class WorkflowManager {
     }
   }
 
-  /**
-   * 迁移旧的文件系统工作流到数据库
-   */
-  _migrateOldWorkflows() {
-    try {
-      if (!fs.existsSync(this.customWorkflowsDir)) {
-        return;
-      }
-
-      const files = fs.readdirSync(this.customWorkflowsDir);
-      const metaFiles = files.filter(f => f.startsWith('meta_') && f.endsWith('.json'));
-
-      for (const metaFile of metaFiles) {
-        try {
-          const metaPath = path.join(this.customWorkflowsDir, metaFile);
-          const metaContent = fs.readFileSync(metaPath, 'utf-8');
-          const metadata = JSON.parse(metaContent);
-
-          // 检查该工作流是否已经在数据库中
-          try {
-            const existing = CustomWorkflowDAO.findById(metadata.id);
-            if (existing) {
-              // 已经存在，跳过
-              continue;
-            }
-          } catch (e) {
-            // 不存在，继续迁移
-          }
-
-          // 读取工作流内容
-          const contentPath = path.join(this.customWorkflowsDir, `${metadata.id}.json`);
-          let content = {};
-          if (fs.existsSync(contentPath)) {
-            const contentStr = fs.readFileSync(contentPath, 'utf-8');
-            content = JSON.parse(contentStr);
-          }
-
-          // 迁移到数据库
-          CustomWorkflowDAO.create({
-            id: metadata.id,
-            name: metadata.name,
-            category: metadata.category,
-            apiType: metadata.category,
-            description: metadata.description || '',
-            tags: metadata.tags || [],
-            author: metadata.author || 'anonymous',
-            version: metadata.version || '1.0.0',
-            content: content,
-            nodeCount: metadata.nodeCount || 0
-          });
-          console.log(`✅ 迁移工作流到数据库: ${metadata.name} (${metadata.id})`);
-        } catch (err) {
-          console.warn(`⚠️ 迁移工作流失败: ${metaFile}, ${err.message}`);
-        }
-      }
-    } catch (error) {
-      console.warn(`⚠️ 迁移旧工作流失败: ${error.message}`);
-    }
-  }
 
   /**
    * 获取配置类工作流
@@ -312,24 +249,6 @@ class WorkflowManager {
       }
       
       if (success) {
-        // 同时删除对应的旧文件（如果存在）
-        try {
-          const metaPath = path.join(this.customWorkflowsDir, `meta_${actualId}.json`);
-          const contentPath = path.join(this.customWorkflowsDir, `${actualId}.json`);
-          
-          if (fs.existsSync(metaPath)) {
-            fs.unlinkSync(metaPath);
-            console.log(`✅ 删除工作流元数据文件: ${actualId}`);
-          }
-          
-          if (fs.existsSync(contentPath)) {
-            fs.unlinkSync(contentPath);
-            console.log(`✅ 删除工作流内容文件: ${actualId}`);
-          }
-        } catch (fileError) {
-          console.warn(`⚠️ 删除工作流文件失败: ${fileError.message}`);
-        }
-        
         console.log(`✅ 自定义工作流已删除: ${actualId}`);
         return { success: true, workflowId: actualId };
       } else {
@@ -488,25 +407,8 @@ class WorkflowManager {
   }
 
   /**
-   * 加载自定义工作流内容
-   */
-  _loadCustomWorkflowContent(workflowId) {
-    try {
-      const filePath = path.join(this.customWorkflowsDir, `${workflowId}.json`);
-      if (!fs.existsSync(filePath)) {
-        console.warn(`⚠️ 自定义工作流文件不存在: ${workflowId}`);
-        return null;
-      }
-      const content = fs.readFileSync(filePath, 'utf-8');
-      return JSON.parse(content);
-    } catch (error) {
-      console.error(`❌ 加载自定义工作流内容失败: ${error.message}`);
-      return null;
-    }
-  }
-
-  /**
-   * 清除上载的自定义工作流缓存（不再使用）
+   * 清除上载的自定义工作流不再使用
+   * 仅管理数据库数据
    */
   clearCache() {
     // 数据库不需要缓存
