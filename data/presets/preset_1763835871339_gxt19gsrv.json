@@ -1,0 +1,13 @@
+{
+  "id": "preset_1763835871339_gxt19gsrv",
+  "name": "test",
+  "workflowId": "text2image_controlnet",
+  "description": "",
+  "tags": [],
+  "parameters": {},
+  "loraConfig": {},
+  "controlNetConfig": {},
+  "nodeMapping": {},
+  "createdAt": "2025-11-22T18:24:31.339Z",
+  "updatedAt": "2025-11-22T18:24:31.339Z"
+}

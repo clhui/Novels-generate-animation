@@ -1,0 +1,1520 @@
+const express = require('express');
+const fs = require('fs');
+const path = require('path');
+const axios = require('axios');
+require('dotenv').config();
+
+// 创建数据目录
+const dataDir = path.join(__dirname, 'data');
+if (!fs.existsSync(dataDir)) {
+  fs.mkdirSync(dataDir, { recursive: true });
+}
+
+// 引入数据库DAO
+const { NovelDAO, AssetDAO, EpisodeDAO, SceneDAO, IntermediateProductDAO } = require('./src/db/dao');
+const { ApiConfigDAO } = require('./src/db/apiConfig');
+const ApiSelector = require('./src/modules/apiSelector');
+const AdapterFactory = require('./src/utils/adapters/AdapterFactory');
+
+const app = express();
+const PORT = process.env.PORT || 3002;
+
+// 引入预设管理器
+const PresetManager = require('./src/utils/PresetManager');
+const presetManager = new PresetManager();
+
+// 引入工作流管理器
+const WorkflowManager = require('./src/utils/WorkflowManager');
+const workflowManager = new WorkflowManager();
+
+// 引入 ComfyUI 服务器配置管理
+const ComfyUIServerConfig = require('./src/utils/ComfyUIServerConfig');
+const comfyuiServerConfig = new ComfyUIServerConfig();
+
+// Middleware
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// 静态文件服务（必须在其他路由之前）
+app.use(express.static(path.join(__dirname, 'public')));
+app.use('/comfyui_workflows', express.static(path.join(__dirname, 'comfyui_workflows')));
+
+// 工作流管理路由
+const workflowRoutes = require('./src/routes/workflows');
+app.use('/api/workflows', workflowRoutes);
+
+// 适配器路由 (new)
+const adapterRoutes = require('./src/routes/adapters');
+app.use('/api/adapters', adapterRoutes);
+
+// 场景适配器路由 (new)
+const scenarioRoutes = require('./src/routes/scenarios');
+app.use('/api/scenarios', scenarioRoutes);
+
+// ComfyUI 统一生成路由 (new)
+const comfyuiRoutes = require('./src/routes/comfyui');
+app.use('/api/comfyui', comfyuiRoutes);
+
+// ==================== 预设管理API ====================
+// 获取所有预设
+app.get('/api/presets', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const presets = presetManager.getAllPresets();
+    res.json({ success: true, presets });
+  } catch (error) {
+    console.error('预设获取失败:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 保存预设
+app.post('/api/presets', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const preset = presetManager.savePreset(req.body);
+    res.status(201).json({ success: true, preset });
+  } catch (error) {
+    console.error('预设保存失败:', error);
+    res.status(400).json({ success: false, message: error.message });
+  }
+});
+
+// 获取单个预设
+app.get('/api/presets/:id', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const preset = presetManager.getPreset(req.params.id);
+    if (!preset) {
+      return res.status(404).json({ success: false, message: '预设不存在' });
+    }
+    res.json({ success: true, preset });
+  } catch (error) {
+    console.error('预设获取失败:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 更新预设
+app.put('/api/presets/:id', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const preset = presetManager.updatePreset(req.params.id, req.body);
+    res.json({ success: true, preset });
+  } catch (error) {
+    console.error('预设更新失败:', error);
+    res.status(400).json({ success: false, message: error.message });
+  }
+});
+
+// 删除预设
+app.delete('/api/presets/:id', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    presetManager.deletePreset(req.params.id);
+    res.json({ success: true, message: '预设已删除' });
+  } catch (error) {
+    console.error('预设删除失败:', error);
+    res.status(400).json({ success: false, message: error.message });
+  }
+});
+
+// 按工作流获取预设
+app.get('/api/presets/workflow/:workflowId', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const presets = presetManager.getPresetsByWorkflow(req.params.workflowId);
+    res.json({ success: true, presets });
+  } catch (error) {
+    console.error('预设获取失败:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 搜索预设
+app.get('/api/presets/search/:keyword', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const presets = presetManager.searchPresets(req.params.keyword);
+    res.json({ success: true, presets });
+  } catch (error) {
+    console.error('预设搜索失败:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 获取预设统计
+app.get('/api/presets-stats', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const stats = presetManager.getStatistics();
+    res.json({ success: true, stats });
+  } catch (error) {
+    console.error('预设统计获取失败:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// ==================== 工作流管理API ====================
+// 获取所有工作流（内置 + 自定义）
+app.get('/api/workflows-all', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const workflows = workflowManager.getAllWorkflows();
+    res.json({ success: true, workflows });
+  } catch (error) {
+    console.error('工作流获取失败:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 获取内置工作流
+app.get('/api/workflows-builtin', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    // 获取硬编码的内置工作流
+    const builtinWorkflows = workflowManager.getBuiltinWorkflows();
+    
+    res.json({ success: true, workflows: builtinWorkflows, type: 'builtin' });
+  } catch (error) {
+    console.error('内置工作流获取失败:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 获取内置工作流（别名，支持斜杠风格）
+app.get('/api/workflows/builtin', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const workflows = workflowManager.getBuiltinWorkflows();
+    res.json(workflows);
+  } catch (error) {
+    console.error('内置工作流获取失败:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// 获取自定义工作流
+app.get('/api/workflows-custom', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const workflows = workflowManager.getCustomWorkflows();
+    res.json({ success: true, workflows, type: 'custom' });
+  } catch (error) {
+    console.error('自定义工作流获取失败:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 按类别获取工作流
+app.get('/api/workflows-by-category/:category', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const workflows = workflowManager.getWorkflowsByCategory(req.params.category);
+    res.json({ success: true, workflows, category: req.params.category });
+  } catch (error) {
+    console.error('类别工作流获取失败:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 获取单个工作流
+app.get('/api/workflows/:id', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const workflow = workflowManager.getWorkflow(req.params.id);
+    if (!workflow) {
+      return res.status(404).json({ success: false, message: '工作流不存在' });
+    }
+    // 返回完整的工作流信息，包括 content 字段
+    res.json({ success: true, workflow, content: workflow.content });
+  } catch (error) {
+    console.error('工作流获取失败:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 上传自定义工作流
+app.post('/api/workflows-custom', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const metadata = workflowManager.uploadCustomWorkflow(req.body);
+    res.status(201).json({ success: true, workflow: metadata });
+  } catch (error) {
+    console.error('自定义工作流上传失败:', error);
+    res.status(400).json({ success: false, message: error.message });
+  }
+});
+
+// 更新自定义工作流
+app.put('/api/workflows-custom/:id', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const metadata = workflowManager.updateCustomWorkflow(req.params.id, req.body);
+    res.json({ success: true, workflow: metadata });
+  } catch (error) {
+    console.error('自定义工作流更新失败:', error);
+    res.status(400).json({ success: false, message: error.message });
+  }
+});
+
+// 删除自定义工作流
+app.delete('/api/workflows-custom/:id', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const result = workflowManager.deleteCustomWorkflow(req.params.id);
+    res.json({ success: true, message: '自定义工作流已删除' });
+  } catch (error) {
+    console.error('自定义工作流删除失败:', error);
+    res.status(400).json({ success: false, message: error.message });
+  }
+});
+
+// 删除工作流
+app.delete('/api/workflows/:id', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const { id } = req.params;
+    
+    // 删除自定义工作流
+    const result = workflowManager.deleteCustomWorkflow(id);
+    res.json({ success: true, message: '工作流已删除' });
+  } catch (error) {
+    console.error('工作流删除失败:', error);
+    res.status(404).json({ success: false, message: error.message });
+  }
+});
+
+// 复制工作流
+app.post('/api/workflows/:id/duplicate', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const { newName } = req.body;
+    const metadata = workflowManager.duplicateWorkflow(req.params.id, newName);
+    res.status(201).json({ success: true, workflow: metadata });
+  } catch (error) {
+    console.error('工作流复制失败:', error);
+    res.status(400).json({ success: false, message: error.message });
+  }
+});
+
+// 工作流统计
+app.get('/api/workflows-stats', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const stats = workflowManager.getStatistics();
+    res.json({ success: true, stats });
+  } catch (error) {
+    console.error('工作流统计获取失败:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 搜索工作流
+app.get('/api/workflows/search/:keyword', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const workflows = workflowManager.searchWorkflows(req.params.keyword);
+    res.json({ success: true, workflows });
+  } catch (error) {
+    console.error('工作流搜索失败:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 批量导入工作流
+app.post('/api/workflows/batch-import', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const { workflows } = req.body;
+    const results = workflowManager.batchImportWorkflows(workflows);
+    res.json({ success: true, results });
+  } catch (error) {
+    console.error('批量导入失败:', error);
+    res.status(400).json({ success: false, message: error.message });
+  }
+});
+
+// 导出工作流
+app.get('/api/workflows/:id/export', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const workflow = workflowManager.exportWorkflow(req.params.id);
+    res.json({ success: true, workflow });
+  } catch (error) {
+    console.error('工作流导出失败:', error);
+    res.status(400).json({ success: false, message: error.message });
+  }
+});
+
+// ==================== ComfyUI 服务器配置API ====================
+// 获取 ComfyUI 服务器配置
+app.get('/api/comfyui/config', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const config = comfyuiServerConfig.getConfig();
+    res.json({ success: true, config });
+  } catch (error) {
+    console.error('获取 ComfyUI 配置失败:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 更新 ComfyUI 服务器配置
+app.put('/api/comfyui/config', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const { serverUrl, timeout, enabled } = req.body;
+    const config = comfyuiServerConfig.updateConfig({ serverUrl, timeout, enabled });
+    res.json({ success: true, config, message: 'ComfyUI 配置已更新' });
+  } catch (error) {
+    console.error('更新 ComfyUI 配置失败:', error);
+    res.status(400).json({ success: false, message: error.message });
+  }
+});
+
+// 测试 ComfyUI 连通性
+app.post('/api/comfyui/test-connection', async (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const { serverUrl } = req.body;
+    const result = await comfyuiServerConfig.testConnection(serverUrl);
+    res.json({ success: result.success, ...result });
+  } catch (error) {
+    console.error('ComfyUI 连通性测试失败:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 获取 ComfyUI 最后测试结果
+app.get('/api/comfyui/test-result', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const result = comfyuiServerConfig.getLastTestResult();
+    res.json({ success: true, ...result });
+  } catch (error) {
+    console.error('获取测试结果失败:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 验证工作流文件
+app.post('/api/comfyui/verify-workflow', async (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const { workflowId } = req.body;
+    const result = await comfyuiServerConfig.verifyWorkflow(workflowId);
+    res.json({ success: result.success, ...result });
+  } catch (error) {
+    console.error('工作流验证失败:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 获取 ComfyUI 配置统计
+app.get('/api/comfyui/stats', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const stats = comfyuiServerConfig.getStatistics();
+    res.json({ success: true, stats });
+  } catch (error) {
+    console.error('获取统计信息失败:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 重置 ComfyUI 配置为默认值
+app.post('/api/comfyui/reset', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const config = comfyuiServerConfig.resetToDefault();
+    res.json({ success: true, config, message: 'ComfyUI 配置已重置为默认值' });
+  } catch (error) {
+    console.error('重置配置失败:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 从 ComfyUI 服务器读取已保存的工作流
+app.get('/api/comfyui/fetch-remote-workflows', async (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const result = await comfyuiServerConfig.fetchRemoteWorkflows();
+    res.json(result);
+  } catch (error) {
+    console.error('读取远程工作流失败:', error);
+    res.status(500).json({ success: false, message: error.message, workflows: [] });
+  }
+});
+// 文生文内容
+app.post('/api/novels/polish', async (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    console.log('\n========== 开始润色 =========');
+    const jsonData = req.body;  // ✅ 直接使用 req.body
+    console.log('Polishing content with API:', jsonData.apiId);
+    
+    // 调用AI服务进行真实润色
+    const AIService = require('./src/utils/aiService');
+    const options = {
+      apiType: 'text2text',
+      requirement: jsonData.requirement || '',
+      temperature: jsonData.temperature || 0.7
+    };
+    
+    if (jsonData.apiId) {
+      options.apiId = jsonData.apiId;
+    }
+    
+    // 调试信息
+    if (options.apiId) {
+      const { ApiConfigDAO } = require('./src/db/apiConfig');
+      const config = ApiConfigDAO.findById(options.apiId);
+      console.log('DEBUG: 从数据库读取的配置:', JSON.stringify(config, null, 2));
+    }
+    
+    console.log('调用AIService.polishContent()...');
+    const polishedContent = await AIService.polishContent(jsonData.content, options);
+    console.log('润色成功，返回结果');
+    console.log('========== 润色完成 =========\n');
+    
+    res.json({ polishedContent });
+  } catch (error) {
+    console.error('\n❌ 润色失败:', error.message);
+    console.error('完整错误:', error);
+    console.log('========== 润色失败 =========\n');
+    
+    // 返回详细的错误信息
+    if (error.message.includes('未找到') || error.message.includes('配置')) {
+      res.status(400).json({ 
+        success: false,
+        message: error.message, 
+        type: 'config_error' 
+      });
+    } else if (error.message.includes('API') || error.message.includes('密钥')) {
+      res.status(401).json({ 
+        success: false,
+        message: error.message, 
+        type: 'api_error' 
+      });
+    } else {
+      res.status(500).json({ 
+        success: false,
+        message: error.message, 
+        type: 'unknown_error'
+      });
+    }
+  }
+});
+
+// 获取AI建议
+app.post('/api/novels/suggestions', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    console.log('Getting suggestions for content');
+    const jsonData = req.body;  // ✅ 直接使用 req.body
+    
+    // 返回默认建议
+    const suggestions = [
+      '建议增加更多细节描述以增强读者体验',
+      '考虑调整段落结构和逻辑顺序以提高可读性',
+      '某些复杂句子可能需要简化以便理解',
+      '可以增加人物对话和交互使内容更生动',
+      '建议检查语法和拼写错误'
+    ];
+    
+    res.json({ suggestions });
+  } catch (error) {
+    console.error('Error getting suggestions:', error);
+    res.status(400).json({ message: 'Invalid request', error: error.message });
+  }
+});
+
+app.get('/api/novels', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const novels = NovelDAO.findAll();
+    res.json(novels);
+  } catch (error) {
+    console.error('Error fetching novels:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+});
+
+app.get('/api/novels/:id', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const novel = NovelDAO.findById(req.params.id);
+    if (novel) {
+      res.json(novel);
+    } else {
+      res.status(404).json({ message: 'Novel not found' });
+    }
+  } catch (error) {
+    console.error('Error fetching novel:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+});
+
+app.post('/api/novels', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    console.log('Creating novel:', req.body);  // ✅ 直接使用 req.body
+    const novel = NovelDAO.create(req.body);
+    console.log('Novel created:', novel);
+    res.status(201).json(novel);
+  } catch (error) {
+    console.error('Error creating novel:', error);
+    res.status(400).json({ message: 'Invalid request', error: error.message });
+  }
+});
+
+app.put('/api/novels/:id', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    console.log('Updating novel:', req.params.id, req.body);  // ✅ 直接使用 req.body
+    const novel = NovelDAO.update(req.params.id, req.body);
+    if (novel) {
+      res.json(novel);
+    } else {
+      res.status(404).json({ message: 'Novel not found' });
+    }
+  } catch (error) {
+    console.error('Error updating novel:', error);
+    res.status(400).json({ message: 'Invalid request', error: error.message });
+  }
+});
+
+app.delete('/api/novels/:id', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const success = NovelDAO.delete(req.params.id);
+    if (success) {
+      res.json({ message: 'Novel deleted successfully' });
+    } else {
+      res.status(404).json({ message: 'Novel not found' });
+    }
+  } catch (error) {
+    console.error('Error deleting novel:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+});
+
+// ==================== 素材相关API ====================
+app.get('/api/assets', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const assets = AssetDAO.findAll();
+    res.json(assets);
+  } catch (error) {
+    console.error('Error fetching assets:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+});
+
+app.get('/api/novels/:novelId/assets', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const assets = AssetDAO.findByNovelId(req.params.novelId);
+    res.json(assets);
+  } catch (error) {
+    console.error('Error fetching assets:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+});
+
+// 创建素材
+app.post('/api/assets', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    console.log('\n========== 创建素材 =========');
+    console.log('📝 素材数据:', JSON.stringify(req.body, null, 2));
+    
+    const asset = AssetDAO.create(req.body);  // ✅ 直接使用 req.body
+    
+    console.log('✅ 素材创建成功');
+    console.log('📎 素材ID:', asset?.id);
+    console.log('========== 创建完成 =========\n');
+    
+    res.status(201).json(asset);
+  } catch (error) {
+    console.error('❌ 创建素材失败:', error.message);
+    console.error('完整错误:', error);
+    console.log('========== 创建失败 =========\n');
+    res.status(400).json({ message: 'Invalid request', error: error.message });
+  }
+});
+
+// 获取单个素材
+app.get('/api/assets/:id', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const asset = AssetDAO.findById(req.params.id);
+    if (asset) {
+      res.json(asset);
+    } else {
+      res.status(404).json({ message: 'Asset not found' });
+    }
+  } catch (error) {
+    console.error('Error fetching asset:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+});
+
+// 更新素材
+app.put('/api/assets/:id', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    console.log('\n========== 更新素材 =========');
+    console.log('📝 素材ID:', req.params.id);
+    console.log('📝 更新数据:', JSON.stringify(req.body, null, 2));
+    
+    const asset = AssetDAO.update(req.params.id, req.body);  // ✅ 直接使用 req.body
+    
+    if (asset) {
+      console.log('✅ 素材更新成功');
+      console.log('========== 更新完成 =========\n');
+      res.json(asset);
+    } else {
+      console.log('❌ 素材不存在');
+      console.log('========== 更新失败 =========\n');
+      res.status(404).json({ message: 'Asset not found' });
+    }
+  } catch (error) {
+    console.error('❌ 更新素材失败:', error.message);
+    console.error('完整错误:', error);
+    console.log('========== 更新失败 =========\n');
+    res.status(400).json({ message: 'Invalid request', error: error.message });
+  }
+});
+
+// 删除素材
+app.delete('/api/assets/:id', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const success = AssetDAO.delete(req.params.id);
+    if (success) {
+      res.json({ message: 'Asset deleted successfully' });
+    } else {
+      res.status(404).json({ message: 'Asset not found' });
+    }
+  } catch (error) {
+    console.error('Error deleting asset:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+});
+
+// ==================== 素材生成相关API ====================
+// 通过提示词生成素材媒体（图片或音频）
+app.post('/api/assets/:assetId/generate', async (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    const assetId = req.params.assetId;
+    
+    // 调试日志：打印接收到的req.body
+    console.log('\n========== 生成素材请求 =========');
+    console.log('assetId:', assetId);
+    console.log('req.body:', JSON.stringify(req.body, null, 2));
+    console.log('Content-Type:', req.get('content-type'));
+    
+    const { mediaType, temperature, configId } = req.body;
+    
+    // 验证参数
+    if (!mediaType || !configId) {
+      console.error(`参数验证失败: mediaType=${mediaType}, configId=${configId}`);
+      return res.status(400).json({ success: false, message: '缺少必要参数：mediaType或configId' });
+    }
+    
+    if (!['image', 'audio'].includes(mediaType)) {
+      return res.status(400).json({ success: false, message: '无效的媒体类型，只支持image或audio' });
+    }
+    
+    // 获取素材信息
+    const { AssetDAO } = require('./src/db/dao');
+    const asset = AssetDAO.findById(assetId);
+    
+    if (!asset) {
+      return res.status(404).json({ success: false, message: '素材不存在' });
+    }
+    
+    if (!asset.prompt) {
+      return res.status(400).json({ success: false, message: '素材没有提示词，无法生成' });
+    }
+    
+    // 获取API配置
+    const { ApiConfigDAO } = require('./src/db/apiConfig');
+    const config = ApiConfigDAO.findById(configId);
+    
+    if (!config) {
+      return res.status(404).json({ success: false, message: 'API配置不存在' });
+    }
+    
+    // ℹ️ 不再严格检查 apiType，改为验证模型类型是否支持对应的生成方式
+    const requiredCapability = mediaType === 'image' ? 'text2image' : 'text2voice';
+    
+    // 验证模型是否支持此生成方式
+    const supportedModels = {
+      'text2image': ['阿里云', 'OpenAI', 'Anthropic', 'Stable Diffusion', 'ComfyUI'],
+      'text2voice': ['阿里云', 'OpenAI', 'ComfyUI']
+    };
+    
+    const supportedForType = supportedModels[requiredCapability] || [];
+    if (!supportedForType.includes(config.modelType)) {
+      console.warn(`⚠️ 警告: 模型${config.modelType}可能不支持${requiredCapability}，但仍尝试调用`);
+    }
+    
+    console.log(`\n========== 开始生成${mediaType === 'image' ? '图片' : '音频'} =========`);
+    console.log(`素材: ${asset.name}`);
+    console.log(`提示词: ${asset.prompt}`);
+    console.log(`API: ${config.name} (${config.modelType})`);
+    console.log(`创意度: ${temperature || 0.7}`);
+    
+    // 调用AI服务生成媒体
+    const AIService = require('./src/utils/aiService');
+    
+    let fileUrl = '';
+    const fs = require('fs');
+    const path = require('path');
+    
+    try {
+      if (mediaType === 'image') {
+        // 调用文生图API
+        const imageData = await AIService.generateImageFromPrompt(asset.prompt, {
+          configId: configId,
+          temperature: temperature || 0.7
+        });
+        
+        // 保存图片文件
+        const fileName = `asset_${assetId}_${Date.now()}.png`;
+        const filePath = path.join(__dirname, 'public', 'assets', fileName);
+        const assetsDir = path.dirname(filePath);
+        
+        if (!fs.existsSync(assetsDir)) {
+          fs.mkdirSync(assetsDir, { recursive: true });
+        }
+        
+        fs.writeFileSync(filePath, imageData);
+        fileUrl = `/assets/${fileName}`;
+        
+        console.log(`✅ 图片生成成功: ${fileUrl}`);
+        
+      } else if (mediaType === 'audio') {
+        // 调用文生音频API
+        const duration = req.body.duration || 30;
+        const audioData = await AIService.generateAudioFromPrompt(asset.prompt, {
+          configId: configId,
+          temperature: temperature || 0.7,
+          duration: duration
+        });
+        
+        // 保存音频文件
+        const fileName = `asset_${assetId}_${Date.now()}.mp3`;
+        const filePath = path.join(__dirname, 'public', 'assets', fileName);
+        const assetsDir = path.dirname(filePath);
+        
+        if (!fs.existsSync(assetsDir)) {
+          fs.mkdirSync(assetsDir, { recursive: true });
+        }
+        
+        fs.writeFileSync(filePath, audioData);
+        fileUrl = `/assets/${fileName}`;
+        
+        console.log(`✅ 音频生成成功: ${fileUrl}`);
+      }
+      
+      // 更新素材文件路径
+      AssetDAO.update(assetId, {
+        ...asset,
+        filePath: fileUrl
+      });
+      
+      console.log(`========== 生成完成 =========\n`);
+      
+      res.json({
+        success: true,
+        message: `${mediaType === 'image' ? '图片' : '音频'}生成成功`,
+        fileUrl: fileUrl,
+        assetId: assetId
+      });
+      
+    } catch (error) {
+      console.error(`\n❌ ${mediaType === 'image' ? '图片' : '音频'}生成失败:`, error.message);
+      console.log(`========== 生成失败 =========\n`);
+      
+      throw error;
+    }
+    
+  } catch (error) {
+    console.error('生成媒体API错误:', error);
+    
+    res.status(500).json({
+      success: false,
+      message: error.message || '生成失败，请检查API配置和提示词',
+      error: process.env.NODE_ENV === 'development' ? error.message : undefined
+    });
+  }
+});
+
+// 重新生成单个素材的提示词
+app.post('/api/assets/:assetId/regenerate-prompt', async (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    const assetId = req.params.assetId;
+    const { modelId, name, category, description } = req.body;
+    
+    if (!modelId) {
+      return res.status(400).json({ success: false, message: '请选择AI模型' });
+    }
+    
+    // 获取模型配置
+    const { ApiConfigDAO } = require('./src/db/apiConfig');
+    const config = ApiConfigDAO.findById(modelId);
+    
+    if (!config || !config.enabled) {
+      return res.status(400).json({ success: false, message: 'AI模型不可用' });
+    }
+    
+    if (config.apiType !== 'text2text') {
+      return res.status(400).json({ success: false, message: 'AI模型类型不匹配' });
+    }
+    
+    console.log(`\n========== 开始重新生成提示词 =========`);
+    console.log(`素材: ${name} (${category})`);
+    console.log(`AI模型: ${config.name}`);
+    
+    // 调用AI服务生成提示词
+    const AIService = require('./src/utils/aiService');
+    const prompt = await AIService.regeneratePrompt(name, category, description, config);
+    
+    if (!prompt) {
+      throw new Error('AI未生成有效的提示词');
+    }
+    
+    console.log(`✅ 提示词生成成功`);
+    console.log(`========== 生成完成 =========\n`);
+    
+    res.json({
+      success: true,
+      message: '提示词重新生成成功',
+      prompt: prompt,
+      assetId: assetId
+    });
+  } catch (error) {
+    console.error('重新生成提示词失败:', error);
+    
+    res.status(500).json({
+      success: false,
+      message: error.message || '重新生成失败，请检查AI配置',
+      error: process.env.NODE_ENV === 'development' ? error.message : undefined
+    });
+  }
+});
+
+// ==================== 智能提取素材API ====================
+// 智能提取素材
+app.post('/api/extract-assets/:novelId', async (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    const novelId = req.params.novelId;
+    
+    // 从请求体中获取选定的模型ID和素材类型
+    let selectedModelId = null;
+    let selectedAssetType = null;
+    if (req.body) {
+      if (req.body.modelId) {
+        selectedModelId = req.body.modelId;
+      }
+      if (req.body.assetType) {
+        selectedAssetType = req.body.assetType;
+      }
+    }
+    
+    // 获取小说内容
+    const novel = NovelDAO.findById(novelId);
+    if (!novel || !novel.content) {
+      return res.status(400).json({ message: '小说内容为空', extractedAssets: [] });
+    }
+    
+    const assetTypeLabel = selectedAssetType ? `(素材类型: ${selectedAssetType})` : '';
+    console.log('正在提取素材，文本长度：' + novel.content.length + (selectedModelId ? '，使用指定模型ID：' + selectedModelId : '，使用自动选择') + assetTypeLabel);
+    
+    // 调用AI服务提取素材
+    const AIService = require('./src/utils/aiService');
+    let extractedAssets = await AIService.extractAssets(novel.content, {
+      modelId: selectedModelId,
+      assetType: selectedAssetType  // 传递素材类型过滤
+    });
+    
+    // 🔧 新增功能：为每个角色自动生成对应的语音声色素材
+    if (!selectedAssetType || selectedAssetType === 'character' || selectedAssetType === 'voice') {
+      console.log('为角色生成对应的语音声色素材...');
+      const characterAssets = extractedAssets.filter(asset => asset.category === 'character');
+      
+      // 为每个角色创建对应的语音素材
+      const voiceAssets = characterAssets.map(character => ({
+        name: `${character.name}的语音`,
+        category: 'voice',
+        description: `角色${character.name}的个性化语音声色`,
+        prompt: `为角色"${character.name}"生成个性化语音：${character.description}。请根据角色的性格特征、年龄、性别等要素，设计独特的语音声色，包括音调、语速、情感表达方式等。`
+      }));
+      
+      // 将语音素材添加到提取结果中
+      extractedAssets = [...extractedAssets, ...voiceAssets];
+      console.log(`✅ 为${characterAssets.length}个角色生成了对应的语音素材`);
+    }
+    
+    res.json({ 
+      success: true,
+      message: `成功提取 ${extractedAssets.length} 个素材`,
+      extractedAssets: extractedAssets 
+    });
+  } catch (error) {
+    console.error('提取素材失败:', error);
+    res.status(500).json({ 
+      success: false,
+      message: error.message || '提取失败', 
+      extractedAssets: [] 
+    });
+  }
+});
+
+// ==================== 剧集相关API ====================
+app.get('/api/novels/:novelId/episodes', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const episodes = EpisodeDAO.findByNovelId(req.params.novelId);
+    res.json(episodes);
+  } catch (error) {
+    console.error('Error fetching episodes:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+});
+
+// ==================== API配置相关API ====================
+const { ValidationService } = require('./src/utils/validationService');
+const { GenerationService } = require('./src/utils/generationService');
+const { ComfyUIConfigOptimizer } = require('./src/utils/comfyuiOptimizer');
+
+// 🆕 ComfyUI配置优化 - 获取穿手业向
+app.post('/api/generate', async (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    const { apiType, configId, content, options } = req.body;
+    
+    console.log('\n========== 统一生成会话 =========');
+    console.log('生成方式:', apiType);
+    console.log('配置 ID:', configId);
+    
+    if (!apiType || !configId) {
+      res.status(400).json({
+        success: false,
+        message: '缺少必要参数: apiType, configId'
+      });
+      return;
+    }
+    
+    const result = await GenerationService.generate(apiType, configId, content, options);
+    res.json(result);
+  } catch (error) {
+    console.error('❌ 生成异常:', error);
+    res.status(500).json({
+      success: false,
+      message: '生成过程出错: ' + error.message
+    });
+  }
+});
+
+// 验证API配置
+app.post('/api/validate-config', async (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    const jsonData = req.body;
+    const { endpoint, apiKey, modelType, modelName, secretKey, apiType } = jsonData;
+    
+    console.log('\n========== 验证API配置 =========');
+    console.log('API类型:', apiType);
+    console.log('模型类型:', modelType);
+    console.log('模型名称:', modelName);
+    
+    if (!endpoint || !apiKey || !modelType) {
+      console.log('❌ 缺少必要参数');
+      res.status(400).json({ success: false, message: '缺少必要的参数' });
+      return;
+    }
+    
+    // 使用统一的验证服务
+    const result = await ValidationService.validateConfig(jsonData);
+    
+    res.json(result);
+  } catch (error) {
+    console.error('❌ 验证异常:', error);
+    res.status(500).json({
+      success: false,
+      message: '验证过程出错: ' + error.message
+    });
+  }
+});
+
+app.get('/api/configs', (req, res) => {
+
+  console.log('\n========== 获取 API 配置列表 =========');
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const apiType = req.query.apiType;
+    console.log('查询参数 apiType:', apiType);
+    
+    let configs;
+    if (apiType) {
+      console.log('按类型筛选...');
+      configs = ApiConfigDAO.findByApiType(apiType) || [];
+    } else {
+      console.log('获取所有配置...');
+      configs = ApiConfigDAO.findAll() || [];
+    }
+    
+    console.log('查询结果数量:', configs.length);
+    console.log('========== 返回配置列表 =========\n');
+    res.json(configs);
+  } catch (error) {
+    console.error('❌ 获取配置失败:', error.message);
+    console.error('完整错误:', error);
+    console.log('========== =========\n');
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+});
+
+app.get('/api/configs/:id', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const config = ApiConfigDAO.findById(req.params.id);
+    if (config) {
+      res.json(config);
+    } else {
+      res.status(404).json({ message: 'Config not found' });
+    }
+  } catch (error) {
+    console.error('Error fetching api config:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+});
+
+app.post('/api/configs', (req, res) => {
+  console.log('\n========== 创建 API 配置 =========');
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    console.log('📥 接收到POST请求');
+    const jsonData = req.body;  // ✅ 直接使用 req.body，由 express.json() 中间件解析
+    
+    console.log('📋 配置数据:', JSON.stringify(jsonData, null, 2));
+    console.log('🔄 调用 ApiConfigDAO.create()...');
+    
+    const config = ApiConfigDAO.create(jsonData);
+    
+    console.log('✅ 配置创建成功');
+    console.log('📤 返回配置ID:', config?.id);
+    console.log('========== 创建完成 =========\n');
+    
+    res.status(201).json(config);
+  } catch (error) {
+    console.error('❌ 创建配置失败:', error.message);
+    console.error('完整错误:', error);
+    console.log('========== 创建失败 =========\n');
+    
+    res.status(400).json({ message: 'Invalid request', error: error.message });
+  }
+});
+
+app.put('/api/configs/:id', (req, res) => {
+  console.log('\n========== 更新 API 配置 =========');
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    console.log('📥 接收到PUT请求');
+    console.log('📋 配置 ID:', req.params.id);
+    const jsonData = req.body;  // ✅ 直接使用 req.body
+    
+    console.log('📋 配置数据:', JSON.stringify(jsonData, null, 2));
+    console.log('🔄 调用 ApiConfigDAO.update()...');
+    
+    const config = ApiConfigDAO.update(req.params.id, jsonData);
+    
+    if (config) {
+      console.log('✅ 配置更新成功');
+      console.log('========== 更新完成 =========\n');
+      res.json(config);
+    } else {
+      console.log('❌ 配置不存在');
+      console.log('========== =========\n');
+      res.status(404).json({ message: 'Config not found' });
+    }
+  } catch (error) {
+    console.error('❌ 更新配置失败:', error.message);
+    console.error('完整错误:', error);
+    console.log('========== 更新失败 =========\n');
+    
+    res.status(400).json({ message: 'Invalid request', error: error.message });
+  }
+});
+
+app.delete('/api/configs/:id', (req, res) => {
+  console.log('\n========== 削除 API 配置 =========');
+  try {
+    console.log('📥 接收到DELETE请求');
+    console.log('📋 配置 ID:', req.params.id);
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    
+    console.log('🔄 调用 ApiConfigDAO.delete()...');
+    const success = ApiConfigDAO.delete(req.params.id);
+    
+    if (success) {
+      console.log('✅ 配置削除成功');
+      console.log('========== 削除完成 =========\n');
+      res.json({ message: 'Config deleted successfully' });
+    } else {
+      console.log('❌ 配置不存在');
+      console.log('========== =========\n');
+      res.status(404).json({ message: 'Config not found' });
+    }
+  } catch (error) {
+    console.error('❌ 削除配置失败:', error.message);
+    console.error('完整错误:', error);
+    console.log('========== 削除失败 =========\n');
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+});
+
+// 🆕 ComfyUI配置优化 - 获取可用工作流
+app.get('/api/comfyui/workflows', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    const { apiType } = req.query;
+    const workflows = apiType 
+      ? ComfyUIConfigOptimizer.recommendWorkflows(apiType)
+      : ComfyUIConfigOptimizer.getWorkflows();
+    
+    res.json({
+      success: true,
+      workflows: workflows,
+      total: workflows.length
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+});
+
+// 🆕 ComfyUI配置优化 - 分析工作流
+app.post('/api/comfyui/analyze-workflow', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    const { workflowPath } = req.body;
+    if (!workflowPath) {
+      return res.status(400).json({
+        success: false,
+        message: '缺少workflowPath参数'
+      });
+    }
+    
+    const analysis = ComfyUIConfigOptimizer.analyzeWorkflow(workflowPath);
+    const config = ComfyUIConfigOptimizer.generateSimplifiedConfig(workflowPath);
+    const validation = ComfyUIConfigOptimizer.validateConfig(config);
+    
+    res.json({
+      success: true,
+      analysis: analysis,
+      simplifiedConfig: config,
+      validation: validation
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+});
+
+// 🆕 ComfyUI配置优化 - 获取UI Schema
+app.get('/api/comfyui/schema', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    const schema = ComfyUIConfigOptimizer.getComfyUISchema();
+    
+    // 加载可用的工作流
+    const workflows = ComfyUIConfigOptimizer.getWorkflows();
+    schema.sections[1].fields[0].options = workflows.map(w => ({
+      label: w.name,
+      value: w.file
+    }));
+    
+    res.json({
+      success: true,
+      schema: schema
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+});
+
+// ==================== API选择器相关API ====================
+// 获取指定API类型的可用配置
+app.get('/api/selector/configs/:apiType', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const apiType = req.params.apiType;
+    
+    const configs = ApiSelector.getConfigsByType(apiType);
+    const stepInfo = ApiSelector.getStepInfo(apiType);
+    
+    res.json({
+      success: true,
+      apiType: apiType,
+      step: stepInfo,
+      configs: configs,
+      total: configs.length
+    });
+  } catch (error) {
+    console.error('获取API配置失败:', error);
+    res.status(500).json({
+      success: false,
+      message: '获取API配置失败',
+      error: error.message
+    });
+  }
+});
+
+// 获取指定配置的详细信息
+app.get('/api/selector/config/:configId', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const configId = req.params.configId;
+    
+    const config = ApiSelector.getConfigDetail(configId);
+    if (!config) {
+      return res.status(404).json({
+        success: false,
+        message: '配置不存在'
+      });
+    }
+    
+    res.json({
+      success: true,
+      config: config
+    });
+  } catch (error) {
+    console.error('获取配置详情失败:', error);
+    res.status(500).json({
+      success: false,
+      message: '获取配置详情失败',
+      error: error.message
+    });
+  }
+});
+
+// 获取指定API类型的默认配置
+app.get('/api/selector/default/:apiType', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const apiType = req.params.apiType;
+    
+    const config = ApiSelector.getDefaultConfig(apiType);
+    if (!config) {
+      return res.status(404).json({
+        success: false,
+        message: `未找到${apiType}类型的可用配置`
+      });
+    }
+    
+    res.json({
+      success: true,
+      config: config
+    });
+  } catch (error) {
+    console.error('获取默认配置失败:', error);
+    res.status(500).json({
+      success: false,
+      message: '获取默认配置失败',
+      error: error.message
+    });
+  }
+});
+
+// 获取完整的工作流配置（所有步骤的可用API选项）
+app.get('/api/selector/workflow', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    
+    const workflowConfigs = ApiSelector.getWorkflowConfigs();
+    
+    res.json({
+      success: true,
+      workflow: workflowConfigs,
+      totalSteps: Object.keys(workflowConfigs).length
+    });
+  } catch (error) {
+    console.error('获取工作流配置失败:', error);
+    res.status(500).json({
+      success: false,
+      message: '获取工作流配置失败',
+      error: error.message
+    });
+  }
+});
+
+// 获取厂商模型列表
+app.get('/api/models/:vendor', async (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    const vendor = req.params.vendor;
+    let models = [];
+    
+    // 根据厂商返回最新的模型列表 (2025年10月更新)
+    switch(vendor.toLowerCase()) {
+      case 'alibaba':
+      case '阿里云':
+        models = [
+          // 文生图模型
+          'wanx-v1',
+          'wanx-xl',
+          'wanx-2.0',
+          'wan2.5-t2i-preview',
+          'qwen-image-plus',
+          // 图生图模型
+          'wan2.5-i2i-preview',
+          // 文生视频模型
+          'video-generation-v1',
+          'video-generation-v2',
+          'wan2.5-t2v-preview',
+          'wan2.2-s2v',
+          'wan2.2-s2v-detect',
+          // 图生视频模型
+          'image-video-v1',
+          'wan2.5-i2v-preview',
+          'wan2.2-kf2v-flash',
+          'wan2.2-animate-move',
+          'wan2.2-animate-mix',
+          // 文生文模型
+          'qwen-turbo',
+          'qwen-plus',
+          'qwen-plus-2025-09-11',
+          'qwen-max',
+          'qwen-max-2025-01-25',
+          'qwen-long',
+          'qwen3-max',
+          'qwen3-max-2025-09-23',
+          'qwen3-max-preview',
+          'qwen3-next-80b-a3b-thinking',
+          'qwen3-next-80b-a3b-instruct',
+          'qwen3-coder-plus-2025-09-23'
+        ];
+        break;
+      case 'openai':
+        models = [
+          // 文生图模型
+          'dall-e-2',
+          'dall-e-3',
+          // 文生文模型
+          'gpt-3.5-turbo',
+          'gpt-3.5-turbo-0125',
+          'gpt-4',
+          'gpt-4-turbo',
+          'gpt-4o',
+          'gpt-4o-2024-08-06',
+          'gpt-4o-mini',
+          'o1',
+          'o1-mini',
+          'o1-preview'
+        ];
+        break;
+      case 'anthropic':
+      case 'claude':
+        models = [
+          'claude-3-5-sonnet-20241022',
+          'claude-3-5-sonnet-20240620',
+          'claude-3-5-haiku-20241022',
+          'claude-3-opus-20240229',
+          'claude-3-sonnet-20240229',
+          'claude-3-haiku-20240307'
+        ];
+        break;
+      case 'deepseek':
+        models = [
+          'deepseek-chat',
+          'deepseek-coder',
+          'deepseek-reasoner'
+        ];
+        break;
+      default:
+        models = [];
+    }
+    
+    res.json({
+      success: true,
+      vendor: vendor,
+      models: models,
+      count: models.length,
+      updateTime: '2025-10-25'
+    });
+  } catch (error) {
+    console.error('获取模型列表失败:', error);
+    res.status(500).json({
+      success: false,
+      message: '获取模型列表失败',
+      error: error.message
+    });
+  }
+});
+
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+app.get('/works.html', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'works.html'));
+});
+
+app.get('/work-detail.html', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'work-detail.html'));
+});
+
+app.get('/editor.html', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'editor.html'));
+});
+
+app.get('/api-config.html', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'api-config.html'));
+});
+
+app.get('/workflow-selector.html', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'workflow-selector.html'));
+});
+
+// Start server
+app.listen(PORT, () => {
+  console.log(`✅ 服务器运行在端口 ${PORT}`);
+  console.log(`📂 数据库文件: ${path.join(dataDir, 'novels.db')}`);
+  console.log(`🌐 访问地址: http://localhost:${PORT}`);
+  console.log('💾 使用 SQLite 轻量级数据库');
+});
+
+module.exports = app;

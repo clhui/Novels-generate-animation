@@ -1,0 +1,47 @@
+{
+  "serverUrl": "http://127.0.0.1:8188",
+  "timeout": 10000,
+  "enabled": true,
+  "lastTestTime": "2025-11-23T03:02:54.132Z",
+  "lastTestResult": {
+    "success": true,
+    "message": "连接成功 (5/5 项测试通过)",
+    "serverUrl": "http://127.0.0.1:8188",
+    "passedTests": 5,
+    "totalTests": 5,
+    "tests": [
+      {
+        "name": "基本连接性",
+        "success": true,
+        "status": 200,
+        "message": "ComfyUI 服务正常运行"
+      },
+      {
+        "name": "API 系统信息",
+        "success": true,
+        "message": "成功获取系统信息",
+        "data": {
+          "gpu_name": "N/A",
+          "gpu_memory": "N/A",
+          "ram_total": "N/A"
+        }
+      },
+      {
+        "name": "模型列表",
+        "success": true,
+        "message": "成功获取模型列表 (67 个模型)"
+      },
+      {
+        "name": "节点类型",
+        "success": true,
+        "message": "成功获取节点信息 (2893 个节点类型)"
+      },
+      {
+        "name": "队列状态",
+        "success": true,
+        "message": "成功获取队列状态"
+      }
+    ],
+    "timestamp": "2025-11-23T03:02:54.132Z"
+  }
+}

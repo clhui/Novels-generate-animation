@@ -1,0 +1,36 @@
+{
+  "1": {
+    "class_type": "StableAudioCheckpointLoader",
+    "inputs": {
+      "ckpt_name": "stable-audio-2.1"
+    }
+  },
+  "2": {
+    "class_type": "StableAudioPromptEncode",
+    "inputs": {
+      "positive": "[MUSIC_PROMPT]",
+      "negative": "silence, noise, static, distortion, artifacts",
+      "duration": "[DURATION]",
+      "temperature": "[TEMPERATURE]"
+    }
+  },
+  "3": {
+    "class_type": "StableAudioGenerate",
+    "inputs": {
+      "seed": "[SEED]",
+      "steps": 50,
+      "cfg": "[CFG]",
+      "sampler": "euler",
+      "model": ["1", 0],
+      "encoded": ["2", 0]
+    }
+  },
+  "4": {
+    "class_type": "VHSAudioFileOutput",
+    "inputs": {
+      "format": "mp3",
+      "filename_prefix": "music_[ASSET_ID]_[TIMESTAMP]"
+    },
+    "is_changed": true
+  }
+}

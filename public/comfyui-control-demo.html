@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ComfyUI 状态和控制演示</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.4);
+        }
+
+        .card h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .card p {
+            color: #666;
+            font-size: 0.9em;
+            margin-bottom: 15px;
+            line-height: 1.6;
+        }
+
+        .button-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        button {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 6px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5568d3;
+        }
+
+        .btn-danger {
+            background: #f56565;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #e53e3e;
+        }
+
+        .btn-warning {
+            background: #ed8936;
+            color: white;
+        }
+
+        .btn-warning:hover {
+            background: #dd6b20;
+        }
+
+        .btn-success {
+            background: #48bb78;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #38a169;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .response-area {
+            background: #f7fafc;
+            border: 2px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 15px;
+            margin-top: 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85em;
+            max-height: 250px;
+            overflow-y: auto;
+            line-height: 1.4;
+        }
+
+        .response-area.success {
+            border-color: #48bb78;
+            background: #f0fff4;
+        }
+
+        .response-area.error {
+            border-color: #f56565;
+            background: #fff5f5;
+        }
+
+        .response-area.warning {
+            border-color: #ed8936;
+            background: #fffaf0;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .status-badge.online {
+            background: #c6f6d5;
+            color: #22543d;
+        }
+
+        .status-badge.offline {
+            background: #fed7d7;
+            color: #742a2a;
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #4a5568;
+            font-weight: 600;
+            font-size: 0.9em;
+        }
+
+        input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e2e8f0;
+            border-radius: 6px;
+            font-size: 0.9em;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .info-box {
+            background: #edf2f7;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            font-size: 0.9em;
+            color: #4a5568;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 3px solid #f3f4f6;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-right: 8px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .footer {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            margin-top: 30px;
+        }
+
+        .endpoint-list {
+            background: #f7fafc;
+            padding: 15px;
+            border-radius: 6px;
+            margin-top: 15px;
+        }
+
+        .endpoint-list h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 0.95em;
+        }
+
+        .endpoint {
+            font-family: 'Courier New', monospace;
+            font-size: 0.8em;
+            color: #4a5568;
+            padding: 5px;
+            margin-bottom: 5px;
+            background: white;
+            border-radius: 4px;
+            padding: 8px;
+        }
+
+        .endpoint .method {
+            color: #667eea;
+            font-weight: 600;
+            margin-right: 5px;
+        }
+
+        .queue-status {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .status-item {
+            background: #f7fafc;
+            padding: 12px;
+            border-radius: 6px;
+            text-align: center;
+        }
+
+        .status-item .number {
+            font-size: 1.8em;
+            font-weight: 700;
+            color: #667eea;
+        }
+
+        .status-item .label {
+            font-size: 0.8em;
+            color: #718096;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎬 ComfyUI 状态和控制演示</h1>
+
+        <div class="grid">
+            <!-- 健康检查卡片 -->
+            <div class="card">
+                <h2>✅ 健康检查</h2>
+                <p>检查 ComfyUI 服务是否正常运行</p>
+                <button class="btn-primary" onclick="healthCheck()">
+                    检查服务状态
+                </button>
+                <div id="healthResponse" class="response-area"></div>
+            </div>
+
+            <!-- 队列状态卡片 -->
+            <div class="card">
+                <h2>📋 队列状态</h2>
+                <p>查看当前队列中的任务数量</p>
+                <button class="btn-primary" onclick="getQueue()">
+                    查看队列状态
+                </button>
+                <div id="queueResponse" class="response-area"></div>
+                <div id="queueStatus" class="queue-status" style="display: none;">
+                    <div class="status-item">
+                        <div class="number" id="runningCount">0</div>
+                        <div class="label">运行中</div>
+                    </div>
+                    <div class="status-item">
+                        <div class="number" id="pendingCount">0</div>
+                        <div class="label">待执行</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 剩余任务卡片 -->
+            <div class="card">
+                <h2>⏳ 剩余任务</h2>
+                <p>获取服务器中剩余的任务数量</p>
+                <button class="btn-primary" onclick="getQueueRemaining()">
+                    查看剩余任务
+                </button>
+                <div id="remainingResponse" class="response-area"></div>
+            </div>
+
+            <!-- 任务历史卡片 -->
+            <div class="card">
+                <h2>📜 任务历史</h2>
+                <p>查询特定任务ID的执行结果</p>
+                <div class="input-group">
+                    <label for="promptId">任务 ID (Prompt ID):</label>
+                    <input type="text" id="promptId" placeholder="输入 prompt_id">
+                </div>
+                <div class="button-group">
+                    <button class="btn-primary" onclick="getHistory()">查询历史记录</button>
+                    <button class="btn-success" onclick="getProgress()">查询进度状态</button>
+                </div>
+                <div id="historyResponse" class="response-area"></div>
+            </div>
+
+            <!-- 中断任务卡片 -->
+            <div class="card">
+                <h2>⛔ 中断任务</h2>
+                <p>立即停止当前正在执行的任务</p>
+                <div class="info-box">
+                    ⚠️ 此操作将中断 ComfyUI 中正在执行的任务
+                </div>
+                <button class="btn-danger" onclick="interruptTask()">
+                    中断当前任务
+                </button>
+                <div id="interruptResponse" class="response-area"></div>
+            </div>
+
+            <!-- 清空队列卡片 -->
+            <div class="card">
+                <h2>🗑️ 清空队列</h2>
+                <p>清除队列中所有待执行的任务</p>
+                <div class="info-box">
+                    ⚠️ 此操作将清空队列中的所有待执行任务（不影响运行中的任务）
+                </div>
+                <button class="btn-warning" onclick="clearQueue()">
+                    清空队列
+                </button>
+                <div id="clearResponse" class="response-area"></div>
+            </div>
+
+            <!-- 系统信息卡片 -->
+            <div class="card">
+                <h2>⚙️ 系统信息</h2>
+                <p>获取 ComfyUI 系统运行状态</p>
+                <button class="btn-primary" onclick="getSystemInfo()">
+                    获取系统信息
+                </button>
+                <div id="systemResponse" class="response-area"></div>
+            </div>
+
+            <!-- API 端点列表卡片 -->
+            <div class="card">
+                <h2>📡 API 端点</h2>
+                <p>所有可用的 ComfyUI 控制接口</p>
+                <div class="endpoint-list">
+                    <h3>状态查询接口</h3>
+                    <div class="endpoint">
+                        <span class="method">GET</span>/api/comfyui/queue
+                    </div>
+                    <div class="endpoint">
+                        <span class="method">GET</span>/api/comfyui/queue/remaining
+                    </div>
+                    <div class="endpoint">
+                        <span class="method">GET</span>/api/comfyui/history/:promptId
+                    </div>
+                    <div class="endpoint">
+                        <span class="method">GET</span>/api/comfyui/progress/:promptId
+                    </div>
+                    <div class="endpoint">
+                        <span class="method">GET</span>/api/comfyui/health
+                    </div>
+                    <div class="endpoint">
+                        <span class="method">GET</span>/api/comfyui/system-info
+                    </div>
+                    <h3 style="margin-top: 10px;">控制接口</h3>
+                    <div class="endpoint">
+                        <span class="method">POST</span>/api/comfyui/interrupt
+                    </div>
+                    <div class="endpoint">
+                        <span class="method">POST</span>/api/comfyui/queue/clear
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>💡 提示：点击各个卡片中的按钮测试不同的 ComfyUI API 接口</p>
+            <p style="margin-top: 10px; opacity: 0.8;">根据 ComfyUI 官方 API 文档实现的完整状态和控制接口</p>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:3001/api/comfyui';
+
+        function displayResponse(elementId, data, type = 'success') {
+            const element = document.getElementById(elementId);
+            const status = data.success !== false ? 'success' : 'error';
+            element.className = `response-area ${status}`;
+            element.textContent = JSON.stringify(data, null, 2);
+        }
+
+        function showLoading(elementId) {
+            const element = document.getElementById(elementId);
+            element.innerHTML = '<span class="loading"></span> 加载中...';
+        }
+
+        // 健康检查
+        async function healthCheck() {
+            showLoading('healthResponse');
+            try {
+                const response = await fetch(`${API_BASE}/health`);
+                const data = await response.json();
+                displayResponse('healthResponse', data);
+            } catch (error) {
+                displayResponse('healthResponse', { success: false, message: error.message }, 'error');
+            }
+        }
+
+        // 获取队列状态
+        async function getQueue() {
+            showLoading('queueResponse');
+            try {
+                const response = await fetch(`${API_BASE}/queue`);
+                const data = await response.json();
+                displayResponse('queueResponse', data);
+                if (data.success) {
+                    document.getElementById('runningCount').textContent = data.running_count || 0;
+                    document.getElementById('pendingCount').textContent = data.pending_count || 0;
+                    document.getElementById('queueStatus').style.display = 'grid';
+                }
+            } catch (error) {
+                displayResponse('queueResponse', { success: false, message: error.message }, 'error');
+            }
+        }
+
+        // 获取剩余任务数
+        async function getQueueRemaining() {
+            showLoading('remainingResponse');
+            try {
+                const response = await fetch(`${API_BASE}/queue/remaining`);
+                const data = await response.json();
+                displayResponse('remainingResponse', data);
+            } catch (error) {
+                displayResponse('remainingResponse', { success: false, message: error.message }, 'error');
+            }
+        }
+
+        // 获取任务历史
+        async function getHistory() {
+            const promptId = document.getElementById('promptId').value.trim();
+            if (!promptId) {
+                alert('请输入任务 ID');
+                return;
+            }
+            showLoading('historyResponse');
+            try {
+                const response = await fetch(`${API_BASE}/history/${promptId}`);
+                const data = await response.json();
+                displayResponse('historyResponse', data);
+            } catch (error) {
+                displayResponse('historyResponse', { success: false, message: error.message }, 'error');
+            }
+        }
+
+        // 获取进度
+        async function getProgress() {
+            const promptId = document.getElementById('promptId').value.trim();
+            if (!promptId) {
+                alert('请输入任务 ID');
+                return;
+            }
+            showLoading('historyResponse');
+            try {
+                const response = await fetch(`${API_BASE}/progress/${promptId}`);
+                const data = await response.json();
+                displayResponse('historyResponse', data);
+            } catch (error) {
+                displayResponse('historyResponse', { success: false, message: error.message }, 'error');
+            }
+        }
+
+        // 中断任务
+        async function interruptTask() {
+            if (!confirm('确定要中断当前任务吗？')) return;
+            showLoading('interruptResponse');
+            try {
+                const response = await fetch(`${API_BASE}/interrupt`, { method: 'POST' });
+                const data = await response.json();
+                displayResponse('interruptResponse', data);
+            } catch (error) {
+                displayResponse('interruptResponse', { success: false, message: error.message }, 'error');
+            }
+        }
+
+        // 清空队列
+        async function clearQueue() {
+            if (!confirm('确定要清空队列吗？这将删除所有待执行的任务。')) return;
+            showLoading('clearResponse');
+            try {
+                const response = await fetch(`${API_BASE}/queue/clear`, { method: 'POST' });
+                const data = await response.json();
+                displayResponse('clearResponse', data);
+            } catch (error) {
+                displayResponse('clearResponse', { success: false, message: error.message }, 'error');
+            }
+        }
+
+        // 获取系统信息
+        async function getSystemInfo() {
+            showLoading('systemResponse');
+            try {
+                const response = await fetch(`${API_BASE}/system-info`);
+                const data = await response.json();
+                displayResponse('systemResponse', data);
+            } catch (error) {
+                displayResponse('systemResponse', { success: false, message: error.message }, 'error');
+            }
+        }
+
+        // 页面加载时自动检查健康状态
+        window.addEventListener('load', () => {
+            healthCheck();
+        });
+    </script>
+</body>
+</html>

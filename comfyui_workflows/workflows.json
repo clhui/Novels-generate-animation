@@ -1,0 +1,106 @@
+[
+  {
+    "id": "text2image_sdxl_base",
+    "name": "SDXL 通用文生图",
+    "category": "text2image",
+    "description": "标准 SDXL 文生图工作流，支持自定义分辨率和采样参数，适合通用场景",
+    "filename": "sdxl_base.json",
+    "createdAt": "2025-01-01T00:00:00.000Z",
+    "updatedAt": "2025-01-01T00:00:00.000Z"
+  },
+  {
+    "id": "text2image_anime",
+    "name": "动画风格文生图",
+    "category": "text2image",
+    "description": "优化的动画渲染工作流，适合生成日式动画、卡通人物和场景。提示词建议包含：anime, beautiful, masterpiece 等关键词",
+    "filename": "text2image_anime.json",
+    "createdAt": "2025-01-01T00:00:00.000Z",
+    "updatedAt": "2025-01-01T00:00:00.000Z"
+  },
+  {
+    "id": "text2image_realistic",
+    "name": "现实风格文生图",
+    "category": "text2image",
+    "description": "逼真风格工作流，使用高级采样器（DPM++ 2M SDE），适合生成逼真场景和人物。提示词建议包含：photorealistic, 4k, cinematic 等关键词",
+    "filename": "text2image_realistic.json",
+    "createdAt": "2025-01-01T00:00:00.000Z",
+    "updatedAt": "2025-01-01T00:00:00.000Z"
+  },
+  {
+    "id": "text2image_highquality",
+    "name": "高质量艺术风格文生图",
+    "category": "text2image",
+    "description": "高端艺术创作工作流，使用更多采样步数和高级采样器，生成质量最高的艺术作品。建议用于关键场景和角色设计",
+    "filename": "text2image_highquality.json",
+    "createdAt": "2025-01-01T00:00:00.000Z",
+    "updatedAt": "2025-01-01T00:00:00.000Z"
+  },
+  {
+    "id": "voice_generation_default",
+    "name": "通用 TTS 语音生成",
+    "category": "text2voice",
+    "description": "使用通用 TTSNode 进行文字转语音，支持多种声色和语速控制",
+    "filename": "voice_generation.json",
+    "createdAt": "2025-01-01T00:00:00.000Z",
+    "updatedAt": "2025-01-01T00:00:00.000Z"
+  },
+  {
+    "id": "voice_generation_indextts",
+    "name": "IndexTTS 高质量中文语音",
+    "category": "text2voice",
+    "description": "使用 IndexTTS 模型生成高质量中文语音，支持多种发音人（teacher, student, soldier, gymnast）",
+    "filename": "voice_generation_indextts.json",
+    "createdAt": "2025-01-01T00:00:00.000Z",
+    "updatedAt": "2025-01-01T00:00:00.000Z"
+  },
+  {
+    "id": "music_generation_default",
+    "name": "Stable Audio 背景音乐生成",
+    "category": "text2music",
+    "description": "使用 Stable Audio 2.1 生成背景音乐，支持时长和创意度控制",
+    "filename": "music_generation.json",
+    "createdAt": "2025-01-01T00:00:00.000Z",
+    "updatedAt": "2025-01-01T00:00:00.000Z"
+  },
+  {
+    "id": "sound_generation_default",
+    "name": "AudioLDM 音效生成",
+    "category": "text2sound",
+    "description": "使用 AudioLDM2 生成各种音效，支持时长和质量控制",
+    "filename": "sound_generation.json",
+    "createdAt": "2025-01-01T00:00:00.000Z",
+    "updatedAt": "2025-01-01T00:00:00.000Z"
+  },
+  {
+    "id": "text2image_lora",
+    "name": "LoRA 微调文生图（高级）",
+    "category": "text2image",
+    "description": "支持 LoRA 模型微调的文生图工作流，可加载自定义 LoRA 模型实现特殊风格或人物。适合创意社区模型应用",
+    "filename": "text2image_lora.json",
+    "createdAt": "2025-10-26T00:00:00.000Z",
+    "updatedAt": "2025-10-26T00:00:00.000Z",
+    "tags": ["lora", "advanced", "fine-tuning"],
+    "requirements": ["LoRA模型文件"],
+    "supportedNodeIds": ["8"],
+    "nodeDescriptions": {
+      "8": "LoRA加载器 - 加载并应用LoRA模型"
+    }
+  },
+  {
+    "id": "text2image_controlnet",
+    "name": "ControlNet 条件生成（高级）",
+    "category": "text2image",
+    "description": "使用 ControlNet 进行条件约束的图像生成，支持边缘检测(Canny)、姿态、深度等多种控制方式。需要提供参考图像",
+    "filename": "text2image_controlnet.json",
+    "createdAt": "2025-10-26T00:00:00.000Z",
+    "updatedAt": "2025-10-26T00:00:00.000Z",
+    "tags": ["controlnet", "advanced", "conditional-generation"],
+    "requirements": ["ControlNet模型", "参考图像"],
+    "supportedNodeIds": ["8", "9", "11"],
+    "nodeDescriptions": {
+      "8": "ControlNet加载器 - 加载ControlNet模型",
+      "9": "ControlNet应用 - 应用条件约束",
+      "11": "加载参考图像 - 提供控制条件"
+    }
+  }
+]

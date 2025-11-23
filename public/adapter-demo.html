@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API 适配器动态表单演示</title>
+    <link rel="stylesheet" href="css/adapter-form.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        header {
+            background: white;
+            padding: 2rem;
+            border-radius: 10px;
+            margin-bottom: 2rem;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 2rem;
+            color: #667eea;
+            margin-bottom: 0.5rem;
+        }
+
+        .subtitle {
+            color: #666;
+            font-size: 0.95rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .adapter-selector {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .adapter-btn {
+            padding: 10px 20px;
+            border: 2px solid #ddd;
+            background: white;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            min-width: 120px;
+        }
+
+        .adapter-btn:hover {
+            border-color: #667eea;
+            color: #667eea;
+        }
+
+        .adapter-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-color: #667eea;
+        }
+
+        .content {
+            background: white;
+            border-radius: 10px;
+            padding: 2rem;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            margin-bottom: 2rem;
+        }
+
+        .info-box {
+            background: #f0f7ff;
+            border-left: 4px solid #667eea;
+            padding: 1rem;
+            border-radius: 5px;
+            margin-bottom: 2rem;
+        }
+
+        .info-box h3 {
+            color: #667eea;
+            margin-bottom: 0.5rem;
+        }
+
+        .info-box p {
+            color: #666;
+            font-size: 0.9rem;
+            line-height: 1.5;
+        }
+
+        .form-container {
+            margin-top: 2rem;
+        }
+
+        footer {
+            text-align: center;
+            color: white;
+            margin-top: 2rem;
+            font-size: 0.9rem;
+        }
+
+        .status {
+            padding: 1rem;
+            border-radius: 5px;
+            margin-top: 1rem;
+            display: none;
+        }
+
+        .status.active {
+            display: block;
+        }
+
+        .status-loading {
+            background: #e3f2fd;
+            color: #1976d2;
+            border: 1px solid #1976d2;
+        }
+
+        .status-success {
+            background: #e8f5e9;
+            color: #388e3c;
+            border: 1px solid #388e3c;
+        }
+
+        .status-error {
+            background: #ffebee;
+            color: #c62828;
+            border: 1px solid #c62828;
+        }
+
+        code {
+            background: #f5f5f5;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9rem;
+        }
+
+        .examples {
+            margin-top: 2rem;
+            padding-top: 2rem;
+            border-top: 1px solid #eee;
+        }
+
+        .examples h3 {
+            color: #667eea;
+            margin-bottom: 1rem;
+        }
+
+        .example-box {
+            background: #f5f5f5;
+            padding: 1rem;
+            border-radius: 5px;
+            margin-bottom: 1rem;
+            overflow-x: auto;
+        }
+
+        .example-box code {
+            display: block;
+            white-space: pre;
+            background: none;
+            padding: 0;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+            border: 1px solid #ddd;
+        }
+
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 头部 -->
+        <header>
+            <h1>🎨 API 适配器动态表单演示</h1>
+            <p class="subtitle">实时加载 API Schema，自动生成配置表单</p>
+
+            <!-- 适配器选择器 -->
+            <div class="adapter-selector">
+                <button class="adapter-btn active" data-adapter="alibaba">
+                    ☁️ 阿里云
+                </button>
+                <button class="adapter-btn" data-adapter="openai" disabled>
+                    🤖 OpenAI
+                </button>
+                <button class="adapter-btn" data-adapter="comfyui" disabled>
+                    🎬 ComfyUI
+                </button>
+            </div>
+        </header>
+
+        <!-- 主内容 -->
+        <div class="content">
+            <!-- 信息框 -->
+            <div class="info-box">
+                <h3>📋 工作原理</h3>
+                <p>
+                    1️⃣ 点击左侧选择一个 API 适配器<br>
+                    2️⃣ 系统自动从后端加载该适配器的 Schema<br>
+                    3️⃣ 根据 Schema 动态生成配置表单<br>
+                    4️⃣ 填写表单并点击"验证配置"按钮<br>
+                    5️⃣ 系统将配置发送到后端进行验证
+                </p>
+            </div>
+
+            <!-- 表单容器 -->
+            <div class="form-container">
+                <div id="form-wrapper"></div>
+            </div>
+
+            <!-- 状态提示 -->
+            <div id="status" class="status"></div>
+
+            <!-- 调试信息 -->
+            <div class="examples">
+                <h3>🔧 调试信息</h3>
+                <div class="btn-group">
+                    <button class="btn btn-secondary" onclick="showCurrentSchema()">
+                        📊 查看当前 Schema
+                    </button>
+                    <button class="btn btn-secondary" onclick="showFormData()">
+                        📋 查看表单数据
+                    </button>
+                    <button class="btn btn-secondary" onclick="clearConsole()">
+                        🗑️ 清空日志
+                    </button>
+                </div>
+
+                <div id="debug-info" style="margin-top: 1rem;">
+                    <h4 style="color: #667eea; margin-bottom: 0.5rem;">控制台输出：</h4>
+                    <div id="console-output" style="
+                        background: #1e1e1e;
+                        color: #00ff00;
+                        padding: 1rem;
+                        border-radius: 5px;
+                        font-family: 'Courier New', monospace;
+                        font-size: 0.85rem;
+                        max-height: 300px;
+                        overflow-y: auto;
+                        line-height: 1.4;
+                    "></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 页脚 -->
+        <footer>
+            <p>✨ 适配器架构演示 | 支持多厂商 API 动态配置</p>
+        </footer>
+    </div>
+
+    <!-- 引入必要的脚本 -->
+    <script src="js/adapter-form-engine.js"></script>
+    <script>
+        // 全局变量
+        let formEngine = null;
+        let consoleLogs = [];
+
+        // 拦截 console.log
+        const originalLog = console.log;
+        console.log = function(...args) {
+            originalLog.apply(console, args);
+            const message = args.map(arg => 
+                typeof arg === 'object' ? JSON.stringify(arg, null, 2) : String(arg)
+            ).join(' ');
+            consoleLogs.push(message);
+            updateConsoleOutput();
+        };
+
+        /**
+         * 更新控制台输出
+         */
+        function updateConsoleOutput() {
+            const output = document.getElementById('console-output');
+            if (output) {
+                output.textContent = consoleLogs.join('\n');
+                output.scrollTop = output.scrollHeight;
+            }
+        }
+
+        /**
+         * 初始化表单引擎
+         */
+        async function initializeFormEngine(adapterType) {
+            try {
+                console.log(`\n🚀 初始化 ${adapterType} 适配器表单...`);
+
+                // 创建或重置表单引擎
+                formEngine = new AdapterFormEngine('form-wrapper');
+                
+                // 加载 Schema
+                console.log(`📡 从服务器加载 ${adapterType} Schema...`);
+                await formEngine.loadSchema(adapterType);
+
+                // 渲染表单
+                console.log('🎨 渲染表单...');
+                formEngine.renderForm();
+
+                console.log('✅ 表单初始化完成！');
+
+                // 更新按钮状态
+                updateAdapterButtons(adapterType);
+            } catch (error) {
+                console.error('❌ 初始化失败:', error.message);
+                showStatus('error', `初始化失败: ${error.message}`);
+            }
+        }
+
+        /**
+         * 更新适配器按钮状态
+         */
+        function updateAdapterButtons(activeAdapter) {
+            document.querySelectorAll('.adapter-btn').forEach(btn => {
+                if (btn.dataset.adapter === activeAdapter) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+        }
+
+        /**
+         * 显示当前 Schema
+         */
+        function showCurrentSchema() {
+            if (!formEngine || !formEngine.currentSchema) {
+                alert('❌ 尚未加载 Schema');
+                return;
+            }
+
+            console.log('\n📊 当前 Schema 详情:');
+            console.log(JSON.stringify(formEngine.currentSchema, null, 2));
+        }
+
+        /**
+         * 显示表单数据
+         */
+        function showFormData() {
+            if (!formEngine) {
+                alert('❌ 表单未初始化');
+                return;
+            }
+
+            const data = formEngine.getFormData();
+            console.log('\n📋 当前表单数据:');
+            console.log(JSON.stringify(data, null, 2));
+        }
+
+        /**
+         * 清空日志
+         */
+        function clearConsole() {
+            consoleLogs = [];
+            updateConsoleOutput();
+            console.log('🗑️ 日志已清空');
+        }
+
+        /**
+         * 显示状态消息
+         */
+        function showStatus(type, message) {
+            const statusEl = document.getElementById('status');
+            statusEl.className = `status active status-${type}`;
+            statusEl.textContent = message;
+        }
+
+        // 事件监听
+        document.querySelectorAll('.adapter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (!btn.disabled) {
+                    const adapter = btn.dataset.adapter;
+                    initializeFormEngine(adapter);
+                }
+            });
+        });
+
+        // 页面加载完成后初始化阿里云适配器
+        document.addEventListener('DOMContentLoaded', () => {
+            console.log('🌐 页面已加载');
+            console.log('📢 请稍候，正在初始化阿里云适配器...');
+            setTimeout(() => {
+                initializeFormEngine('alibaba');
+            }, 500);
+        });
+
+        // 简单的网络连接测试
+        window.addEventListener('load', () => {
+            fetch('http://localhost:3002/api/adapters')
+                .then(res => res.json())
+                .then(data => {
+                    console.log('🔗 后端连接成功！');
+                    console.log(`📡 系统支持 ${data.total} 个适配器:`, data.supportedTypes);
+                })
+                .catch(err => {
+                    console.error('🔴 后端连接失败:', err.message);
+                    showStatus('error', '⚠️ 无法连接到后端服务 (http://localhost:3002)');
+                });
+        });
+    </script>
+</body>
+</html>

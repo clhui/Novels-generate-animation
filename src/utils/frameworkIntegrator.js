@@ -1,0 +1,255 @@
+/**
+ * 🆕 框架整合器 - 统一使用 Scenarios + Adapters 框架
+ * 这是生成服务和具体场景实现之间的中间层
+ */
+
+const { ScenarioFactory } = require('./adapters/scenarios/ScenarioFactory');
+const { AdapterFactory } = require('./adapters/AdapterFactory');
+
+class FrameworkIntegrator {
+  /**
+   * 通过场景工厂执行生成
+   * @param {string} apiType - 场景类型（text2text等）
+   * @param {Object} config - API配置
+   * @param {Object} content - 输入内容
+   * @param {Object} options - 生成选项
+   * @returns {Promise} 生成结果
+   */
+  static async executeWithScenario(apiType, config, content, options = {}) {
+    console.log('\n========== 场景工厂执行 =========');
+    console.log('场景类型:', apiType);
+    console.log('厂商:', config.vendor);
+
+    try {
+      // 1. 创建场景实例
+      const scenario = ScenarioFactory.create(apiType);
+      if (!scenario) {
+        throw new Error(`不支持的场景: ${apiType}`);
+      }
+
+      // 2. 获取或创建适配器
+      const adapter = AdapterFactory.getAdapter(config.vendor);
+      if (!adapter) {
+        throw new Error(`不支持的厂商: ${config.vendor}`);
+      }
+
+      console.log('场景:', scenario.constructor.name);
+      console.log('适配器:', adapter.constructor.name);
+
+      // 3. 执行场景
+      const result = await scenario.execute({
+        config,
+        adapter,
+        content,
+        options
+      });
+
+      console.log('✅ 场景执行完成');
+      return {
+        success: true,
+        data: result,
+        message: '✅ 生成成功'
+      };
+    } catch (error) {
+      console.error('❌ 场景执行失败:', error.message);
+      return {
+        success: false,
+        message: '生成失败: ' + error.message,
+        error: error.message
+      };
+    }
+  }
+
+  /**
+   * 验证场景配置
+   * @param {string} apiType - 场景类型
+   * @param {Object} config - API配置
+   * @returns {Promise} { success, message, issues }
+   */
+  static async validateScenarioConfig(apiType, config) {
+    console.log('\n========== 场景配置验证 =========');
+    console.log('场景:', apiType);
+    console.log('厂商:', config.vendor);
+
+    try {
+      const scenario = ScenarioFactory.create(apiType);
+      if (!scenario) {
+        return {
+          success: false,
+          message: `不支持的场景: ${apiType}`,
+          issues: []
+        };
+      }
+
+      const adapter = AdapterFactory.getAdapter(config.vendor);
+      if (!adapter) {
+        return {
+          success: false,
+          message: `不支持的厂商: ${config.vendor}`,
+          issues: []
+        };
+      }
+
+      // 验证适配器配置
+      const validationResult = await adapter.validateConfig(config);
+      
+      return {
+        success: validationResult.success,
+        message: validationResult.message,
+        issues: validationResult.issues || []
+      };
+    } catch (error) {
+      return {
+        success: false,
+        message: '验证失败: ' + error.message,
+        issues: [error.message]
+      };
+    }
+  }
+
+  /**
+   * 获取场景支持的生成方式
+   * @returns {Array} 支持的API类型列表
+   */
+  static getSupportedScenarios() {
+    return [
+      'text2text',
+      'text2image',
+      'image2image',
+      'text2video',
+      'image2video',
+      'text2voice',
+      'text2music',
+      'text2sound',
+      'voice2voice'
+    ];
+  }
+
+  /**
+   * 获取厂商支持的API类型
+   * @param {string} vendor - 厂商名称
+   * @returns {Array} 支持的API类型列表
+   */
+  static getVendorSupportedTypes(vendor) {
+    const adapter = AdapterFactory.getAdapter(vendor);
+    if (!adapter) {
+      return [];
+    }
+
+    // 获取适配器支持的API类型
+    if (adapter.getSupportedTypes) {
+      return adapter.getSupportedTypes();
+    }
+
+    // 默认支持的类型
+    const defaultSupport = {
+      'alibaba': ['text2text', 'text2image', 'text2voice', 'text2music', 'text2sound'],
+      'openai': ['text2text', 'text2image', 'text2voice'],
+      'anthropic': ['text2text'],
+      'deepseek': ['text2text'],
+      'comfyui': ['text2image', 'image2image', 'text2video', 'image2video'],
+      'elevenlabs': ['text2voice', 'voice2voice'],
+      'soundraw': ['text2music'],
+      'eleven': ['text2voice', 'voice2voice']
+    };
+
+    return defaultSupport[vendor.toLowerCase()] || [];
+  }
+
+  /**
+   * 获取场景的字段定义
+   * @param {string} apiType - 场景类型
+   * @returns {Object} 字段定义
+   */
+  static getScenarioSchema(apiType) {
+    const schemas = {
+      'text2text': {
+        type: 'text2text',
+        name: '文生文',
+        fields: [
+          { name: 'prompt', type: 'textarea', label: '提示词', required: true },
+          { name: 'temperature', type: 'slider', label: '温度', min: 0, max: 2, step: 0.1, default: 0.7 },
+          { name: 'maxTokens', type: 'number', label: '最大Token数', min: 10, max: 4000, default: 2000 }
+        ]
+      },
+      'text2image': {
+        type: 'text2image',
+        name: '文生图',
+        fields: [
+          { name: 'prompt', type: 'textarea', label: '图像描述', required: true },
+          { name: 'size', type: 'select', label: '图像尺寸', options: ['512x512', '1024x1024', '1024x768', '768x1024'], default: '1024x1024' },
+          { name: 'quality', type: 'select', label: '质量', options: ['standard', 'hd'], default: 'standard' }
+        ]
+      },
+      'image2image': {
+        type: 'image2image',
+        name: '图生图',
+        fields: [
+          { name: 'image', type: 'file', label: '上传图片', required: true },
+          { name: 'prompt', type: 'textarea', label: '修改描述', required: true },
+          { name: 'strength', type: 'slider', label: '强度', min: 0, max: 1, step: 0.1, default: 0.8 },
+          { name: 'size', type: 'select', label: '输出尺寸', options: ['512x512', '1024x1024', '1024x768', '768x1024'], default: '1024x1024' }
+        ]
+      },
+      'image2video': {
+        type: 'image2video',
+        name: '图生视频',
+        fields: [
+          { name: 'image', type: 'file', label: '上传图片', required: true },
+          { name: 'prompt', type: 'textarea', label: '视频描述', required: true },
+          { name: 'duration', type: 'number', label: '视频时长(秒)', min: 5, max: 60, default: 10 },
+          { name: 'motion', type: 'slider', label: '运动强度', min: 0, max: 1, step: 0.1, default: 0.5 }
+        ]
+      },
+      'text2video': {
+        type: 'text2video',
+        name: '文生视频',
+        fields: [
+          { name: 'prompt', type: 'textarea', label: '视频描述', required: true },
+          { name: 'duration', type: 'number', label: '视频时长(秒)', min: 5, max: 60, default: 10 },
+          { name: 'resolution', type: 'select', label: '分辨率', options: ['480p', '720p', '1080p'], default: '720p' }
+        ]
+      },
+      'text2voice': {
+        type: 'text2voice',
+        name: '文生语音',
+        fields: [
+          { name: 'text', type: 'textarea', label: '文本', required: true },
+          { name: 'voice', type: 'select', label: '音色', options: ['alloy', 'echo', 'fable', 'onyx', 'nova', 'shimmer'], default: 'alloy' },
+          { name: 'speed', type: 'slider', label: '语速', min: 0.25, max: 4, step: 0.25, default: 1 }
+        ]
+      },
+      'text2music': {
+        type: 'text2music',
+        name: '文生音乐',
+        fields: [
+          { name: 'prompt', type: 'textarea', label: '音乐描述', required: true },
+          { name: 'duration', type: 'number', label: '音乐时长(秒)', min: 5, max: 120, default: 30 },
+          { name: 'genre', type: 'select', label: '音乐风格', options: ['pop', 'rock', 'jazz', 'classical', 'electronic'], default: 'pop' }
+        ]
+      },
+      'text2sound': {
+        type: 'text2sound',
+        name: '文生音效',
+        fields: [
+          { name: 'prompt', type: 'textarea', label: '音效描述', required: true },
+          { name: 'duration', type: 'number', label: '音效时长(秒)', min: 1, max: 30, default: 5 }
+        ]
+      },
+      'voice2voice': {
+        type: 'voice2voice',
+        name: '语音克隆',
+        fields: [
+          { name: 'audioUrl', type: 'url', label: '样例音频', required: true },
+          { name: 'text', type: 'textarea', label: '要克隆的文本', required: true },
+          { name: 'similarity', type: 'slider', label: '相似度', min: 0, max: 1, step: 0.1, default: 0.8 },
+          { name: 'language', type: 'select', label: '语言', options: ['zh-CN', 'en-US', 'ja-JP', 'ko-KR'], default: 'zh-CN' }
+        ]
+      }
+    };
+
+    return schemas[apiType] || null;
+  }
+}
+
+module.exports = { FrameworkIntegrator };

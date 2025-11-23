@@ -1,0 +1,13 @@
+{
+  "id": "preset_1763835846421_yhhu17gp9",
+  "name": "test",
+  "workflowId": "text2image_controlnet",
+  "description": "",
+  "tags": [],
+  "parameters": {},
+  "loraConfig": {},
+  "controlNetConfig": {},
+  "nodeMapping": {},
+  "createdAt": "2025-11-22T18:24:06.421Z",
+  "updatedAt": "2025-11-22T18:24:06.421Z"
+}

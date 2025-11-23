@@ -1,0 +1,28 @@
+{
+  "1": {
+    "class_type": "IndexTTSLoader",
+    "inputs": {
+      "model": "index-tts"
+    }
+  },
+  "2": {
+    "class_type": "IndexTTSSampler",
+    "inputs": {
+      "tts_model": ["1", 0],
+      "text": "[VOICE_PROMPT]",
+      "speaker": "[VOICE_PRESET]",
+      "speed": "[VOICE_SPEED]",
+      "language": "[LANGUAGE]",
+      "seed": "[SEED]"
+    }
+  },
+  "3": {
+    "class_type": "VHSAudioFileOutput",
+    "inputs": {
+      "format": "wav",
+      "filename_prefix": "voice_[ASSET_ID]_[TIMESTAMP]",
+      "audio": ["2", 0]
+    },
+    "is_changed": true
+  }
+}

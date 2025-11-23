@@ -1,0 +1,1488 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>素材管理 - 小说生成动画片系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 2rem;
+            border-radius: 10px;
+            margin-bottom: 2rem;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        header h1 {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .header-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 1rem;
+        }
+        
+        .work-title {
+            font-size: 1.2rem;
+            opacity: 0.9;
+        }
+        
+        .back-btn {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: 1px solid white;
+            padding: 8px 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .back-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+        
+        .toolbar {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 10px;
+            margin-bottom: 2rem;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+        
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+        
+        .search-box {
+            flex: 1;
+            min-width: 200px;
+        }
+        
+        .search-box input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 1rem;
+        }
+        
+        .filter-group {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+        
+        .filter-group select {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            background: white;
+            cursor: pointer;
+        }
+        
+        .assets-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        
+        .asset-card {
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .asset-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.15);
+        }
+        
+        .asset-preview {
+            width: 100%;
+            height: 200px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            color: white;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .asset-preview img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        .asset-preview audio {
+            width: 90%;
+            height: 40px;
+            outline: none;
+        }
+        
+        .asset-content {
+            padding: 1.5rem;
+        }
+        
+        .asset-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 0.5rem;
+        }
+        
+        .asset-category {
+            display: inline-block;
+            background: #f0f0f0;
+            color: #667eea;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .asset-description {
+            color: #666;
+            font-size: 0.9rem;
+            margin-bottom: 1rem;
+            max-height: 60px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        .asset-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+        
+        .asset-actions button {
+            flex: 1;
+            padding: 8px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+        }
+        
+        .asset-actions .edit-btn {
+            background: #667eea;
+            color: white;
+        }
+        
+        .asset-actions .edit-btn:hover {
+            background: #5568d3;
+        }
+        
+        .asset-actions .delete-btn {
+            background: #f44336;
+            color: white;
+        }
+        
+        .asset-actions .delete-btn:hover {
+            background: #d32f2f;
+        }
+        
+        .asset-actions .generate-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .asset-actions .generate-btn:hover {
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.4);
+        }
+        
+        .empty-state {
+            background: white;
+            border-radius: 10px;
+            padding: 3rem;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        
+        .empty-state-icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+        }
+        
+        .empty-state h3 {
+            color: #333;
+            margin-bottom: 0.5rem;
+        }
+        
+        .empty-state p {
+            color: #666;
+            margin-bottom: 1.5rem;
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .modal.active {
+            display: flex;
+        }
+        
+        .modal-content {
+            background: white;
+            border-radius: 10px;
+            padding: 2rem;
+            max-width: 500px;
+            width: 90%;
+            box-shadow: 0 5px 40px rgba(0, 0, 0, 0.3);
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+        
+        .modal-header h2 {
+            color: #333;
+            margin: 0;
+        }
+        
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #666;
+        }
+        
+        .form-group {
+            margin-bottom: 1rem;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-family: inherit;
+            font-size: 1rem;
+        }
+        
+        .form-group textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+        
+        .form-actions {
+            display: flex;
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+        
+        .form-actions button {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+        
+        .form-actions .btn-submit {
+            background: #667eea;
+            color: white;
+        }
+        
+        .form-actions .btn-submit:hover {
+            background: #5568d3;
+        }
+        
+        .form-actions .btn-cancel {
+            background: #f0f0f0;
+            color: #333;
+        }
+        
+        .form-actions .btn-cancel:hover {
+            background: #e0e0e0;
+        }
+        
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: #666;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎨 素材管理</h1>
+            <div class="header-info">
+                <div class="work-title">作品: <span id="workTitle">加载中...</span></div>
+                <button class="back-btn" onclick="goBack()">← 返回</button>
+            </div>
+        </header>
+
+        <div class="toolbar">
+            <button class="btn btn-primary" onclick="openAddAssetModal()">+ 添加素材</button>
+            <button class="btn btn-primary" onclick="extractAssets()">🔍 智能提取素材</button>
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="搜索素材名称..." onkeyup="filterAssets()">
+            </div>
+            <div class="filter-group">
+                <select id="categoryFilter" onchange="filterAssets()">
+                    <option value="">全部分类</option>
+                    <option value="character">角色</option>
+                    <option value="scene">场景</option>
+                    <option value="clothing">服装</option>
+                    <option value="prop">物品</option>
+                    <option value="voice">人物语音</option>
+                    <option value="music">音乐</option>
+                    <option value="sound">音效</option>
+                    <option value="image">图片</option>
+                    <option value="video">视频</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="assets-grid" id="assetsContainer">
+            <div class="empty-state">
+                <div class="empty-state-icon">📦</div>
+                <h3>暂无素材</h3>
+                <p>点击"添加素材"或"智能提取素材"开始管理素材</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 添加/编辑素材模态框 -->
+    <div class="modal" id="assetModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitle">添加素材</h2>
+                <button class="close-btn" onclick="closeAssetModal()">&times;</button>
+            </div>
+            
+            <form id="assetForm" onsubmit="saveAsset(event)">
+                <div class="form-group">
+                    <label for="assetName">素材名称 *</label>
+                    <input type="text" id="assetName" required placeholder="输入素材名称">
+                </div>
+                
+                <div class="form-group">
+                    <label for="assetCategory">分类 *</label>
+                    <select id="assetCategory" required>
+                        <option value="">请选择分类</option>
+                        <option value="character">角色</option>
+                        <option value="scene">场景</option>
+                        <option value="clothing">服装</option>
+                        <option value="prop">物品</option>
+                        <option value="voice">人物语音</option>
+                        <option value="music">音乐</option>
+                        <option value="sound">音效</option>
+                        <option value="image">图片</option>
+                        <option value="video">视频</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="assetDescription">描述</label>
+                    <textarea id="assetDescription" placeholder="输入素材描述"></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label for="assetPrompt">提示词</label>
+                    <div style="display: flex; gap: 8px;">
+                        <textarea id="assetPrompt" placeholder="输入AI生成提示词" style="flex: 1;"></textarea>
+                        <button type="button" id="regeneratePromptBtn" class="btn-secondary" onclick="regeneratePromptForAsset()" title="使用AI重新生成提示词" style="padding: 10px 12px; white-space: nowrap; align-self: flex-start; display: none;">🤖 重新生成</button>
+                    </div>
+                </div>
+                
+                <div class="form-actions">
+                    <button type="button" class="btn-cancel" onclick="closeAssetModal()">取消</button>
+                    <button type="submit" class="btn-submit">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 模型选择模态框 -->
+    <div class="modal" id="modelSelectModal">
+        <div class="modal-content" style="max-width: 450px;">
+            <div class="modal-header">
+                <h2>选择AI模型和素材类型</h2>
+                <button class="close-btn" onclick="closeModelSelectModal()">&times;</button>
+            </div>
+            
+            <div class="form-group">
+                <label for="selectedModel">选择一个模型进行提取：</label>
+                <select id="selectedModel" required style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; font-size: 1rem;">
+                    <option value="">正在加载模型...</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="selectedAssetType">选择要提取的素材类型（可选）：</label>
+                <select id="selectedAssetType" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; font-size: 1rem;">
+                    <option value="">全部类型</option>
+                    <option value="character">角色</option>
+                    <option value="scene">场景</option>
+                    <option value="clothing">服装</option>
+                    <option value="prop">物品</option>
+                    <option value="voice">人物语音</option>
+                    <option value="music">音乐</option>
+                    <option value="sound">音效</option>
+                </select>
+            </div>
+
+            <div style="background: #f5f5f5; padding: 12px; border-radius: 5px; margin-bottom: 1rem; font-size: 0.9rem; color: #666;">
+                <div id="modelInfo" style="margin-bottom: 0.5rem;"></div>
+                <small>提示：没有模型配置时，系统会使用规则方法自动提取素材</small>
+            </div>
+            
+            <div style="display: flex; gap: 1rem;">
+                <button type="button" onclick="closeModelSelectModal()" style="flex: 1; padding: 10px; background: #f0f0f0; border: none; border-radius: 5px; cursor: pointer;">取消</button>
+                <button type="button" onclick="startExtractWithModel()" style="flex: 1; padding: 10px; background: #667eea; color: white; border: none; border-radius: 5px; cursor: pointer;">开始提取</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 素材媒体生成配置模态框 -->
+    <div class="modal" id="generateModal">
+        <div class="modal-content" style="max-width: 500px;">
+            <div class="modal-header">
+                <h2 id="generateTitle">生成图片</h2>
+                <button class="close-btn" onclick="closeGenerateModal()">&times;</button>
+            </div>
+            
+            <div style="background: #f9f9f9; padding: 1rem; border-radius: 5px; margin-bottom: 1rem;">
+                <p style="margin: 0 0 0.5rem 0; color: #666; font-size: 0.9rem;">素材信息</p>
+                <p style="margin: 0.5rem 0; font-weight: 600;"><span id="generateName">素材名称</span> <span id="generateCategory" style="color: #667eea; margin-left: 0.5rem;"></span></p>
+                <p style="margin: 0.5rem 0; color: #666; font-size: 0.9rem;"><strong>提示词</strong></p>
+                <textarea id="generatePrompt" style="width: 100%; min-height: 80px; padding: 8px; border: 1px solid #ddd; border-radius: 5px; font-size: 0.9rem;" readonly></textarea>
+            </div>
+            
+            <div class="form-group">
+                <label for="generateApiKey">API配置 *</label>
+                <select id="generateApiKey" required style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; font-size: 1rem;">
+                    <option value="">选择API配置...</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label for="generateTemperature">创意度（Temperature）</label>
+                <input type="range" id="generateTemperature" min="0" max="1" step="0.1" value="0.7" style="width: 100%; cursor: pointer;" onchange="document.getElementById('tempValue').textContent = this.value">
+                <small style="color: #666;">低值（10化，高值（10卲） 当前：<span id="tempValue">0.7</span></small>
+            </div>
+            
+            <div class="form-group" id="durationGroup" style="display: none;">
+                <label for="generateDuration">排患時間（秒）</label>
+                <input type="number" id="generateDuration" value="30" min="5" max="300" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; font-size: 1rem;">
+                <small style="color: #666;">音频排患時閲，词於靕10-300秒。</small>
+            </div>
+            
+            <input type="hidden" id="generateAssetId">
+            <input type="hidden" id="generateMediaType">
+            <input type="hidden" id="generateAssetCategory">
+            
+            <div class="form-actions" style="display: flex; gap: 1rem;">
+                <button type="button" onclick="closeGenerateModal()" style="flex: 1; padding: 10px; background: #f0f0f0; border: none; border-radius: 5px; cursor: pointer;">取消</button>
+                <button type="button" onclick="startGenerate()" style="flex: 1; padding: 10px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 5px; cursor: pointer;">开始生成</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 重新生成提示词配置模态框 -->
+    <div class="modal" id="regenerateModal">
+        <div class="modal-content" style="max-width: 450px;">
+            <div class="modal-header">
+                <h2>🤖 AI重新生成提示词</h2>
+                <button class="close-btn" onclick="closeRegenerateModal()">&times;</button>
+            </div>
+            
+            <div style="background: #f5f5f5; padding: 1rem; border-radius: 5px; margin-bottom: 1rem;">
+                <p style="margin: 0 0 0.5rem 0; color: #666; font-size: 0.9rem;"><strong>素材信息</strong></p>
+                <p style="margin: 0.25rem 0; font-weight: 600;" id="regenerateAssetInfo"></p>
+            </div>
+            
+            <div class="form-group">
+                <label for="regenerateModelSelect">选择AI模型 *</label>
+                <select id="regenerateModelSelect" required style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; font-size: 1rem;">
+                    <option value="">正在加载模型...</option>
+                </select>
+            </div>
+            
+            <div style="background: #fff3cd; padding: 10px; border-radius: 5px; margin-bottom: 1rem; font-size: 0.9rem; color: #856404;">
+                <strong>✨ 提示:</strong> AI会根据素材名称、分类和描述重新改善提示词。这个过程会需要一些时间。
+            </div>
+            
+            <input type="hidden" id="regenerateAssetId">
+            <input type="hidden" id="regenerateAssetName">
+            <input type="hidden" id="regenerateAssetCategory">
+            <input type="hidden" id="regenerateAssetDescription">
+            
+            <div style="display: flex; gap: 1rem;">
+                <button type="button" onclick="closeRegenerateModal()" style="flex: 1; padding: 10px; background: #f0f0f0; border: none; border-radius: 5px; cursor: pointer;">取消</button>
+                <button type="button" onclick="startRegeneratePrompt()" style="flex: 1; padding: 10px; background: #667eea; color: white; border: none; border-radius: 5px; cursor: pointer;">开始重新生成</button>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <p>© 2025 小说生成动画片系统 - 素材管理模块</p>
+    </footer>
+
+    <script>
+        let workId = '';
+        let assets = [];
+        let editingAssetId = null;
+        let availableModels = []; // 保存可用的AI配置
+        let selectedModelId = null; // 选中的模型 ID
+
+        // 通知提示函数
+        function showAlert(message, type = 'info') {
+            // 创建一个临时的提示框
+            const alertDiv = document.createElement('div');
+            alertDiv.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                padding: 15px 20px;
+                border-radius: 5px;
+                color: white;
+                font-size: 14px;
+                z-index: 10000;
+                animation: slideIn 0.3s ease-out;
+                max-width: 400px;
+                word-wrap: break-word;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            `;
+            
+            // 根据类型设置颜色
+            const colors = {
+                'success': '#27ae60',
+                'error': '#e74c3c',
+                'warning': '#f39c12',
+                'info': '#3498db'
+            };
+            alertDiv.style.backgroundColor = colors[type] || colors['info'];
+            alertDiv.textContent = message;
+            
+            // 添加动画样式
+            const style = document.createElement('style');
+            style.textContent = `
+                @keyframes slideIn {
+                    from {
+                        transform: translateX(400px);
+                        opacity: 0;
+                    }
+                    to {
+                        transform: translateX(0);
+                        opacity: 1;
+                    }
+                }
+                @keyframes slideOut {
+                    from {
+                        transform: translateX(0);
+                        opacity: 1;
+                    }
+                    to {
+                        transform: translateX(400px);
+                        opacity: 0;
+                    }
+                }
+            `;
+            document.head.appendChild(style);
+            
+            document.body.appendChild(alertDiv);
+            
+            // 3秒后自动移除
+            setTimeout(() => {
+                alertDiv.style.animation = 'slideOut 0.3s ease-out';
+                setTimeout(() => {
+                    document.body.removeChild(alertDiv);
+                }, 300);
+            }, 3000);
+        }
+
+        // 页面加载时获取作品和素材信息
+        document.addEventListener('DOMContentLoaded', function() {
+            workId = getUrlParameter('workId');
+            if (workId) {
+                loadWorkInfo();
+                loadAssets();
+                loadAvailableModels(); // 加载可用的模型
+            } else {
+                document.getElementById('workTitle').textContent = '未找到作品';
+            }
+        });
+
+        // 加载可用的AI模型
+        function loadAvailableModels() {
+            fetch('/api/configs?apiType=text2text')
+                .then(response => {
+                    if (!response.ok) return [];
+                    return response.json();
+                })
+                .then(data => {
+                    availableModels = (data || []).filter(api => api.enabled);
+                    updateModelSelectOptions();
+                })
+                .catch(error => {
+                    console.warn('加载AI配置失败:', error);
+                });
+        }
+
+        // 更新模型选择下拉扁
+        function updateModelSelectOptions() {
+            const select = document.getElementById('selectedModel');
+            const modelInfo = document.getElementById('modelInfo');
+            
+            select.innerHTML = '';
+            
+            if (availableModels.length === 0) {
+                const option = document.createElement('option');
+                option.value = '';
+                option.textContent = '没有可用模型（会使用规则提取）';
+                option.disabled = true;
+                option.selected = true;
+                select.appendChild(option);
+                modelInfo.innerHTML = '<strong>⚠️ 警告：</strong> 需要先配置AI API';
+                return;
+            }
+            
+            // 添加自动提取选项
+            const autoOption = document.createElement('option');
+            autoOption.value = '';
+            autoOption.textContent = '自动优先选择（利用一个可用模型）';
+            select.appendChild(autoOption);
+            
+            // 添加所有可用模型
+            availableModels.forEach(model => {
+                const option = document.createElement('option');
+                option.value = model.id;
+                option.textContent = `${model.name} (${model.modelType})`;
+                select.appendChild(option);
+            });
+            
+            // 设置模型信息
+            select.addEventListener('change', function() {
+                updateModelInfo();
+            });
+            
+            updateModelInfo();
+        }
+
+        // 更新模型信息描述
+        function updateModelInfo() {
+            const modelInfo = document.getElementById('modelInfo');
+            const selectedValue = document.getElementById('selectedModel').value;
+            
+            if (!selectedValue) {
+                modelInfo.innerHTML = '<strong>自动优先选择:</strong> 系统会使用第一个可用的模型';
+            } else {
+                const model = availableModels.find(m => m.id === selectedValue);
+                if (model) {
+                    modelInfo.innerHTML = `<strong>${model.name}</strong><br><small>${model.modelType} - ${model.modelName || '未指定'}</small>`;
+                }
+            }
+        }
+
+        // 获取URL参数
+        function getUrlParameter(name) {
+            name = name.replace(/[\[]/, '\\[').replace(/[\]]/, '\\]');
+            var regex = new RegExp('[\\?&]' + name + '=([^&#]*)');
+            var results = regex.exec(window.location.search);
+            return results === null ? '' : decodeURIComponent(results[1].replace(/\+/g, ' '));
+        }
+
+        // 加载作品信息
+        function loadWorkInfo() {
+            fetch(`/api/novels/${workId}`)
+                .then(response => {
+                    if (!response.ok) throw new Error('Failed to load work');
+                    return response.json();
+                })
+                .then(work => {
+                    document.getElementById('workTitle').textContent = work.title || '未命名作品';
+                })
+                .catch(error => {
+                    console.error('加载作品信息失败:', error);
+                    document.getElementById('workTitle').textContent = '加载失败';
+                });
+        }
+
+        // 加载素材列表
+        function loadAssets() {
+            fetch(`/api/assets?novelId=${workId}`)
+                .then(response => {
+                    if (!response.ok) return [];
+                    return response.json();
+                })
+                .then(data => {
+                    assets = data || [];
+                    renderAssets(assets);
+                })
+                .catch(error => {
+                    console.error('加载素材失败:', error);
+                    renderAssets([]);
+                });
+        }
+
+        // 渲染素材列表
+        function renderAssets(assetList) {
+            const container = document.getElementById('assetsContainer');
+            
+            if (assetList.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📦</div>
+                        <h3>暂无素材</h3>
+                        <p>点击"添加素材"或"智能提取素材"开始管理素材</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const categoryIcons = {
+                'character': '👤',
+                'scene': '🏞️',
+                'clothing': '👗',
+                'prop': '🎁',
+                'voice': '🎙️',
+                'music': '🎵',
+                'sound': '🔊',
+                'image': '🖼️',
+                'video': '🎬'
+            };
+
+            container.innerHTML = assetList.map(asset => {
+                const filePath = asset.filePath || asset.file_path;
+                let previewContent = '';
+                
+                if (filePath) {
+                    if (filePath.endsWith('.png') || filePath.endsWith('.jpg') || filePath.endsWith('.jpeg')) {
+                        previewContent = `<img src="${filePath}" alt="${asset.name}" style="width: 100%; height: 100%; object-fit: cover;">`;
+                    } else if (filePath.endsWith('.mp3') || filePath.endsWith('.wav') || filePath.endsWith('.m4a')) {
+                        previewContent = `<div style="width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;"><div style="font-size: 3rem; margin-bottom: 1rem;">🎵</div><audio controls style="width: 90%; height: 40px;"><source src="${filePath}" type="audio/mpeg"></audio></div>`;
+                    } else {
+                        previewContent = `<div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;">${categoryIcons[asset.category] || '📄'}</div>`;
+                    }
+                } else {
+                    previewContent = categoryIcons[asset.category] || '📄';
+                }
+                
+                return `<div class="asset-card"><div class="asset-preview">${previewContent}</div><div class="asset-content"><div class="asset-title">${asset.name || '未命名'}</div><div class="asset-category">${getCategoryLabel(asset.category)}</div><div class="asset-description">${asset.description || '暂无描述'}</div><div class="asset-actions"><button class="edit-btn" onclick="editAsset('${asset.id}')" title="编辑素材信息">编辑</button><button class="generate-btn" onclick="generateAssetMedia('${asset.id}', '${asset.category}')" title="通过提示词生成图片或音频">生成</button><button class="delete-btn" onclick="deleteAsset('${asset.id}')">删除</button></div></div></div>`;
+            }).join('');
+        }
+
+        // 获取分类标签
+        function getCategoryLabel(category) {
+            const labels = {
+                'character': '角色',
+                'scene': '场景',
+                'clothing': '服装',
+                'prop': '物品',
+                'voice': '人物语音',
+                'music': '音乐',
+                'sound': '音效',
+                'image': '图片',
+                'video': '视频'
+            };
+            return labels[category] || category;
+        }
+
+        // 打开添加素材模态框
+        function openAddAssetModal() {
+            editingAssetId = null;
+            document.getElementById('modalTitle').textContent = '添加素材';
+            document.getElementById('assetForm').reset();
+            // 添加新素材时隐藏"重新生成提示词"按钮
+            document.getElementById('regeneratePromptBtn').style.display = 'none';
+            document.getElementById('assetModal').classList.add('active');
+        }
+
+        // 编辑素材
+        function editAsset(assetId) {
+            const asset = assets.find(a => a.id === assetId);
+            if (!asset) return;
+
+            editingAssetId = assetId;
+            document.getElementById('modalTitle').textContent = '编辑素材';
+            document.getElementById('assetName').value = asset.name || '';
+            document.getElementById('assetCategory').value = asset.category || '';
+            document.getElementById('assetDescription').value = asset.description || '';
+            document.getElementById('assetPrompt').value = asset.prompt || '';
+            
+            // 在编辑模式下显示"重新生成提示词"按钮
+            const regenerateBtn = document.getElementById('regeneratePromptBtn');
+            regenerateBtn.style.display = 'block';
+            regenerateBtn.dataset.assetId = assetId;
+            regenerateBtn.dataset.assetName = asset.name;
+            regenerateBtn.dataset.assetCategory = asset.category;
+            regenerateBtn.dataset.assetDescription = asset.description;
+            
+            document.getElementById('assetModal').classList.add('active');
+        }
+
+        // 关闭素材模态框
+        function closeAssetModal() {
+            document.getElementById('assetModal').classList.remove('active');
+        }
+
+        // 保存素材
+        function saveAsset(event) {
+            event.preventDefault();
+
+            const assetData = {
+                novelId: workId,
+                name: document.getElementById('assetName').value,
+                category: document.getElementById('assetCategory').value,
+                description: document.getElementById('assetDescription').value,
+                prompt: document.getElementById('assetPrompt').value
+            };
+
+            if (editingAssetId) {
+                // 编辑现有素材
+                fetch(`/api/assets/${editingAssetId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(assetData)
+                })
+                .then(response => {
+                    if (!response.ok) throw new Error('Save failed');
+                    return response.json();
+                })
+                .then(() => {
+                    alert('素材更新成功');
+                    closeAssetModal();
+                    loadAssets();
+                })
+                .catch(error => {
+                    console.error('更新素材失败:', error);
+                    alert('更新失败，请重试');
+                });
+            } else {
+                // 添加新素材
+                fetch('/api/assets', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(assetData)
+                })
+                .then(response => {
+                    if (!response.ok) throw new Error('Save failed');
+                    return response.json();
+                })
+                .then(() => {
+                    alert('素材添加成功');
+                    closeAssetModal();
+                    loadAssets();
+                })
+                .catch(error => {
+                    console.error('添加素材失败:', error);
+                    alert('添加失败，请重试');
+                });
+            }
+        }
+
+        // 删除素材
+        function deleteAsset(assetId) {
+            if (!confirm('确定要删除这个素材吗？')) return;
+
+            fetch(`/api/assets/${assetId}`, {
+                method: 'DELETE'
+            })
+            .then(response => {
+                if (!response.ok) throw new Error('Delete failed');
+                alert('素材删除成功');
+                loadAssets();
+            })
+            .catch(error => {
+                console.error('删除素材失败:', error);
+                alert('删除失败，请重试');
+            });
+        }
+
+        // 智能提取素材
+        function extractAssets() {
+            // 打开模型选择模态框
+            document.getElementById('modelSelectModal').classList.add('active');
+        }
+
+        // 关闭模型选择模态框
+        function closeModelSelectModal() {
+            document.getElementById('modelSelectModal').classList.remove('active');
+        }
+
+        // 获取素材类型标签
+        function getAssetTypeLabel(assetType) {
+            const labels = {
+                'character': '角色',
+                'scene': '场景',
+                'clothing': '服装',
+                'prop': '物品',
+                'voice': '人物语音',
+                'music': '音乐',
+                'sound': '音效'
+            };
+            return labels[assetType] || assetType;
+        }
+
+        // 开始提取（选择了模型后）
+        function startExtractWithModel() {
+            const selectedModelId = document.getElementById('selectedModel').value;
+            const selectedAssetType = document.getElementById('selectedAssetType').value;
+            closeModelSelectModal();
+            
+            // 显示加载状态
+            const container = document.getElementById('assetsContainer');
+            const originalHTML = container.innerHTML;
+            const typeText = selectedAssetType ? `${getAssetTypeLabel(selectedAssetType)}` : '所有类型';
+            container.innerHTML = `
+                <div class="empty-state">
+                    <div class="empty-state-icon">⏳</div>
+                    <h3>正在提取素材...</h3>
+                    <p>AI正在分析小说内容，识别${typeText}要素</p>
+                    <p style="font-size: 0.9rem; color: #999; margin-top: 1rem;">这可能需要30-60秒，请耐心等待...</p>
+                </div>
+            `;
+
+            // 调用后端API提取素材
+            fetch(`/api/extract-assets/${workId}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    modelId: selectedModelId || null, // 如果为空，后端使用默认逻辑
+                    assetType: selectedAssetType || null // 素材类型过滤
+                })
+            })
+            .then(response => {
+                if (!response.ok) throw new Error('Extract failed');
+                return response.json();
+            })
+            .then(data => {
+                if (data.extractedAssets && data.extractedAssets.length > 0) {
+                    // 获取现有素材的名称集合，用于去重
+                    const existingAssetNames = new Set(assets.map(a => a.name));
+                    
+                    // 过滤出新增的素材（不存在于现有列表中）
+                    const newAssets = data.extractedAssets.filter(asset => !existingAssetNames.has(asset.name));
+                    const duplicateCount = data.extractedAssets.length - newAssets.length;
+                    
+                    if (newAssets.length === 0) {
+                        // 所有提取的素材都已存在
+                        container.innerHTML = `
+                            <div class="empty-state">
+                                <div class="empty-state-icon">ℹ️</div>
+                                <h3>提取的素材已存在</h3>
+                                <p style="margin-bottom: 1rem;">提取的${data.extractedAssets.length}个素材已全部存在于素材库中，无需重复添加。</p>
+                                <p style="color: #666; font-size: 0.9rem;">提示：如需编辑现有素材，请直接点击素材卡片上的"编辑"按钮。</p>
+                                <button class="btn btn-primary" onclick="loadAssets()" style="margin-top: 1.5rem;">返回素材列表</button>
+                            </div>
+                        `;
+                        return;
+                    }
+                    
+                    // 批量添加新素材
+                    let successCount = 0;
+                    let totalCount = newAssets.length;
+                    
+                    const savePromises = newAssets.map(asset => {
+                        const assetData = {
+                            novelId: workId,
+                            name: asset.name,
+                            category: asset.category,
+                            description: asset.description || '',
+                            prompt: asset.prompt || ''
+                        };
+                        
+                        return fetch('/api/assets', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(assetData)
+                        })
+                        .then(response => {
+                            if (response.ok) successCount++;
+                            return response.json();
+                        })
+                        .catch(error => console.error('保存素材失败:', error));
+                    });
+                    
+                    Promise.all(savePromises).then(() => {
+                        const message = duplicateCount > 0 
+                            ? `✅ 成功添加 ${successCount} 个新素材！（${duplicateCount} 个素材已存在，已跳过）`
+                            : `✅ 成功添加 ${successCount} 个素材！`;
+                        alert(message);
+                        loadAssets();
+                    });
+                } else {
+                    // 未提取到素材，显示友好的提示
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">⚠️</div>
+                            <h3>未能提取到素材</h3>
+                            <p style="margin-bottom: 1rem;">可能的原因：</p>
+                            <ul style="text-align: left; display: inline-block; margin: 0 auto;">
+                                <li>小说内容太短或缺少关键信息</li>
+                                <li>没有配置有效的 AI API（文生文类型）</li>
+                                <li>AI 模型调用失败或超时</li>
+                            </ul>
+                            <p style="margin-top: 1rem;">建议解决方案：</p>
+                            <ul style="text-align: left; display: inline-block; margin: 0 auto;">
+                                <li>确保小说内容充实，包含角色、场景等描述</li>
+                                <li>前往 <a href="/api-config.html" target="_blank" style="color: #667eea;">「AI API管理」</a> 配置文生文API</li>
+                                <li>检查 API 配置是否正确且已启用</li>
+                                <li>稍后重试或尝试其他 AI 模型</li>
+                            </ul>
+                            <button class="btn btn-primary" onclick="loadAssets()" style="margin-top: 1.5rem;">刷新页面</button>
+                        </div>
+                    `;
+                }
+            })
+            .catch(error => {
+                console.error('提取素材失败:', error);
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">❌</div>
+                        <h3>提取失败</h3>
+                        <p style="color: #f44336; margin-bottom: 1rem;">${error.message || '未知错误'}</p>
+                        <p>请检查：</p>
+                        <ul style="text-align: left; display: inline-block; margin: 0 auto;">
+                            <li>是否已配置有效的 <strong>文生文</strong> 类型 AI API</li>
+                            <li>API 密钥和端点是否正确</li>
+                            <li>小说内容是否为空</li>
+                            <li>网络连接是否正常</li>
+                        </ul>
+                        <div style="margin-top: 1.5rem;">
+                            <button class="btn btn-primary" onclick="extractAssets()" style="margin-right: 0.5rem;">重试</button>
+                            <button class="btn" onclick="loadAssets()" style="background: #f0f0f0;">返回</button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        // 搜索和过滤
+        function filterAssets() {
+            const searchText = document.getElementById('searchInput').value.toLowerCase();
+            const category = document.getElementById('categoryFilter').value;
+
+            const filtered = assets.filter(asset => {
+                const matchSearch = !searchText || (asset.name && asset.name.toLowerCase().includes(searchText));
+                const matchCategory = !category || asset.category === category;
+                return matchSearch && matchCategory;
+            });
+
+            renderAssets(filtered);
+        }
+
+        // 返回上一页
+        function goBack() {
+            window.history.back();
+        }
+        
+        // 生成素材媒体（图片或音频）
+        function generateAssetMedia(assetId, category) {
+            const asset = assets.find(a => a.id === assetId);
+            if (!asset) return;
+            
+            // 根据分类选择梯度类或音频类（隣据是图片类，音乐/音效是音频类）
+            const isAudio = ['music', 'sound', 'voice'].includes(category);
+            const mediaType = isAudio ? 'audio' : 'image';
+            
+            if (!asset.prompt) {
+                showAlert('需要提示词（prompt）才能生成媒体。请先编辑素材并配置提示词', 'warning');
+                return;
+            }
+            
+            // 打开生成配置弹窗
+            openGenerateModal(assetId, asset, mediaType, category);
+        }
+        
+        // 打开生成配置弹窗
+        function openGenerateModal(assetId, asset, mediaType, assetCategory) {
+            document.getElementById('generateAssetId').value = assetId;
+            document.getElementById('generateMediaType').value = mediaType;
+            document.getElementById('generateAssetCategory').value = assetCategory || asset.category;
+            document.getElementById('generateTitle').textContent = `生成${mediaType === 'audio' ? '音频' : '图片'}`;
+            document.getElementById('generatePrompt').value = asset.prompt;
+            document.getElementById('generateName').textContent = asset.name;
+            document.getElementById('generateCategory').textContent = getCategoryLabel(asset.category);
+            
+            // 显示/隐藏数止参数（音频类需要）
+            const durationGroup = document.getElementById('durationGroup');
+            if (mediaType === 'audio') {
+                durationGroup.style.display = 'block';
+            } else {
+                durationGroup.style.display = 'none';
+            }
+            
+            // 根据素材分类加载正确的API配置
+            loadApiConfigsForGenerate(mediaType, assetCategory || asset.category);
+            
+            document.getElementById('generateModal').classList.add('active');
+        }
+        
+        // 关闭bioscope配置弹窗
+        function closeGenerateModal() {
+            document.getElementById('generateModal').classList.remove('active');
+        }
+        
+        // 为Asset重新生成提示词
+        function regeneratePromptForAsset() {
+            const assetId = document.getElementById('regeneratePromptBtn').dataset.assetId;
+            const assetName = document.getElementById('assetName').value || document.getElementById('regeneratePromptBtn').dataset.assetName;
+            const assetCategory = document.getElementById('assetCategory').value || document.getElementById('regeneratePromptBtn').dataset.assetCategory;
+            const assetDescription = document.getElementById('assetDescription').value || document.getElementById('regeneratePromptBtn').dataset.assetDescription;
+            
+            // 打开模态框，输入生成配置
+            document.getElementById('regenerateAssetId').value = assetId;
+            document.getElementById('regenerateAssetName').value = assetName;
+            document.getElementById('regenerateAssetCategory').value = assetCategory;
+            document.getElementById('regenerateAssetDescription').value = assetDescription;
+            document.getElementById('regenerateModal').classList.add('active');
+        }
+        
+        // 关闭Prompt重新生成配置模态框
+        function closeRegenerateModal() {
+            document.getElementById('regenerateModal').classList.remove('active');
+        }
+        
+        // 开始重新生成Prompt
+        function startRegeneratePrompt() {
+            const assetId = document.getElementById('regenerateAssetId').value;
+            const assetName = document.getElementById('regenerateAssetName').value;
+            const assetCategory = document.getElementById('regenerateAssetCategory').value;
+            const assetDescription = document.getElementById('regenerateAssetDescription').value;
+            const selectedModelId = document.getElementById('regenerateModelSelect').value;
+            
+            if (!selectedModelId) {
+                showAlert('请选择一个AI模型', 'warning');
+                return;
+            }
+            
+            // 展示加载中
+            const btn = event.target;
+            btn.disabled = true;
+            btn.textContent = '正在重新生成...';
+            
+            // 调用后端 API 重新生成 prompt
+            fetch(`/api/assets/${assetId}/regenerate-prompt`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    modelId: selectedModelId,
+                    name: assetName,
+                    category: assetCategory,
+                    description: assetDescription
+                })
+            })
+            .then(response => {
+                if (!response.ok) throw new Error('Regenerate failed');
+                return response.json();
+            })
+            .then(data => {
+                if (data.success && data.prompt) {
+                    // 成功重新生成，更新提示词文案
+                    document.getElementById('assetPrompt').value = data.prompt;
+                    showAlert('✅ 提示词重新生成成功！', 'success');
+                    closeRegenerateModal();
+                } else {
+                    throw new Error(data.message || '重新生成失败');
+                }
+            })
+            .catch(error => {
+                console.error('重新生成失败:', error);
+                showAlert(`❌ 重新生成失败: ${error.message}`, 'error');
+            })
+            .finally(() => {
+                btn.disabled = false;
+                btn.textContent = '开始重新生成';
+            });
+        }
+        
+        // 加载重新生成提示词的模型
+        function loadModelsForRegenerate() {
+            fetch('/api/configs?apiType=text2text')
+                .then(response => {
+                    if (!response.ok) return [];
+                    return response.json();
+                })
+                .then(configs => {
+                    const select = document.getElementById('regenerateModelSelect');
+                    select.innerHTML = '';
+                    
+                    const enabledConfigs = (configs || []).filter(c => c.enabled);
+                    
+                    if (enabledConfigs.length === 0) {
+                        const option = document.createElement('option');
+                        option.value = '';
+                        option.textContent = '没有可用模型(请先配置文生文 AI)';
+                        option.disabled = true;
+                        option.selected = true;
+                        select.appendChild(option);
+                        return;
+                    }
+                    
+                    enabledConfigs.forEach(config => {
+                        const option = document.createElement('option');
+                        option.value = config.id;
+                        option.textContent = `${config.name} (${config.modelType})`;
+                        select.appendChild(option);
+                    });
+                })
+                .catch(error => {
+                    console.error('加载模型失败:', error);
+                });
+        }
+        
+        // 加载API配置（根据素材分类选择正确的API类型）
+        function loadApiConfigsForGenerate(mediaType, assetCategory) {
+            // 根据素材分类确定需要的API类型
+            let apiType = 'text2image'; // 默认
+            let supportedModels = []; // 默认
+            
+            if (mediaType === 'audio') {
+                // 根据特定的音频分类来选择API类型
+                if (assetCategory === 'voice') {
+                    apiType = 'text2voice'; // 文生语音
+                    supportedModels = ['阿里云', 'OpenAI', 'ComfyUI'];
+                } else if (assetCategory === 'music') {
+                    apiType = 'text2music'; // 文生音乐
+                    supportedModels = ['ComfyUI', '阿里云', '百度文心', '腾讯', 'Google', 'Meta'];
+                } else if (assetCategory === 'sound') {
+                    apiType = 'text2sound'; // 文生音效
+                    supportedModels = ['ComfyUI', '阿里云', '百度文心', '腾讯', 'Azure', 'Google'];
+                } else {
+                    // 默认新音频类为语音
+                    apiType = 'text2voice';
+                    supportedModels = ['阿里云', 'OpenAI', 'ComfyUI'];
+                }
+            } else {
+                // 图片类
+                supportedModels = ['阿里云', 'OpenAI', 'Anthropic', 'Stable Diffusion', 'ComfyUI'];
+            }
+            
+            console.log(`\n加载${mediaType === 'audio' ? '音频' : '图片'} API配置... (apiType=${apiType}, 素材分类=${assetCategory})`);
+            
+            // 先尝试按apiType查询
+            fetch(`/api/configs?apiType=${apiType}`)
+                .then(response => {
+                    if (!response.ok) {
+                        console.error(`API响应不正常: ${response.status}`);
+                        return [];
+                    }
+                    return response.json();
+                })
+                .then(configs => {
+                    console.log(`按apiType查询接收到${configs ? configs.length : 0}个API配置`);
+                    
+                    // 如果按apiType查询为空，尝试获取所有配置并按modelType过滤
+                    if (!configs || configs.length === 0) {
+                        console.log('按apiType查询为空，尝试获取所有配置并过滤...');
+                        return fetch('/api/configs')
+                            .then(r => r.ok ? r.json() : [])
+                            .then(allConfigs => {
+                                // 过滤支持该生成方式的配置
+                                return (allConfigs || []).filter(c => 
+                                    c.enabled && supportedModels.includes(c.modelType)
+                                );
+                            });
+                    }
+                    return configs;
+                })
+                .then(configs => {
+                    const select = document.getElementById('generateApiKey');
+                    select.innerHTML = '';
+                    
+                    const enabledConfigs = (configs || []).filter(c => c.enabled);
+                    console.log(`最终启用的配置: ${enabledConfigs.length}个`);
+                    
+                    if (enabledConfigs.length === 0) {
+                        const option = document.createElement('option');
+                        option.value = '';
+                        const typeLabel = apiType === 'text2voice' ? '文生语音' : 
+                                         apiType === 'text2music' ? '文生音乐' :
+                                         apiType === 'text2sound' ? '文生音效' : 
+                                         '文生图';
+                        option.textContent = `没有可用的${typeLabel} API`;
+                        option.disabled = true;
+                        option.selected = true;
+                        select.appendChild(option);
+                        console.warn(`没有找到${apiType}类型或支持的API配置`);
+                        return;
+                    }
+                    
+                    // 添加配置选项
+                    enabledConfigs.forEach((config, index) => {
+                        console.log(`  - ${config.name} (ID: ${config.id}, 模型：${config.modelType}, API类型: ${config.apiType})`);
+                        const option = document.createElement('option');
+                        option.value = config.id;
+                        option.textContent = `${config.name} (${config.modelType})`;
+                        select.appendChild(option);
+                    });
+                    
+                    // 自动选择第一个配置
+                    if (select.options.length > 0) {
+                        select.selectedIndex = 0;
+                        console.log(`自动选择: ${select.options[0].textContent} (ID: ${select.value})`);
+                    }
+                    
+                })
+                .catch(error => {
+                    console.error('加载API配置失败:', error);
+                    const select = document.getElementById('generateApiKey');
+                    select.innerHTML = '<option value="" selected>加载配置失败</option>';
+                });
+        }
+        
+        // 正式开始生成
+        function startGenerate() {
+            const assetId = document.getElementById('generateAssetId').value;
+            const mediaType = document.getElementById('generateMediaType').value;
+            const temperature = parseFloat(document.getElementById('generateTemperature').value) || 0.7;
+            const configId = document.getElementById('generateApiKey').value;
+            
+            console.log('\n========== 开始生成 =========');
+            console.log(`assetId: ${assetId}`);
+            console.log(`mediaType: ${mediaType}`);
+            console.log(`temperature: ${temperature}`);
+            console.log(`configId: ${configId}`);
+            
+            // 参数验证
+            if (!assetId) {
+                showAlert('素材ID丢失，请刷新页面重试', 'error');
+                return;
+            }
+            
+            if (!mediaType) {
+                showAlert('媒体类型丢失，请刷新页面重试', 'error');
+                return;
+            }
+            
+            if (!configId) {
+                showAlert('请选择一个API配置', 'warning');
+                return;
+            }
+            
+            closeGenerateModal();
+            
+            // 显示生成过程
+            showAlert(`正在生成${mediaType === 'audio' ? '音频' : '图片'}，请稍候...`, 'info');
+            
+            // 调用后端 API生成媒体
+            const requestBody = {
+                mediaType: mediaType,
+                temperature: temperature,
+                configId: configId
+            };
+            console.log('\n调用后端API: /api/assets/' + assetId + '/generate');
+            console.log('\n请求体:', JSON.stringify(requestBody, null, 2));
+            
+            fetch(`/api/assets/${assetId}/generate`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(requestBody)
+            })
+            .then(response => {
+                console.log(`\n返回状态码: ${response.status}`);
+                if (!response.ok) {
+                    throw new Error(`生成失败: ${response.statusText}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log('\n响应数据:', JSON.stringify(data, null, 2));
+                
+                if (data.success) {
+                    console.log(`\n✅ ${mediaType === 'audio' ? '音频' : '图片'}生成成功`);
+                    showAlert(`✅ ${mediaType === 'audio' ? '音频' : '图片'}生成成功！`, 'success');
+                    loadAssets(); // 刷新素材列表，上传新生成的文件路径
+                } else {
+                    throw new Error(data.message || '生成失败');
+                }
+            })
+            .catch(error => {
+                console.error('\n❌ 生成失败:', error);
+                showAlert(`❌ ${mediaType === 'audio' ? '音频' : '图片'}生成失败: ${error.message}`, 'error');
+                console.log('\n========== 生成完成 =========\n');
+                loadAssets(); // 无论成功不成功需要刷新页面
+            });
+        }
+    </script>
+</body>
+</html>

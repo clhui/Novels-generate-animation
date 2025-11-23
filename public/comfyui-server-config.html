@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ComfyUI 服务器配置</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        .header {
+            color: white;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .card {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            padding: 30px;
+            margin-bottom: 20px;
+        }
+
+        .card-title {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 20px;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 500;
+        }
+
+        .form-group input[type="text"],
+        .form-group input[type="number"],
+        .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 5px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input[type="text"]:focus,
+        .form-group input[type="number"]:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .form-group small {
+            display: block;
+            margin-top: 5px;
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .checkbox-group input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 5px;
+            font-size: 1em;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+            flex: 1;
+            min-width: 150px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #f5f5f5;
+            color: #333;
+            border: 2px solid #e0e0e0;
+        }
+
+        .btn-secondary:hover {
+            background: #e8e8e8;
+        }
+
+        .btn-success {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #45a049;
+        }
+
+        .btn-danger {
+            background: #f44336;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #da190b;
+        }
+
+        .status-box {
+            background: #f9f9f9;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+
+        .status-box.success {
+            border-left-color: #4CAF50;
+            background: #f1f8f4;
+        }
+
+        .status-box.error {
+            border-left-color: #f44336;
+            background: #fef2f2;
+        }
+
+        .status-box.warning {
+            border-left-color: #ff9800;
+            background: #fff9f4;
+        }
+
+        .status-icon {
+            display: inline-block;
+            margin-right: 10px;
+            font-size: 1.2em;
+        }
+
+        .test-results {
+            margin-top: 20px;
+        }
+
+        .test-item {
+            display: flex;
+            align-items: flex-start;
+            padding: 12px;
+            margin-bottom: 10px;
+            background: #f9f9f9;
+            border-radius: 5px;
+            border-left: 4px solid #e0e0e0;
+        }
+
+        .test-item.success {
+            background: #f1f8f4;
+            border-left-color: #4CAF50;
+        }
+
+        .test-item.error {
+            background: #fef2f2;
+            border-left-color: #f44336;
+        }
+
+        .test-item-icon {
+            font-size: 1.5em;
+            margin-right: 15px;
+            min-width: 30px;
+            text-align: center;
+        }
+
+        .test-item-content {
+            flex: 1;
+        }
+
+        .test-item-name {
+            font-weight: 600;
+            margin-bottom: 5px;
+            color: #333;
+        }
+
+        .test-item-message {
+            color: #666;
+            font-size: 0.9em;
+            margin-bottom: 5px;
+        }
+
+        .test-item-data {
+            background: white;
+            padding: 8px;
+            border-radius: 3px;
+            font-size: 0.85em;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .grid-2 {
+                grid-template-columns: 1fr;
+            }
+
+            .button-group {
+                flex-direction: column;
+            }
+
+            .btn {
+                width: 100%;
+            }
+
+            .header h1 {
+                font-size: 1.8em;
+            }
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .section {
+            margin-bottom: 20px;
+        }
+
+        .info-box {
+            background: #e3f2fd;
+            border-left: 4px solid #2196F3;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+
+        .info-box strong {
+            color: #1565c0;
+        }
+
+        .workflow-list {
+            list-style: none;
+            margin-top: 10px;
+        }
+
+        .workflow-list li {
+            padding: 10px;
+            background: #f9f9f9;
+            margin-bottom: 8px;
+            border-radius: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .workflow-list li span {
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        .workflow-status {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 600;
+        }
+
+        .workflow-status.valid {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .workflow-status.invalid {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .tab-btn {
+            padding: 12px 24px;
+            background: transparent;
+            border: none;
+            border-bottom: 3px solid transparent;
+            cursor: pointer;
+            font-weight: 500;
+            color: #666;
+            transition: all 0.3s;
+        }
+
+        .tab-btn.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            margin-bottom: 15px;
+        }
+
+        .stat-card h3 {
+            font-size: 2em;
+            margin-bottom: 5px;
+        }
+
+        .stat-card p {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+
+        .action-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #e0e0e0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>⚙️ ComfyUI 服务器配置</h1>
+            <p>配置和测试您的 ComfyUI 服务器连接</p>
+            <div style="margin-top: 20px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+                <a href="/index.html" class="btn btn-secondary" style="display: inline-block; text-decoration: none; background: #f5f5f5; color: #333; border: 2px solid #e0e0e0;">🏠 返回主页</a>
+                <a href="/api-config.html" class="btn btn-secondary" style="display: inline-block; text-decoration: none; background: #f5f5f5; color: #333; border: 2px solid #e0e0e0;">⚙️ 返回模型配置</a>
+            </div>
+        </div>
+
+        <!-- 主配置卡片 -->
+        <div class="card">
+            <div class="card-title">🔧 服务器配置</div>
+
+            <div class="tabs">
+                <button class="tab-btn active" onclick="switchTab('config')">配置</button>
+                <button class="tab-btn" onclick="switchTab('test')">连通性测试</button>
+                <button class="tab-btn" onclick="switchTab('workflows')">工作流验证</button>
+                <button class="tab-btn" onclick="switchTab('stats')">统计信息</button>
+            </div>
+
+            <!-- 配置选项卡 -->
+            <div id="config-tab" class="tab-content active">
+                <div class="form-group">
+                    <label>🌐 ComfyUI 服务器地址</label>
+                    <input 
+                        type="text" 
+                        id="serverUrl" 
+                        placeholder="http://127.0.0.1:8188"
+                        value="http://127.0.0.1:8188"
+                    >
+                    <small>输入 ComfyUI 服务器的完整地址（包含协议和端口）</small>
+                </div>
+
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label>⏱️ 超时时间（毫秒）</label>
+                        <input 
+                            type="number" 
+                            id="timeout" 
+                            placeholder="10000"
+                            value="10000"
+                            min="1000"
+                            step="1000"
+                        >
+                        <small>请求超时时间，建议 5000-30000 ms</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label>✅ 启用配置</label>
+                        <div class="checkbox-group">
+                            <input type="checkbox" id="enabled" checked>
+                            <span>启用此 ComfyUI 配置</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="button-group">
+                    <button class="btn btn-primary" onclick="saveConfig()">💾 保存配置</button>
+                    <button class="btn btn-secondary" onclick="resetToDefault()">🔄 重置为默认</button>
+                </div>
+
+                <div id="configStatus" class="status-box" style="display: none; margin-top: 20px;"></div>
+            </div>
+
+            <!-- 连通性测试选项卡 -->
+            <div id="test-tab" class="tab-content">
+                <div class="info-box">
+                    <strong>💡 提示：</strong> 将对 ComfyUI 服务器执行以下测试：
+                    <ul style="margin-left: 20px; margin-top: 10px;">
+                        <li>基本连接性（HTTP GET）</li>
+                        <li>API 系统信息（GPU、内存）</li>
+                        <li>模型列表可用性</li>
+                        <li>节点类型信息</li>
+                        <li>队列状态</li>
+                    </ul>
+                </div>
+
+                <div class="button-group">
+                    <button class="btn btn-success" onclick="testConnection()">🧪 开始测试</button>
+                </div>
+
+                <div id="testLoading" class="loading">
+                    <div class="spinner"></div>
+                    <p style="margin-top: 10px;">测试中...</p>
+                </div>
+
+                <div id="testResults" class="test-results" style="display: none;"></div>
+            </div>
+
+            <!-- 工作流验证选项卡 -->
+            <div id="workflows-tab" class="tab-content">
+                <div class="form-group">
+                    <label>📋 工作流 ID</label>
+                    <div class="button-group" style="margin-bottom: 10px;">
+                        <button class="btn btn-primary" onclick="loadRemoteWorkflows()" style="flex: 1;">📥 从 ComfyUI 服务器加载工作流列表</button>
+                    </div>
+                    <select id="workflowSelect" style="width: 100%; padding: 12px; border: 2px solid #e0e0e0; border-radius: 5px; margin-bottom: 10px; display: none;">
+                        <option value="">-- 选择工作流 --</option>
+                    </select>
+                    <input 
+                        type="text" 
+                        id="workflowId" 
+                        placeholder="text2image_sdxl_base 或直接从上面的列表选择"
+                    >
+                    <small>输入要验证的工作流 ID（不需要 .json 后缀），或点击上面按钮从 ComfyUI 服务器加载可用的工作流列表</small>
+                </div>
+
+                <div id="workflowStatus" class="status-box" style="display: none; margin-top: 20px;"></div>
+
+                <div class="button-group">
+                    <button class="btn btn-success" onclick="verifyWorkflow()">✔️ 验证工作流</button>
+                </div>
+
+                <div id="workflowResult" class="status-box" style="display: none; margin-top: 20px;"></div>
+            </div>
+
+            <!-- 统计信息选项卡 -->
+            <div id="stats-tab" class="tab-content">
+                <div id="statsContent">
+                    <button class="btn btn-primary" onclick="loadStatistics()">📊 加载统计信息</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 切换选项卡
+        function switchTab(tabName) {
+            // 隐藏所有选项卡
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+
+            // 显示选定的选项卡
+            const tabId = tabName + '-tab';
+            document.getElementById(tabId).classList.add('active');
+            event.target.classList.add('active');
+
+            // 如果是统计信息选项卡，自动加载
+            if (tabName === 'stats') {
+                loadStatistics();
+            }
+        }
+
+        // 初始化 - 加载当前配置
+        async function initConfig() {
+            try {
+                const response = await fetch('/api/comfyui/config');
+                const data = await response.json();
+
+                if (data.success) {
+                    document.getElementById('serverUrl').value = data.config.serverUrl || 'http://127.0.0.1:8188';
+                    document.getElementById('timeout').value = data.config.timeout || 10000;
+                    document.getElementById('enabled').checked = data.config.enabled || false;
+                }
+            } catch (error) {
+                console.error('加载配置失败:', error);
+            }
+        }
+
+        // 保存配置
+        async function saveConfig() {
+            const serverUrl = document.getElementById('serverUrl').value.trim();
+            const timeout = parseInt(document.getElementById('timeout').value);
+            const enabled = document.getElementById('enabled').checked;
+
+            if (!serverUrl) {
+                showStatus('configStatus', '请输入服务器地址', 'error');
+                return;
+            }
+
+            if (isNaN(timeout) || timeout < 1000) {
+                showStatus('configStatus', '超时时间必须大于等于 1000 毫秒', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/comfyui/config', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ serverUrl, timeout, enabled })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    showStatus('configStatus', '✅ ' + data.message, 'success');
+                } else {
+                    showStatus('configStatus', '❌ ' + data.message, 'error');
+                }
+            } catch (error) {
+                showStatus('configStatus', '❌ 保存失败: ' + error.message, 'error');
+            }
+        }
+
+        // 重置配置
+        async function resetToDefault() {
+            if (!confirm('确定要重置为默认配置吗？')) {
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/comfyui/reset', { method: 'POST' });
+                const data = await response.json();
+
+                if (data.success) {
+                    document.getElementById('serverUrl').value = data.config.serverUrl;
+                    document.getElementById('timeout').value = data.config.timeout;
+                    document.getElementById('enabled').checked = data.config.enabled;
+                    showStatus('configStatus', '✅ 已重置为默认配置', 'success');
+                }
+            } catch (error) {
+                showStatus('configStatus', '❌ 重置失败: ' + error.message, 'error');
+            }
+        }
+
+        // 测试连接
+        async function testConnection() {
+            const serverUrl = document.getElementById('serverUrl').value.trim();
+
+            if (!serverUrl) {
+                alert('请输入服务器地址');
+                return;
+            }
+
+            document.getElementById('testLoading').style.display = 'block';
+            document.getElementById('testResults').style.display = 'none';
+
+            try {
+                const response = await fetch('/api/comfyui/test-connection', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ serverUrl })
+                });
+
+                const data = await response.json();
+
+                document.getElementById('testLoading').style.display = 'none';
+                displayTestResults(data);
+            } catch (error) {
+                document.getElementById('testLoading').style.display = 'none';
+                showTestError('测试失败: ' + error.message);
+            }
+        }
+
+        // 显示测试结果
+        function displayTestResults(result) {
+            const resultsDiv = document.getElementById('testResults');
+            resultsDiv.style.display = 'block';
+
+            let html = `
+                <div class="status-box ${result.success ? 'success' : 'error'}">
+                    <div class="status-icon">${result.success ? '✅' : '❌'}</div>
+                    <strong>${result.message}</strong>
+                    <br>
+                    <small style="color: #666;">时间: ${new Date(result.timestamp).toLocaleString()}</small>
+                </div>
+            `;
+
+            if (result.tests && result.tests.length > 0) {
+                html += '<div class="test-results">';
+                result.tests.forEach(test => {
+                    const isSuccess = test.success;
+                    html += `
+                        <div class="test-item ${isSuccess ? 'success' : 'error'}">
+                            <div class="test-item-icon">${isSuccess ? '✓' : '✗'}</div>
+                            <div class="test-item-content">
+                                <div class="test-item-name">${test.name}</div>
+                                <div class="test-item-message">${test.message}</div>
+                    `;
+                    
+                    if (test.data) {
+                        html += '<div class="test-item-data">';
+                        Object.entries(test.data).forEach(([key, value]) => {
+                            html += `<div><strong>${key}:</strong> ${value}</div>`;
+                        });
+                        html += '</div>';
+                    }
+                    
+                    if (test.details) {
+                        html += `<div class="test-item-data" style="color: #c33;">详情: ${test.details}</div>`;
+                    }
+
+                    html += '</div></div>';
+                });
+                html += '</div>';
+            }
+
+            resultsDiv.innerHTML = html;
+        }
+
+        // 显示测试错误
+        function showTestError(message) {
+            const resultsDiv = document.getElementById('testResults');
+            resultsDiv.style.display = 'block';
+            resultsDiv.innerHTML = `
+                <div class="status-box error">
+                    <div class="status-icon">❌</div>
+                    <strong>${message}</strong>
+                </div>
+            `;
+        }
+
+        // 验证工作流
+        async function verifyWorkflow() {
+            const workflowId = document.getElementById('workflowId').value.trim();
+
+            if (!workflowId) {
+                alert('请输入工作流 ID');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/comfyui/verify-workflow', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ workflowId })
+                });
+
+                const data = await response.json();
+                const resultDiv = document.getElementById('workflowResult');
+                resultDiv.style.display = 'block';
+
+                if (data.success) {
+                    let extra = '';
+                    if (data.nodeCount) {
+                        extra = `<br><small>节点数: ${data.nodeCount}</small>`;
+                    }
+                    resultDiv.className = 'status-box success';
+                    resultDiv.innerHTML = `
+                        <div class="status-icon">✅</div>
+                        <strong>${data.message}</strong>${extra}
+                    `;
+                } else {
+                    resultDiv.className = 'status-box error';
+                    resultDiv.innerHTML = `
+                        <div class="status-icon">❌</div>
+                        <strong>${data.message}</strong>
+                    `;
+                }
+            } catch (error) {
+                const resultDiv = document.getElementById('workflowResult');
+                resultDiv.style.display = 'block';
+                resultDiv.className = 'status-box error';
+                resultDiv.innerHTML = `
+                    <div class="status-icon">❌</div>
+                    <strong>验证失败: ${error.message}</strong>
+                `;
+            }
+        }
+
+        // 从 ComfyUI 服务器加载工作流列表
+        async function loadRemoteWorkflows() {
+            const statusDiv = document.getElementById('workflowStatus');
+            const selectDiv = document.getElementById('workflowSelect');
+            const workflowIdInput = document.getElementById('workflowId');
+
+            statusDiv.style.display = 'block';
+            statusDiv.className = 'status-box';
+            statusDiv.innerHTML = `<div class="status-icon">⏳</div><strong>正在加载工作流列表...</strong>`;
+
+            try {
+                const response = await fetch('/api/comfyui/fetch-remote-workflows');
+                const data = await response.json();
+
+                if (data.success && data.workflows && data.workflows.length > 0) {
+                    // 成功加载工作流列表
+                    selectDiv.innerHTML = '<option value="">-- 选择工作流 --</option>';
+                    data.workflows.forEach(workflow => {
+                        const option = document.createElement('option');
+                        option.value = workflow.id;
+                        option.textContent = `${workflow.name} ${workflow.type ? `(${workflow.type})` : ''}`;
+                        selectDiv.appendChild(option);
+                    });
+                    selectDiv.style.display = 'block';
+                    selectDiv.onchange = function() {
+                        if (this.value) {
+                            workflowIdInput.value = this.value;
+                        }
+                    };
+                    
+                    statusDiv.className = 'status-box success';
+                    statusDiv.innerHTML = `<div class="status-icon">✅</div><strong>成功加载 ${data.workflows.length} 个工作流</strong>`;
+                } else if (data.serverOnline) {
+                    // 服务器在线但无法自动获取工作流
+                    selectDiv.style.display = 'none';
+                    statusDiv.className = 'status-box warning';
+                    statusDiv.innerHTML = `<div class="status-icon">⚠️</div><strong>${data.message}</strong>`;
+                } else {
+                    // 无法连接到服务器
+                    selectDiv.style.display = 'none';
+                    statusDiv.className = 'status-box error';
+                    statusDiv.innerHTML = `<div class="status-icon">❌</div><strong>${data.message}</strong>`;
+                }
+            } catch (error) {
+                selectDiv.style.display = 'none';
+                statusDiv.className = 'status-box error';
+                statusDiv.innerHTML = `<div class="status-icon">❌</div><strong>读取工作流列表失败: ${error.message}</strong>`;
+                console.error('加载工作流列表失败:', error);
+            }
+        }
+
+        // 加载统计信息
+        async function loadStatistics() {
+            try {
+                const response = await fetch('/api/comfyui/stats');
+                const data = await response.json();
+
+                if (data.success && data.stats) {
+                    const stats = data.stats;
+                    const statsContent = document.getElementById('statsContent');
+
+                    let html = '<div class="grid-2">';
+                    
+                    // 基本信息卡片
+                    html += `
+                        <div class="stat-card">
+                            <h3>${stats.enabled ? '✅' : '❌'}</h3>
+                            <p>配置状态</p>
+                        </div>
+                    `;
+
+                    html += `
+                        <div class="stat-card">
+                            <h3>${stats.hasConfig ? '✓' : '✗'}</h3>
+                            <p>配置存在</p>
+                        </div>
+                    `;
+
+                    html += `
+                        <div class="stat-card">
+                            <h3>${stats.lastTestSuccess ? '✅' : '❌'}</h3>
+                            <p>最后测试结果</p>
+                        </div>
+                    `;
+
+                    html += `
+                        <div class="stat-card">
+                            <h3>${stats.timeout}</h3>
+                            <p>超时时间 (ms)</p>
+                        </div>
+                    `;
+
+                    html += '</div>';
+
+                    html += `<div class="info-box" style="margin-top: 20px;">
+                        <strong>📍 服务器地址</strong><br>
+                        <code>${stats.serverUrl}</code><br>
+                        <br>
+                        <strong>🕐 最后测试时间</strong><br>
+                        ${stats.lastTestTime ? new Date(stats.lastTestTime).toLocaleString() : '未测试'}
+                    </div>`;
+
+                    statsContent.innerHTML = html;
+                }
+            } catch (error) {
+                document.getElementById('statsContent').innerHTML = `<div class="status-box error">加载失败: ${error.message}</div>`;
+            }
+        }
+
+        // 显示状态消息
+        function showStatus(elementId, message, type) {
+            const element = document.getElementById(elementId);
+            element.className = `status-box ${type}`;
+            element.innerHTML = message;
+            element.style.display = 'block';
+
+            if (type === 'success') {
+                setTimeout(() => {
+                    element.style.display = 'none';
+                }, 5000);
+            }
+        }
+
+        // 页面加载时初始化
+        window.addEventListener('load', initConfig);
+    </script>
+</body>
+</html>

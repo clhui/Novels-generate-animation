@@ -1,0 +1,15 @@
+{
+  "id": "custom_1763824955296_qa4w4x84o",
+  "name": "workflow_9b8a7abc-7b40-4f6a-afbe-1b3617afb50e",
+  "filename": "text2image_1763824955273.json",
+  "category": "text2image",
+  "description": "",
+  "tags": [],
+  "type": "custom",
+  "source": "user",
+  "author": "anonymous",
+  "version": "1.0.0",
+  "nodeCount": 1,
+  "createdAt": "2025-11-22T15:22:35.296Z",
+  "updatedAt": "2025-11-22T15:22:35.296Z"
+}

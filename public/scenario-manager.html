@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>场景适配器管理中心 - 小说生成动画片系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            font-size: 2rem;
+            color: #667eea;
+            margin-bottom: 8px;
+        }
+
+        .header-subtitle {
+            color: #666;
+            font-size: 0.95rem;
+            margin-bottom: 15px;
+        }
+
+        .nav-breadcrumb {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .nav-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 10px 18px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            text-decoration: none;
+            transition: all 0.3s ease;
+        }
+
+        .nav-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .left-panel {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: fit-content;
+            position: sticky;
+            top: 20px;
+        }
+
+        .panel-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 20px;
+            font-weight: 600;
+        }
+
+        .panel-content {
+            overflow-y: auto;
+            max-height: 500px;
+        }
+
+        .scenario-list {
+            list-style: none;
+        }
+
+        .scenario-item {
+            padding: 12px 15px;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .scenario-item:hover {
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+        }
+
+        .scenario-item.active {
+            background: #f0f4ff;
+            border-left: 4px solid #667eea;
+            font-weight: 600;
+            color: #667eea;
+        }
+
+        .scenario-emoji {
+            font-size: 1.3rem;
+            min-width: 20px;
+        }
+
+        .right-panel {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            padding: 25px;
+        }
+
+        .detail-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #eee;
+        }
+
+        .detail-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .detail-emoji {
+            font-size: 2rem;
+        }
+
+        .detail-info h2 {
+            font-size: 1.5rem;
+            color: #333;
+            margin-bottom: 3px;
+        }
+
+        .detail-info p {
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        .detail-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            font-size: 0.85rem;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #e9ecef;
+            color: #333;
+        }
+
+        .btn-secondary:hover {
+            background: #dee2e6;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            border-bottom: 2px solid #eee;
+            margin-bottom: 20px;
+        }
+
+        .tab-btn {
+            padding: 10px 16px;
+            background: none;
+            border: none;
+            color: #666;
+            font-weight: 500;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+            margin-bottom: -2px;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+        }
+
+        .tab-btn:hover {
+            color: #333;
+        }
+
+        .tab-btn.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .form-section {
+            margin-bottom: 20px;
+        }
+
+        .form-section h3 {
+            font-size: 1rem;
+            color: #333;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .field-info {
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            padding: 12px;
+            margin-bottom: 12px;
+            border-radius: 4px;
+        }
+
+        .field-info h4 {
+            color: #333;
+            margin-bottom: 6px;
+            font-size: 0.9rem;
+        }
+
+        .field-info p {
+            color: #666;
+            font-size: 0.85rem;
+            margin: 0;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-group label {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 5px;
+            font-size: 0.9rem;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            padding: 8px 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-family: inherit;
+            font-size: 0.9rem;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.1);
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 70px;
+            grid-column: 1 / -1;
+        }
+
+        .output-box {
+            background: #f8f9fa;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 12px;
+            font-family: monospace;
+            font-size: 0.8rem;
+            overflow-x: auto;
+            max-height: 300px;
+            overflow-y: auto;
+            color: #333;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .output-box.success {
+            background: #f1f8f4;
+            border-color: #4caf50;
+            color: #2e7d32;
+        }
+
+        .output-box.error {
+            background: #fef5f5;
+            border-color: #f44336;
+            color: #c62828;
+        }
+
+        .output-box.empty {
+            color: #999;
+            font-style: italic;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            border-radius: 6px;
+            text-align: center;
+        }
+
+        .stat-number {
+            font-size: 1.8rem;
+            font-weight: bold;
+            margin-bottom: 3px;
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            opacity: 0.9;
+        }
+
+        .alert {
+            padding: 12px 15px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .alert-success {
+            background: #f1f8f4;
+            border: 1px solid #4caf50;
+            color: #2e7d32;
+        }
+
+        .alert-error {
+            background: #fef5f5;
+            border: 1px solid #f44336;
+            color: #c62828;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            max-width: 700px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 12px;
+        }
+
+        .modal-header h2 {
+            margin: 0;
+            color: #667eea;
+            font-size: 1.3rem;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #999;
+        }
+
+        .modal-close:hover {
+            color: #333;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 8px;
+            justify-content: flex-end;
+            margin-top: 20px;
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 1024px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+
+            .left-panel {
+                position: relative;
+                top: auto;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 头部 -->
+        <header>
+            <h1>⚙️ 场景适配器管理中心</h1>
+            <p class="header-subtitle">AI内容生成场景统一管理平台 - 支持文生图、生音、生视频等8个场景</p>
+            <div class="nav-breadcrumb">
+                <a href="index.html" class="nav-btn">🏠 首页</a>
+                <span style="color: #ddd;">|</span>
+                <a href="api-config.html" class="nav-btn">⚙️ API配置</a>
+                <span style="color: #ddd;">|</span>
+                <a href="test-scenarios.html" class="nav-btn">🧪 测试工具</a>
+            </div>
+        </header>
+
+        <!-- 主内容 -->
+        <div class="main-content">
+            <!-- 左侧导航 -->
+            <div class="left-panel">
+                <div class="panel-header">📋 场景列表</div>
+                <div class="panel-content">
+                    <ul class="scenario-list" id="scenarioList">
+                        <li style="padding: 15px; text-align: center; color: #999;">
+                            <span class="loading-spinner"></span> 加载中...
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- 右侧内容 -->
+            <div class="right-panel">
+                <!-- 详情头部 -->
+                <div class="detail-header">
+                    <div class="detail-title">
+                        <div class="detail-emoji" id="detailEmoji">📋</div>
+                        <div class="detail-info">
+                            <h2 id="detailName">选择场景</h2>
+                            <p id="detailDescription">从左侧选择场景查看</p>
+                        </div>
+                    </div>
+                    <div class="detail-actions">
+                        <button class="btn btn-primary" onclick="openSchemaModal()">Schema</button>
+                        <button class="btn btn-secondary" onclick="copyScenarioId()">复制</button>
+                    </div>
+                </div>
+
+                <!-- 统计 -->
+                <div class="stats-grid" id="statsGrid" style="display:none;">
+                    <div class="stat-card">
+                        <div class="stat-number" id="fieldCount">0</div>
+                        <div class="stat-label">输入字段</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="optionCount">0</div>
+                        <div class="stat-label">配置选项</div>
+                    </div>
+                </div>
+
+                <!-- 消息 -->
+                <div id="alertContainer"></div>
+
+                <!-- 选项卡 -->
+                <div class="tabs">
+                    <button class="tab-btn active" onclick="switchTab('overview')">📊 概览</button>
+                    <button class="tab-btn" onclick="switchTab('test')">🧪 测试</button>
+                </div>
+
+                <!-- 概览 -->
+                <div id="overviewTab" class="tab-content active">
+                    <div class="form-section">
+                        <h3>基本信息</h3>
+                        <div class="field-info">
+                            <h4>场景ID</h4>
+                            <p id="overviewId" style="font-family: monospace; color: #667eea;">-</p>
+                        </div>
+                        <div class="field-info">
+                            <h4>类型</h4>
+                            <p id="overviewType">-</p>
+                        </div>
+                    </div>
+
+                    <div class="form-section">
+                        <h3>输入字段</h3>
+                        <div id="fieldsInfo"></div>
+                    </div>
+
+                    <div class="form-section">
+                        <h3>API端点</h3>
+                        <div style="background: #f8f9fa; padding: 12px; border-radius: 4px; font-family: monospace; font-size: 0.8rem;">
+                            <p style="margin-bottom: 8px;"><strong>Schema:</strong></p>
+                            <code style="display: block; color: #667eea;">GET /api/scenarios/:id/schema</code>
+                            <p style="margin: 8px 0;"><strong>验证:</strong></p>
+                            <code style="display: block; color: #667eea;">POST /api/scenarios/:id/validate</code>
+                            <p style="margin: 8px 0;"><strong>处理:</strong></p>
+                            <code style="display: block; color: #667eea;">POST /api/scenarios/:id/process</code>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 测试 -->
+                <div id="testTab" class="tab-content">
+                    <div class="form-section">
+                        <h3>输入参数</h3>
+                        <div id="testForm" class="form-grid"></div>
+                    </div>
+
+                    <div class="button-group" style="margin-bottom: 20px;">
+                        <button class="btn btn-primary" onclick="testValidate()">✓ 验证</button>
+                        <button class="btn btn-primary" onclick="testProcess()">▶️ 处理</button>
+                    </div>
+
+                    <div id="testOutput" class="form-section" style="display:none;">
+                        <h3>结果</h3>
+                        <div id="testOutputContent" class="output-box empty">执行后显示结果</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Schema Modal -->
+    <div id="schemaModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>📋 Schema 详情</h2>
+                <button class="modal-close" onclick="closeSchemaModal()">×</button>
+            </div>
+            <div id="schemaModalContent" class="output-box"></div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeSchemaModal()">关闭</button>
+                <button class="btn btn-primary" onclick="copySchemaToClipboard()">📋 复制</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const emojiMap = {
+            'text2text': '📝', 'text2image': '🎨', 'image2image': '🖼️',
+            'text2video': '🎥', 'image2video': '📹', 'text2voice': '🎤',
+            'text2music': '🎵', 'text2sound': '🔊'
+        };
+
+        let scenarios = [], currentScenario = null, formSchemas = {};
+
+        async function init() {
+            await loadScenarios();
+            if (scenarios.length > 0) selectScenario(scenarios[0].id);
+        }
+
+        async function loadScenarios() {
+            try {
+                const res = await fetch('/api/scenarios');
+                const data = await res.json();
+                if (data.success) {
+                    scenarios = data.data || [];
+                    renderScenarioList();
+                }
+            } catch (e) {
+                showAlert('加载失败: ' + e.message, 'error');
+            }
+        }
+
+        function renderScenarioList() {
+            const list = document.getElementById('scenarioList');
+            if (scenarios.length === 0) {
+                list.innerHTML = '<li style="padding: 15px; text-align: center; color: #999;">未找到</li>';
+                return;
+            }
+            list.innerHTML = scenarios.map(s => `
+                <li class="scenario-item" onclick="selectScenario('${s.id}')" data-id="${s.id}">
+                    <span class="scenario-emoji">${emojiMap[s.type] || '❓'}</span>
+                    <span>${s.name}</span>
+                </li>
+            `).join('');
+        }
+
+        async function selectScenario(id) {
+            currentScenario = scenarios.find(s => s.id === id);
+            if (!currentScenario) return;
+
+            document.querySelectorAll('.scenario-item').forEach(el => el.classList.remove('active'));
+            document.querySelector(`[data-id="${id}"]`)?.classList.add('active');
+
+            document.getElementById('detailEmoji').textContent = emojiMap[currentScenario.type] || '❓';
+            document.getElementById('detailName').textContent = currentScenario.name;
+            document.getElementById('detailDescription').textContent = currentScenario.description || '暂无描述';
+
+            await loadSchema(id);
+            updateOverviewTab();
+            updateTestTab();
+            updateStats();
+        }
+
+        async function loadSchema(id) {
+            if (formSchemas[id]) return;
+            try {
+                const res = await fetch(`/api/scenarios/${id}/schema`);
+                const data = await res.json();
+                if (data.success) formSchemas[id] = data.schema;
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function updateOverviewTab() {
+            if (!currentScenario) return;
+            document.getElementById('overviewId').textContent = currentScenario.id;
+            document.getElementById('overviewType').textContent = currentScenario.type;
+
+            const schema = formSchemas[currentScenario.id];
+            const fieldsHtml = schema && schema.fields ? schema.fields.map(f => `
+                <div class="field-info">
+                    <h4>${f.label}</h4>
+                    <p style="font-size: 0.8rem;"><strong>类型:</strong> ${f.type} | <strong>必填:</strong> ${f.required ? '是' : '否'}</p>
+                </div>
+            `).join('') : '<p style="color: #999;">无字段信息</p>';
+            document.getElementById('fieldsInfo').innerHTML = fieldsHtml;
+        }
+
+        function updateTestTab() {
+            const schema = formSchemas[currentScenario?.id];
+            if (!schema || !schema.fields) {
+                document.getElementById('testForm').innerHTML = '<p style="color: #999;">加载中...</p>';
+                return;
+            }
+
+            const html = schema.fields.map(f => {
+                const id = `field_${f.name}`;
+                let field = `<div class="form-group"><label for="${id}">${f.label}</label>`;
+                
+                if (f.type === 'select') {
+                    field += `<select id="${id}"><option>-- 选择 --</option>`;
+                    (f.options || []).forEach(o => field += `<option value="${o.value}">${o.label}</option>`);
+                    field += '</select>';
+                } else {
+                    field += `<input type="${f.type === 'textarea' ? 'text' : 'text'}" id="${id}" placeholder="${f.placeholder || ''}">`;
+                }
+                field += '</div>';
+                return field;
+            }).join('');
+            document.getElementById('testForm').innerHTML = html;
+        }
+
+        function updateStats() {
+            const schema = formSchemas[currentScenario?.id];
+            const fieldCount = schema?.fields?.length || 0;
+            document.getElementById('fieldCount').textContent = fieldCount;
+            document.getElementById('optionCount').textContent = Math.floor(fieldCount * 1.5);
+            document.getElementById('statsGrid').style.display = 'grid';
+        }
+
+        async function testValidate() {
+            if (!currentScenario) return;
+            const input = collectFormData();
+            try {
+                const res = await fetch(`/api/scenarios/${currentScenario.id}/validate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(input)
+                });
+                const data = await res.json();
+                showTestOutput(JSON.stringify(data, null, 2), data.success);
+            } catch (e) {
+                showTestOutput('错误: ' + e.message, false);
+            }
+        }
+
+        async function testProcess() {
+            if (!currentScenario) return;
+            const input = collectFormData();
+            try {
+                const res = await fetch(`/api/scenarios/${currentScenario.id}/process`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ input })
+                });
+                const data = await res.json();
+                showTestOutput(JSON.stringify(data, null, 2), data.success);
+            } catch (e) {
+                showTestOutput('错误: ' + e.message, false);
+            }
+        }
+
+        function collectFormData() {
+            const data = {};
+            document.querySelectorAll('#testForm input, #testForm select').forEach(el => {
+                if (el.id) {
+                    const name = el.id.replace('field_', '');
+                    data[name] = el.value;
+                }
+            });
+            return data;
+        }
+
+        function showTestOutput(content, success) {
+            const output = document.getElementById('testOutput');
+            const content_el = document.getElementById('testOutputContent');
+            output.style.display = 'block';
+            content_el.textContent = content;
+            content_el.className = success ? 'output-box success' : 'output-box error';
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            document.getElementById(tab + 'Tab')?.classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        function openSchemaModal() {
+            const schema = formSchemas[currentScenario?.id];
+            document.getElementById('schemaModalContent').textContent = schema ? JSON.stringify(schema, null, 2) : '无Schema';
+            document.getElementById('schemaModal').classList.add('active');
+        }
+
+        function closeSchemaModal() {
+            document.getElementById('schemaModal').classList.remove('active');
+        }
+
+        function copySchemaToClipboard() {
+            const content = document.getElementById('schemaModalContent').textContent;
+            navigator.clipboard.writeText(content).then(() => {
+                showAlert('已复制', 'success');
+            });
+        }
+
+        function copyScenarioId() {
+            if (currentScenario) {
+                navigator.clipboard.writeText(currentScenario.id).then(() => {
+                    showAlert('ID已复制', 'success');
+                });
+            }
+        }
+
+        function showAlert(msg, type) {
+            const container = document.getElementById('alertContainer');
+            const alert = document.createElement('div');
+            alert.className = `alert alert-${type}`;
+            alert.textContent = msg;
+            container.appendChild(alert);
+            setTimeout(() => alert.remove(), 3000);
+        }
+
+        init();
+    </script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+{
+  "1": {
+    "class_type": "CheckpointLoaderSimple",
+    "inputs": {
+      "ckpt_name": "sd_xl_base_1.0.safetensors"
+    }
+  },
+  "2": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "[VOICE_PROMPT]",
+      "clip": ["1", 1]
+    }
+  },
+  "3": {
+    "class_type": "TTSNode",
+    "inputs": {
+      "text": "[VOICE_PROMPT]",
+      "voice": "[VOICE_PRESET]",
+      "speed": "[VOICE_SPEED]",
+      "language": "[LANGUAGE]"
+    }
+  },
+  "4": {
+    "class_type": "VHSAudioCombine",
+    "inputs": {
+      "audio_1": ["3", 0]
+    }
+  },
+  "5": {
+    "class_type": "VHSAudioFileOutput",
+    "inputs": {
+      "format": "wav",
+      "filename_prefix": "voice_[ASSET_ID]_[TIMESTAMP]"
+    },
+    "is_changed": true
+  }
+}

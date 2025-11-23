@@ -1,0 +1,13 @@
+{
+  "id": "preset_1763835939644_y4x61rpr8",
+  "name": "test",
+  "workflowId": "text2image_sdxl_base",
+  "description": "",
+  "tags": [],
+  "parameters": {},
+  "loraConfig": {},
+  "controlNetConfig": {},
+  "nodeMapping": {},
+  "createdAt": "2025-11-22T18:25:39.644Z",
+  "updatedAt": "2025-11-22T18:25:39.644Z"
+}

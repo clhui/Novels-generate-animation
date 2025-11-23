@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小说内容编辑器 - 小说生成动画片系统</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background-color: #f5f5f5;
+        }
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 1rem 2rem;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+        .header-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        h1 { margin: 0; font-size: 1.5rem; }
+        .nav-buttons { display: flex; gap: 10px; }
+        .btn {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 8px 16px;
+            border: none;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.3s ease;
+        }
+        .btn:hover { background: rgba(255, 255, 255, 0.3); }
+        .btn-primary { background: #4CAF50; }
+        .btn-primary:hover { background: #45a049; }
+        .container {
+            max-width: 1400px;
+            margin: 20px auto;
+            padding: 0 20px;
+            display: grid;
+            grid-template-columns: 1fr 320px;
+            gap: 20px;
+        }
+        @media (max-width: 1200px) {
+            .container { grid-template-columns: 1fr; }
+        }
+        .editor-container {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+        .editor-header {
+            padding: 15px 20px;
+            border-bottom: 1px solid #eee;
+            background: #f8f9fa;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .editor-title input {
+            width: 300px;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 1.1rem;
+            font-weight: bold;
+        }
+        .editor-toolbar {
+            padding: 10px 20px;
+            border-bottom: 1px solid #eee;
+            background: #f8f9fa;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+        .toolbar-btn {
+            background: #eee;
+            border: none;
+            border-radius: 4px;
+            padding: 6px 12px;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+        .toolbar-btn:hover { background: #ddd; }
+        .editor-content { padding: 20px; }
+        #content {
+            width: 100%;
+            min-height: 600px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-family: 'Microsoft YaHei', sans-serif;
+            font-size: 16px;
+            line-height: 1.8;
+            resize: vertical;
+        }
+        #content:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.2);
+        }
+        .status-bar {
+            padding: 10px 20px;
+            background: #f8f9fa;
+            border-top: 1px solid #eee;
+            font-size: 0.9rem;
+            color: #666;
+            display: flex;
+            justify-content: space-between;
+        }
+        .ai-sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            height: fit-content;
+            position: sticky;
+            top: 20px;
+        }
+        .ai-section {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            padding: 15px;
+        }
+        .ai-section h3 {
+            color: #667eea;
+            margin: 0 0 12px 0;
+            font-size: 0.95rem;
+            font-weight: 600;
+        }
+        .selection-info {
+            background: #f0f4ff;
+            border-left: 3px solid #667eea;
+            padding: 8px 10px;
+            border-radius: 0 4px 4px 0;
+            font-size: 0.8rem;
+            color: #667eea;
+            margin-bottom: 10px;
+            display: none;
+        }
+        .selection-info.active { display: block; }
+        .selection-text {
+            font-weight: 600;
+            word-break: break-all;
+            max-height: 60px;
+            overflow-y: auto;
+            margin-top: 5px;
+            padding: 5px 0;
+            border-top: 1px solid rgba(102, 126, 234, 0.2);
+        }
+        .ai-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .ai-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 10px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+        .ai-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        .ai-btn:disabled { background: #ccc; cursor: not-allowed; }
+        .ai-btn-sm {
+            padding: 8px 10px;
+            font-size: 0.8rem;
+            background: #f0f0f0;
+            color: #333;
+        }
+        .ai-btn-sm:hover { background: #e0e0e0; }
+        .template-btn {
+            background: white;
+            color: #667eea;
+            border: 1px solid #ddd;
+            padding: 6px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .template-btn:hover {
+            background: #f0f4ff;
+            border-color: #667eea;
+        }
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 15px;
+        }
+        .spinner {
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #667eea;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .result-display {
+            background: #f0f8ff;
+            border: 1px solid #667eea;
+            border-radius: 5px;
+            padding: 10px;
+            max-height: 150px;
+            overflow-y: auto;
+            font-size: 0.85rem;
+            line-height: 1.5;
+            word-break: break-all;
+        }
+        footer {
+            text-align: center;
+            margin-top: 30px;
+            padding: 20px;
+            color: #666;
+            font-size: 0.9rem;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal.active {
+            display: flex;
+        }
+        .modal-content {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            max-width: 400px;
+            width: 90%;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+        }
+        .modal-content h3 {
+            margin-top: 0;
+            color: #667eea;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 5px;
+            font-size: 0.9rem;
+        }
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            box-sizing: border-box;
+            font-size: 0.9rem;
+        }
+        .form-group textarea {
+            resize: none;
+            height: 80px;
+        }
+        .form-actions {
+            display: flex;
+            gap: 10px;
+        }
+        .form-actions button {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="header-content">
+            <h1>小说内容编辑器</h1>
+            <div class="nav-buttons">
+                <a href="/works.html" class="btn">作品管理</a>
+                <button class="btn btn-primary" onclick="saveContent()">保存</button>
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="editor-container">
+            <div class="editor-header">
+                <div class="editor-title">
+                    <input type="text" id="title" placeholder="作品标题">
+                </div>
+                <div class="word-count">
+                    字数: <span id="wordCount">0</span> | 选中: <span id="selectedCount">0</span>
+                </div>
+            </div>
+            
+            <div class="editor-toolbar">
+                <button class="toolbar-btn" onclick="formatText('bold')"><strong>B</strong></button>
+                <button class="toolbar-btn" onclick="formatText('italic')"><em>I</em></button>
+                <button class="toolbar-btn" onclick="formatText('underline')"><u>U</u></button>
+                <button class="toolbar-btn" onclick="insertText('\n\n')">段落</button>
+                <button class="toolbar-btn" onclick="undo()">撤销</button>
+                <button class="toolbar-btn" onclick="redo()">重做</button>
+            </div>
+            
+            <div class="editor-content">
+                <textarea id="content" placeholder="在这里输入您的小说内容..."></textarea>
+            </div>
+            
+            <div class="status-bar">
+                <span id="saveStatus">未保存</span>
+                <span>版本: <span id="version">1.0</span></span>
+            </div>
+        </div>
+
+        <div class="ai-sidebar">
+            <div class="ai-section">
+                <h3>✏️ AI润色</h3>
+                
+                <!-- 模型配置显示 -->
+                <div style="background: #f0f4ff; border-radius: 5px; padding: 10px; margin-bottom: 12px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                        <div>
+                            <div style="font-size: 0.85rem; color: #667eea; font-weight: 600; margin-bottom: 4px;">当前模型</div>
+                            <div id="modelDisplay" style="font-size: 0.8rem; color: #333;">未配置模型</div>
+                        </div>
+                        <button class="ai-btn-sm" onclick="openApiSelector()" style="padding: 4px 8px; background: #667eea; color: white; white-space: nowrap; flex-shrink: 0;">⚙️ 调整</button>
+                    </div>
+                </div>
+                
+                <!-- 已选中文本 -->
+                <div class="selection-info" id="selectionInfo">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                        <div>已选中文本</div>
+                        <div id="selectionLength" style="font-size: 0.75rem; background: #667eea; color: white; padding: 2px 6px; border-radius: 10px;">0 字</div>
+                    </div>
+                    <div class="selection-text" id="selectionText" style="max-height: 80px; font-size: 0.8rem;"></div>
+                </div>
+                
+                <!-- 润色要求 -->
+                <label style="display: block; font-size: 0.85rem; color: #667eea; margin-top: 12px; margin-bottom: 5px; font-weight: 600;">润色要求</label>
+                <textarea id="polishRequirementInput" placeholder="输入润色要求，例如：增强文语的认真感、改进句子流畅度等..." style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 5px; font-size: 0.85rem; resize: none; height: 60px;"></textarea>
+                
+                <!-- 常用提示词 -->
+                <div style="margin-top: 10px; padding: 8px; background: #f5f5f5; border-radius: 5px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="toggleTemplatePanel()">
+                        <label style="display: block; font-size: 0.8rem; color: #667eea; font-weight: 600; margin: 0; cursor: pointer;">常用提示词</label>
+                        <span id="templateToggleIcon" style="font-size: 1rem; transition: transform 0.3s ease;">▼</span>
+                    </div>
+                    <div id="templatePanel" style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 8px;">
+                        <button class="template-btn" onclick="addTemplateToRequirement('增强文语的认真感和专业性')" style="font-size: 0.75rem; padding: 4px 6px;">增强认真感</button>
+                        <button class="template-btn" onclick="addTemplateToRequirement('改进词汇搭配，提升表达质感')" style="font-size: 0.75rem; padding: 4px 6px;">优化词汇</button>
+                        <button class="template-btn" onclick="addTemplateToRequirement('调整句子结构，提高流畅度')" style="font-size: 0.75rem; padding: 4px 6px;">流畅度</button>
+                        <button class="template-btn" onclick="addTemplateToRequirement('增加细节描写和感官表达')" style="font-size: 0.75rem; padding: 4px 6px;">丰富细节</button>
+                        <button class="template-btn" onclick="addTemplateToRequirement('简化复杂表述，增强易读性')" style="font-size: 0.75rem; padding: 4px 6px;">简化句式</button>
+                        <button class="template-btn" onclick="addTemplateToRequirement('增强情感表达，使文字更具感染力')" style="font-size: 0.75rem; padding: 4px 6px;">增强情感</button>
+                        <button class="template-btn" onclick="addTemplateToRequirement('提升对话的真实感和生动性')" style="font-size: 0.75rem; padding: 4px 6px;">优化对话</button>
+                        <button class="template-btn" onclick="addTemplateToRequirement('强化场景描述，增强画面感')" style="font-size: 0.75rem; padding: 4px 6px;">强化场景</button>
+                    </div>
+                </div>
+                
+                <!-- 润色按钮 -->
+                <button class="ai-btn" onclick="polishContent()" style="margin-top: 12px; width: 100%;">
+                    🎨 开始润色
+                </button>
+                
+                <!-- 润色结果 -->
+                <div class="loading" id="polishLoading" style="margin-top: 12px;">
+                    <div class="spinner"></div>
+                    <small>AI正在润色中...</small>
+                </div>
+                
+                <div id="polishResult" style="display: none; margin-top: 12px;">
+                    <label style="display: block; font-size: 0.85rem; color: #667eea; margin-bottom: 5px; font-weight: 600;">润色结果预览</label>
+                    <div class="result-display" id="polishResultText" style="max-height: 120px; font-size: 0.85rem;"></div>
+                    <div style="display: flex; gap: 5px; margin-top: 8px;">
+                        <button class="ai-btn-sm" style="flex: 1; background: #4CAF50; color: white;" onclick="acceptPolish()">应用</button>
+                        <button class="ai-btn-sm" style="flex: 1; background: #f44336; color: white;" onclick="rejectPolish()">拒绝</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="ai-section">
+                <h3>💡 创作建议</h3>
+                <button class="ai-btn" onclick="getSuggestions()">获取建议</button>
+                
+                <div class="loading" id="suggestionsLoading">
+                    <div class="spinner"></div>
+                    <small>分析中...</small>
+                </div>
+                
+                <div id="suggestionsResult" style="display: none;">
+                    <div class="result-display" id="suggestionsResultText"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <p>© 2025 小说生成动画片系统 - 智能创作平台</p>
+    </footer>
+
+
+    <script>
+        // 全局错误处理 - 防止浏览器插件问题导致的错误
+        window.addEventListener('unhandledrejection', function(event) {
+            // 忽略浏览器插件导致的端口关闭错误
+            if (event.reason && typeof event.reason === 'object') {
+                if (event.reason.message && event.reason.message.includes('port closed')) {
+                    event.preventDefault();
+                    return;
+                }
+            }
+        });
+
+        let workId = '';
+        let currentPolishResult = '';
+        let currentPolishSelection = '';
+        let polishConfig = { apiId: '', requirement: '', temperature: 0.7 };
+        let availableApis = []; // 存储可用的API列表
+        
+        // 页面加载时获取可用的AI API配置
+        async function loadAvailableApis() {
+            try {
+                const response = await fetch('/api/configs?apiType=text2text');
+                if (!response.ok) return;
+                const data = await response.json();
+                availableApis = data.filter(api => api.enabled) || [];
+                
+                // 如果有可用的API，自动选择第一个
+                if (availableApis.length > 0) {
+                    polishConfig.apiId = availableApis[0].id;
+                    updateModelDisplay(availableApis[0]);
+                } else {
+                    // 没有可用API
+                    document.getElementById('modelDisplay').innerHTML = '<span style="color: #ff6b6b;">⚠️ 未配置AI服务</span>';
+                }
+            } catch (error) {
+                console.warn('获取AI配置失败:', error);
+                document.getElementById('modelDisplay').innerHTML = '<span style="color: #ff6b6b;">⚠️ 无法连接配置</span>';
+            }
+        }
+        
+        // 更新显示的模型信息
+        function updateModelDisplay(api) {
+            if (!api) {
+                document.getElementById('modelDisplay').innerHTML = '<span style="color: #ff6b6b;">⚠️ 未配置AI服务</span>';
+                return;
+            }
+            // 获取模型名称，如果没有则显示未指定
+            const modelName = api.modelName || api.extraConfig?.model || '未指定';
+            const displayText = `${api.name} ${api.modelType} / ${modelName}`;
+            document.getElementById('modelDisplay').innerHTML = `<div style="word-break: break-word;">${displayText}</div>`;
+        }
+        
+        // 打开API选择弹窗
+        function openApiSelector() {
+            if (availableApis.length === 0) {
+                alert('没有可用的API配置\n\n请前往"AI API管理"页面添加文生文类型的API配置');
+                return;
+            }
+            
+            let html = '<div style="padding: 20px;">';
+            html += '<p style="margin: 0 0 15px 0; color: #666;">选择要使用的AI服务：</p>';
+            html += '<div style="display: grid; grid-template-columns: 1fr; gap: 10px;">';
+            
+            availableApis.forEach(api => {
+                const isSelected = polishConfig.apiId === api.id ? 'border: 2px solid #1890ff; background: #f0f5ff;' : 'border: 1px solid #d9d9d9;';
+                html += `
+                    <div onclick="selectApi('${api.id}')" style="padding: 12px; border-radius: 4px; cursor: pointer; ${isSelected} transition: all 0.3s;">
+                        <strong>${api.name}</strong><br>
+                        <span style="color: #999; font-size: 12px;">${api.modelType}</span>
+                    </div>
+                `;
+            });
+            
+            html += '</div>';
+            html += '</div>';
+            
+            const modal = document.createElement('div');
+            modal.style.cssText = 'position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 2000;';
+            modal.innerHTML = `
+                <div style="background: white; padding: 20px; border-radius: 8px; max-width: 400px; width: 90%;">
+                    ${html}
+                    <button onclick="this.closest('[style*=position]').remove()" style="width: 100%; margin-top: 15px; padding: 10px; background: #f0f0f0; border: none; border-radius: 4px; cursor: pointer;">关闭</button>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+        
+        function selectApi(apiId) {
+            const api = availableApis.find(a => a.id === apiId);
+            if (api) {
+                polishConfig.apiId = apiId;
+                updateModelDisplay(api);
+                // 关闭弹窗
+                document.querySelectorAll('div[style*="position: fixed"][style*="z-index: 2000"]').forEach(el => el.remove());
+            }
+        }
+
+        function getUrlParameter(name) {
+            name = name.replace(/[\[]/, '\\[').replace(/[\]]/, '\\]');
+            var regex = new RegExp('[\\?&]' + name + '=([^&#]*)');
+            var results = regex.exec(window.location.search);
+            return results === null ? '' : decodeURIComponent(results[1].replace(/\+/g, ' '));
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            workId = getUrlParameter('id');
+            if (workId) loadWorkContent(workId);
+            
+            const contentTextarea = document.getElementById('content');
+            const titleInput = document.getElementById('title');
+            
+            // 添加保存状态管理事件监听
+            contentTextarea.addEventListener('input', function() {
+                updateWordCount();
+                // 文本变化，修改为未保存
+                document.getElementById('saveStatus').textContent = '未保存';
+                document.getElementById('saveStatus').style.color = '#999';
+            });
+            
+            // 标题变化也修改为未保存
+            titleInput.addEventListener('input', function() {
+                document.getElementById('saveStatus').textContent = '未保存';
+                document.getElementById('saveStatus').style.color = '#999';
+            });
+            
+            contentTextarea.addEventListener('mouseup', updateSelectionInfo);
+            contentTextarea.addEventListener('keyup', updateSelectionInfo);
+            
+            loadAvailableApis(); // 加载AI配置
+            
+            // 恢复提示词面板的展开/折叠状态
+            const templateExpanded = localStorage.getItem('templatePanelExpanded') !== 'false';
+            if (!templateExpanded) {
+                const panel = document.getElementById('templatePanel');
+                const icon = document.getElementById('templateToggleIcon');
+                panel.style.display = 'none';
+                icon.style.transform = 'rotate(180deg)';
+            }
+        });
+
+        function loadWorkContent(id) {
+            fetch(`/api/novels/${id}`)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                    }
+                    return response.json();
+                })
+                .then(work => {
+                    document.getElementById('title').value = work.title || '';
+                    document.getElementById('content').value = work.content || '';
+                    updateWordCount();
+                })
+                .catch(error => console.error('加载失败:', error));
+        }
+
+        function updateWordCount() {
+            const content = document.getElementById('content').value;
+            document.getElementById('wordCount').textContent = content.length;
+        }
+
+        function updateSelectionInfo() {
+            const textarea = document.getElementById('content');
+            const selectedText = textarea.value.substring(textarea.selectionStart, textarea.selectionEnd);
+            const selectedCount = selectedText.length;
+            
+            document.getElementById('selectedCount').textContent = selectedCount;
+            
+            if (selectedCount > 0) {
+                document.getElementById('selectionInfo').classList.add('active');
+                document.getElementById('selectionText').textContent = selectedText;
+                document.getElementById('selectionLength').textContent = selectedCount + ' 字';
+                currentPolishSelection = selectedText;
+            } else {
+                document.getElementById('selectionInfo').classList.remove('active');
+                document.getElementById('selectionText').textContent = '未选中内容，将润色全文';
+                document.getElementById('selectionLength').textContent = document.getElementById('content').value.length + ' 字';
+                currentPolishSelection = '';
+            }
+        }
+
+
+        function addTemplateToRequirement(template) {
+            const textarea = document.getElementById('polishRequirementInput');
+            if (textarea.value) {
+                textarea.value += '\n' + template;
+            } else {
+                textarea.value = template;
+            }
+            textarea.focus();
+        }
+
+        function toggleTemplatePanel() {
+            const panel = document.getElementById('templatePanel');
+            const icon = document.getElementById('templateToggleIcon');
+            
+            if (panel.style.display === 'none' || panel.style.display === '') {
+                panel.style.display = 'grid';
+                icon.style.transform = 'rotate(0deg)';
+                // 保存潕展开状态到 localStorage
+                localStorage.setItem('templatePanelExpanded', 'true');
+            } else {
+                panel.style.display = 'none';
+                icon.style.transform = 'rotate(180deg)';
+                // 保存折叠状态到 localStorage
+                localStorage.setItem('templatePanelExpanded', 'false');
+            }
+        }
+
+        // 移除了 applyPolishRequirement 和 clearPolishRequirement 函数
+
+        function polishContent() {
+            const content = currentPolishSelection || document.getElementById('content').value;
+            
+            if (!content) { alert('请输入内容'); return; }
+            if (!polishConfig.apiId) { 
+                alert('❌ 未配置AI API\n\n请先配置AI服务：\n1. 点击右上角的"⚙️ 调整"按钮\n2. 在弹窗中选择可用的API服务\n3. 如果没有可用API，请前往"AI API管理"页面配置\n\n目前支持：\n• 阿里云通义千问\n• OpenAI GPT-4\n• Anthropic Claude'); 
+                return; 
+            }
+            
+            // 获取润色要求
+            const requirement = document.getElementById('polishRequirementInput').value;
+            
+            document.getElementById('polishLoading').style.display = 'block';
+            document.getElementById('polishResult').style.display = 'none';
+            
+            fetch('/api/novels/polish', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    content: content,
+                    requirement: requirement || undefined,
+                    temperature: polishConfig.temperature,
+                    apiId: polishConfig.apiId
+                })
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                document.getElementById('polishLoading').style.display = 'none';
+                if (data.success === false) {
+                    // 错误响应
+                    let errorMsg = data.message || '未知错误';
+                    if (data.type === 'config_error') {
+                        alert('❌ API配置错误\n\n' + errorMsg + '\n\n解决方案：\n1. 前往「AI API管理」页面\n2. 配置或启用text2text类型的API\n3. 或点击这里的「⚙️ \u8c03整」\n4. 然后重新尝试润色');
+                    } else if (data.type === 'api_error') {
+                        alert('❌ API调用错误\n\n' + errorMsg + '\n\n请检查：\n1. API Key是否有效\n2. API端点是否正确\n3. 账户余额是否足够\n4. 当前选中的模型是否有效');
+                    } else {
+                        alert('❌ 润色失败\n\n' + errorMsg + '\n\n稍后重试或联系技术支持');
+                    }
+                } else if (data.polishedContent) {
+                    currentPolishResult = data.polishedContent;
+                    document.getElementById('polishResultText').textContent = data.polishedContent;
+                    document.getElementById('polishResult').style.display = 'block';
+                } else if (data.message) {
+                    alert('⚠️ ' + data.message);
+                }
+            })
+            .catch(error => {
+                document.getElementById('polishLoading').style.display = 'none';
+                console.error('润色错误:', error);
+                alert('❌ 润色失败\n\n错误信息：' + error.message + '\n\n请检查：\n1. API配置是否正确\n2. API Key是否有效\n3. 网络连接是否正常\n4. 在控制台查看详细错误。');
+            });
+        }
+
+        function acceptPolish() {
+            const textarea = document.getElementById('content');
+            if (currentPolishSelection) {
+                const start = textarea.selectionStart;
+                const end = textarea.selectionEnd;
+                textarea.value = textarea.value.substring(0, start) + currentPolishResult + textarea.value.substring(end);
+                // 应用润色后清除选择文本
+                textarea.selectionStart = start;
+                textarea.selectionEnd = start;
+            } else {
+                textarea.value = currentPolishResult;
+                // 清除选择
+                textarea.selectionStart = 0;
+                textarea.selectionEnd = 0;
+            }
+            updateWordCount();
+            // 应用润色后标记为未保存
+            document.getElementById('saveStatus').textContent = '未保存';
+            document.getElementById('saveStatus').style.color = '#999';
+            document.getElementById('polishResult').style.display = 'none';
+        }
+
+        function rejectPolish() {
+            document.getElementById('polishResult').style.display = 'none';
+        }
+
+
+        function getSuggestions() {
+            const content = document.getElementById('content').value;
+            if (!content) { alert('请输入内容'); return; }
+            
+            document.getElementById('suggestionsLoading').style.display = 'block';
+            document.getElementById('suggestionsResult').style.display = 'none';
+            
+            fetch('/api/novels/suggestions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ content })
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                document.getElementById('suggestionsLoading').style.display = 'none';
+                if (data.suggestions) {
+                    const text = data.suggestions.map((s, i) => `${i + 1}. ${s}`).join('\n');
+                    document.getElementById('suggestionsResultText').textContent = text;
+                    document.getElementById('suggestionsResult').style.display = 'block';
+                }
+            })
+            .catch(error => {
+                document.getElementById('suggestionsLoading').style.display = 'none';
+                alert('失败：' + error.message);
+            });
+        }
+
+        function saveContent() {
+            const title = document.getElementById('title').value;
+            const content = document.getElementById('content').value;
+            
+            if (!title || !content) { alert('请填写标题和内容'); return; }
+            
+            const method = workId ? 'PUT' : 'POST';
+            const url = workId ? `/api/novels/${workId}` : '/api/novels';
+            
+            fetch(url, {
+                method: method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title, content })
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                return response.json();
+            })
+            .then(work => {
+                // 保存成功，显示"已保存"，并保持该状态直到用户再次编辑
+                document.getElementById('saveStatus').textContent = '已保存';
+                document.getElementById('saveStatus').style.color = '#4caf50';
+                
+                // 更新版本号（如果返回了版本信息）
+                if (work && work.version) {
+                    document.getElementById('version').textContent = work.version.toFixed(1);
+                } else {
+                    // 如果没有返回版本信息，尝试从当前版本号递增
+                    const currentVersion = parseFloat(document.getElementById('version').textContent);
+                    if (!isNaN(currentVersion)) {
+                        document.getElementById('version').textContent = (currentVersion + 0.1).toFixed(1);
+                    }
+                }
+            })
+            .catch(error => {
+                alert('保存失败');
+                document.getElementById('saveStatus').textContent = '保存失败';
+                document.getElementById('saveStatus').style.color = '#f44336';
+            });
+        }
+
+        function formatText(command) {
+            const textarea = document.getElementById('content');
+            const start = textarea.selectionStart;
+            const end = textarea.selectionEnd;
+            const selectedText = textarea.value.substring(start, end);
+            const beforeText = textarea.value.substring(0, start);
+            const afterText = textarea.value.substring(end);
+            
+            let formattedText = selectedText;
+            if (command === 'bold') formattedText = `**${selectedText}**`;
+            else if (command === 'italic') formattedText = `*${selectedText}*`;
+            else if (command === 'underline') formattedText = `_${selectedText}_`;
+            
+            textarea.value = beforeText + formattedText + afterText;
+            updateWordCount();
+        }
+
+        function insertText(text) {
+            const textarea = document.getElementById('content');
+            const start = textarea.selectionStart;
+            textarea.value = textarea.value.substring(0, start) + text + textarea.value.substring(start);
+            updateWordCount();
+        }
+
+        function undo() { document.execCommand('undo'); }
+        function redo() { document.execCommand('redo'); }
+
+        window.addEventListener('beforeunload', function(e) {
+            if (document.getElementById('saveStatus').textContent === '未保存') {
+                e.preventDefault();
+                e.returnValue = '';
+            }
+        });
+    </script>
+</body>
+</html>

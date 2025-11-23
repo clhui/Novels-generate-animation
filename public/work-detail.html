@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>作品详情 - 小说生成动画片系统</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 2rem;
+            text-align: center;
+            border-radius: 10px;
+            margin-bottom: 2rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            margin: 0;
+            font-size: 2.5rem;
+        }
+        .subtitle {
+            font-size: 1.2rem;
+            opacity: 0.9;
+            margin-top: 0.5rem;
+        }
+        .nav-buttons {
+            margin-bottom: 2rem;
+            text-align: center;
+        }
+        .btn {
+            display: inline-block;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 25px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            margin: 0 10px;
+        }
+        .btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        .btn-secondary {
+            background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%);
+        }
+        .work-info {
+            background: white;
+            padding: 2rem;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            margin-bottom: 2rem;
+        }
+        .work-content {
+            background: white;
+            padding: 2rem;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            margin-bottom: 2rem;
+            white-space: pre-wrap;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .modules-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        .module-card {
+            background: white;
+            padding: 1.2rem;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s ease;
+            display: flex;
+            flex-direction: column;
+        }
+        .module-card:hover {
+            transform: translateY(-3px);
+        }
+        .module-header {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 0.8rem;
+        }
+        .module-icon {
+            font-size: 2.2rem;
+            flex-shrink: 0;
+        }
+        .module-title-group {
+            flex: 1;
+            min-width: 0;
+        }
+        .module-card h3 {
+            color: #667eea;
+            margin: 0 0 0.2rem 0;
+            font-size: 1.1rem;
+        }
+        .module-card p {
+            color: #888;
+            margin: 0;
+            font-size: 0.85rem;
+            line-height: 1.4;
+        }
+        .module-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 0.8rem;
+            padding-top: 0.8rem;
+            border-top: 1px solid #f0f0f0;
+        }
+        .action-buttons {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+        .action-btn {
+            display: inline-block;
+            background: #eee;
+            color: #333;
+            padding: 6px 12px;
+            border: none;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: background 0.3s ease;
+        }
+        .action-btn:hover {
+            background: #ddd;
+        }
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-size: 0.8rem;
+            color: #666;
+            flex-shrink: 0;
+        }
+        .status-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #ccc;
+        }
+        .status-completed {
+            background-color: #4CAF50;
+        }
+        .status-in-progress {
+            background-color: #FFC107;
+        }
+        .status-pending {
+            background-color: #ccc;
+        }
+        footer {
+            text-align: center;
+            margin-top: 2rem;
+            padding: 1rem;
+            color: #666;
+            font-size: 0.9rem;
+        }
+        
+        /* AI润色弹窗样式 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .modal.active {
+            display: flex;
+        }
+        
+        .modal-content {
+            background: white;
+            border-radius: 10px;
+            padding: 2rem;
+            max-width: 600px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 1rem;
+        }
+        
+        .modal-header h2 {
+            margin: 0;
+            color: #667eea;
+        }
+        
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #999;
+        }
+        
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+        
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: #333;
+        }
+        
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-family: inherit;
+            font-size: 0.95rem;
+            box-sizing: border-box;
+        }
+        
+        .form-group textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+        
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        
+        .form-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 2rem;
+        }
+        
+        .form-actions button {
+            flex: 1;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-submit {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .btn-submit:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-cancel {
+            background: #f0f0f0;
+            color: #333;
+        }
+        
+        .btn-cancel:hover {
+            background: #e0e0e0;
+        }
+        
+        .api-select-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1 id="workTitle">作品详情</h1>
+        <p class="subtitle">管理作品的各个功能模块</p>
+    </header>
+
+    <div class="nav-buttons">
+        <a href="/works.html" class="btn">返回作品管理</a>
+        <button class="btn btn-secondary" onclick="editWork()">编辑作品</button>
+        <button class="btn" style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);" onclick="configureWorkflow()">配置工作流</button>
+    </div>
+
+    <div class="work-info">
+        <h2>作品信息</h2>
+        <p><strong>创建时间:</strong> <span id="createTime">-</span></p>
+        <p><strong>更新时间:</strong> <span id="updateTime">-</span></p>
+        <p><strong>状态:</strong> <span id="workStatus">-</span></p>
+    </div>
+
+    <div class="work-content" id="workContent">
+        加载中...
+    </div>
+
+    <h2>功能模块</h2>
+    <div class="modules-grid">
+        <div class="module-card">
+            <div class="module-header">
+                <div class="module-icon">📚</div>
+                <div class="module-title-group">
+                    <h3>小说内容管理</h3>
+                    <p>编辑和优化小说内容，使用AI进行润色和修改建议</p>
+                </div>
+            </div>
+            <div class="module-footer">
+                <div class="action-buttons">
+                    <button class="action-btn" onclick="openContentEditor()">编辑内容</button>
+                    <button class="action-btn" onclick="aiPolish()">AI润色</button>
+                </div>
+                <div class="status-badge"><span class="status-indicator status-completed"></span>已完成</div>
+            </div>
+        </div>
+
+        <div class="module-card">
+            <div class="module-header">
+                <div class="module-icon">🎨</div>
+                <div class="module-title-group">
+                    <h3>素材智能管理</h3>
+                    <p>自动提取素材要素，生成和管理各类媒体素材</p>
+                </div>
+            </div>
+            <div class="module-footer">
+                <div class="action-buttons">
+                    <button class="action-btn" onclick="openModule('assets')">提取素材</button>
+                    <button class="action-btn" onclick="generateAssets()">生成素材</button>
+                </div>
+                <div class="status-badge"><span class="status-indicator status-in-progress"></span>进行中</div>
+            </div>
+        </div>
+
+        <div class="module-card">
+            <div class="module-header">
+                <div class="module-icon">🎬</div>
+                <div class="module-title-group">
+                    <h3>剧集智能分割</h3>
+                    <p>将小说智能分割为多个剧集，管理剧集结构</p>
+                </div>
+            </div>
+            <div class="module-footer">
+                <div class="action-buttons">
+                    <button class="action-btn" onclick="openModule('episodes')">分割剧集</button>
+                    <button class="action-btn" onclick="manageEpisodes()">管理剧集</button>
+                </div>
+                <div class="status-badge"><span class="status-indicator status-pending"></span>待开始</div>
+            </div>
+        </div>
+
+        <div class="module-card">
+            <div class="module-header">
+                <div class="module-icon">🎥</div>
+                <div class="module-title-group">
+                    <h3>分镜头制作</h3>
+                    <p>为每个剧集制作分镜头，生成概念图和动画</p>
+                </div>
+            </div>
+            <div class="module-footer">
+                <div class="action-buttons">
+                    <button class="action-btn" onclick="openModule('scenes')">制作分镜头</button>
+                    <button class="action-btn" onclick="generateScenes()">生成动画</button>
+                </div>
+                <div class="status-badge"><span class="status-indicator status-pending"></span>待开始</div>
+            </div>
+        </div>
+
+        <div class="module-card">
+            <div class="module-header">
+                <div class="module-icon">💾</div>
+                <div class="module-title-group">
+                    <h3>中间产物管理</h3>
+                    <p>查看和管理创作过程中的所有中间产物</p>
+                </div>
+            </div>
+            <div class="module-footer">
+                <div class="action-buttons">
+                    <button class="action-btn" onclick="openModule('intermediate')">查看产物</button>
+                    <button class="action-btn" onclick="exportProducts()">导出产物</button>
+                </div>
+                <div class="status-badge"><span class="status-indicator status-pending"></span>待开始</div>
+            </div>
+        </div>
+
+        <div class="module-card">
+            <div class="module-header">
+                <div class="module-icon">🎬</div>
+                <div class="module-title-group">
+                    <h3>动画合成</h3>
+                    <p>将所有分镜头合成完整的动画作品</p>
+                </div>
+            </div>
+            <div class="module-footer">
+                <div class="action-buttons">
+                    <button class="action-btn" onclick="openModule('animation')">合成动画</button>
+                    <button class="action-btn" onclick="exportAnimation()">导出动画</button>
+                </div>
+                <div class="status-badge"><span class="status-indicator status-pending"></span>待开始</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI润色弹窗 -->
+    <div class="modal" id="polishModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>🥋 AI润色上师</h2>
+                <button class="close-btn" onclick="closePolishModal()">&times;</button>
+            </div>
+            
+            <form id="polishForm" onsubmit="submitPolishForm(event)">
+                <!-- API选择 -->
+                <div class="form-group">
+                    <label>选择AI服务</label>
+                    <div class="api-select-group">
+                        <div>
+                            <label style="font-weight: 500; font-size: 0.9rem; margin-bottom: 0.3rem;">API提供商 *</label>
+                            <select id="polishApiId" required>
+                                <option value="">请选择API</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="font-weight: 500; font-size: 0.9rem; margin-bottom: 0.3rem;">模律类型</label>
+                            <input type="text" id="polishModelType" readonly style="background: #f5f5f5;">
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 润色要求 -->
+                <div class="form-group">
+                    <label for="polishRequirement">润色要求 (可选)</label>
+                    <textarea id="polishRequirement" placeholder="指定润色需求，例如：增强文语的认真感、改进句子流畅度等。留空则使用默认提示词"></textarea>
+                </div>
+                
+                <!-- 润色参数 -->
+                <div class="form-group">
+                    <label for="polishTemperature">创意度 (0-1)</label>
+                    <input type="number" id="polishTemperature" min="0" max="1" step="0.1" value="0.7" placeholder="较低值更保守，较高值更创意">
+                </div>
+                
+                <!-- 按马 -->
+                <div class="form-actions">
+                    <button type="button" class="btn-cancel" onclick="closePolishModal()">取消</button>
+                    <button type="submit" class="btn-submit">开始润色</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <footer>
+        <p>© 2025 小说生成动画片系统 - 基于AI技术的智能创作平台</p>
+    </footer>
+
+    <script>
+        // 全局错误处理 - 防止浏览器插件问题导致的错误
+        window.addEventListener('unhandledrejection', function(event) {
+            // 忽略浏览器插件导致的端口关闭错误
+            if (event.reason && typeof event.reason === 'object') {
+                if (event.reason.message && event.reason.message.includes('port closed')) {
+                    event.preventDefault();
+                    return;
+                }
+            }
+        });
+
+        // 获取URL参数
+        function getUrlParameter(name) {
+            name = name.replace(/[\[]/, '\\[').replace(/[\]]/, '\\]');
+            var regex = new RegExp('[\\?&]' + name + '=([^&#]*)');
+            var results = regex.exec(window.location.search);
+            return results === null ? '' : decodeURIComponent(results[1].replace(/\+/g, ' '));
+        }
+
+        // 页面加载时获取作品详情
+        document.addEventListener('DOMContentLoaded', function() {
+            const workId = getUrlParameter('id');
+            if (workId) {
+                loadWorkDetail(workId);
+            } else {
+                document.getElementById('workTitle').textContent = '作品未找到';
+                document.getElementById('workContent').textContent = '无法获取作品信息，请检查URL参数';
+            }
+        });
+
+        // 获取作品详情
+        function loadWorkDetail(id) {
+            fetch(`/api/novels/${id}`)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                    }
+                    return response.json();
+                })
+                .then(work => {
+                    document.getElementById('workTitle').textContent = work.title || '未命名作品';
+                    document.getElementById('createTime').textContent = new Date(work.createdAt).toLocaleString();
+                    document.getElementById('updateTime').textContent = new Date(work.updatedAt).toLocaleString();
+                    document.getElementById('workContent').textContent = work.content || '暂无内容';
+                    document.getElementById('workStatus').textContent = '创作中';
+                })
+                .catch(error => {
+                    console.error('获取作品详情失败:', error);
+                    document.getElementById('workTitle').textContent = '加载失败';
+                    document.getElementById('workContent').textContent = '无法获取作品详情，请检查网络连接';
+                });
+        }
+
+        // 编辑作品
+        function editWork() {
+            const workId = getUrlParameter('id');
+            const newContent = prompt('请输入新的作品内容:');
+            if (newContent !== null) {
+                fetch(`/api/novels/${workId}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ content: newContent })
+                })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                    }
+                    return response.json();
+                })
+                .then(work => {
+                    alert('作品更新成功');
+                    loadWorkDetail(workId); // 重新加载作品详情
+                })
+                .catch(error => {
+                    console.error('更新作品失败:', error);
+                    alert('作品更新失败，请重试');
+                });
+            }
+        }
+
+        // 配置工作流
+        function configureWorkflow() {
+            const workId = getUrlParameter('id');
+            if (workId) {
+                window.location.href = `/workflow-selector.html?workId=${workId}`;
+            } else {
+                alert('无法获取作品信息');
+            }
+        }
+
+        // 打开内容编辑器
+        function openContentEditor() {
+            const workId = getUrlParameter('id');
+            if (workId) {
+                window.location.href = `/editor.html?id=${workId}`;
+            } else {
+                alert('无法获取作品信息');
+            }
+        }
+
+        // 打开模块
+        function openModule(moduleName) {
+            alert(`即将打开 ${moduleName} 模块`);
+            // 这里可以跳转到具体的模块页面
+        }
+
+        // AI润色
+        function aiPolish() {
+            // 加载API配置列表
+            loadPolishApis();
+            // 打开润色弹窗
+            document.getElementById('polishModal').classList.add('active');
+        }
+        
+        // 加载API配置列表
+        function loadPolishApis() {
+            fetch('/api/configs')
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                    }
+                    return response.json();
+                })
+                .then(configs => {
+                    // 筛选polish类型且启用的API
+                    const polishConfigs = configs.filter(c => c.apiType === 'polish' && c.enabled);
+                    
+                    const apiSelect = document.getElementById('polishApiId');
+                    apiSelect.innerHTML = '<option value="">请选择API</option>';
+                    
+                    polishConfigs.forEach(config => {
+                        const option = document.createElement('option');
+                        option.value = config.id;
+                        option.textContent = `${config.name} (${config.modelType})`;
+                        option.dataset.modelType = config.modelType;
+                        apiSelect.appendChild(option);
+                    });
+                    
+                    // 添加改变事件监听器
+                    apiSelect.addEventListener('change', function() {
+                        const option = this.options[this.selectedIndex];
+                        document.getElementById('polishModelType').value = option.dataset.modelType || '';
+                    });
+                    
+                    if (polishConfigs.length === 0) {
+                        alert('你需要先设置polish类型的API配置');
+                        closePolishModal();
+                    }
+                })
+                .catch(error => {
+                    console.error('加载API配置失败:', error);
+                    alert('加载API配置失败');
+                });
+        }
+        
+        // 关闭polish弹窗
+        function closePolishModal() {
+            document.getElementById('polishModal').classList.remove('active');
+            document.getElementById('polishForm').reset();
+        }
+        
+        // 提交polish表单
+        function submitPolishForm(event) {
+            event.preventDefault();
+            
+            const novelId = getUrlParameter('id');
+            const content = document.getElementById('workContent').textContent;
+            const apiId = document.getElementById('polishApiId').value;
+            const requirement = document.getElementById('polishRequirement').value;
+            const temperature = parseFloat(document.getElementById('polishTemperature').value) || 0.7;
+            
+            if (!apiId) {
+                alert('请选择AI服务');
+                return;
+            }
+            
+            if (!content || content === '加载中...') {
+                alert('请先加载小说内容');
+                return;
+            }
+            
+            // 关闭modal
+            closePolishModal();
+            
+            // 显示加载状态
+            const originalContent = content;
+            document.getElementById('workContent').textContent = '💨 AI正在进行润色处理中，请稍候...';
+            
+            // 调用后端API进行润色
+            fetch('/api/novels/polish', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ 
+                    content,
+                    requirement: requirement || undefined,
+                    temperature,
+                    apiId
+                })
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                // 显示润色结果
+                if (data.polishedContent) {
+                    document.getElementById('workContent').textContent = data.polishedContent;
+                    alert('✨ AI润色完成！\n\n📊 原文长度: ' + originalContent.length + ' 字\n📊 新文长度: ' + data.polishedContent.length + ' 字');
+                    
+                    // 可选：询问是否保存
+                    setTimeout(() => {
+                        if (confirm('💾 是否保存润色后的内容？')) {
+                            savePolishedContent(novelId, data.polishedContent);
+                        }
+                    }, 500);
+                } else {
+                    throw new Error('未返回润色内容');
+                }
+            })
+            .catch(error => {
+                console.error('润色失败:', error);
+                document.getElementById('workContent').textContent = originalContent;
+                alert('⚠️ AI润色失败: ' + error.message);
+            });
+        }
+        
+        // 保存润色后的内容
+        function savePolishedContent(novelId, polishedContent) {
+            const novelId_safe = novelId || getUrlParameter('id');
+            if (!novelId_safe) {
+                alert('无法识别作品ID');
+                return;
+            }
+            
+            fetch(`/api/novels/${novelId_safe}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ content: polishedContent })
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                alert('✅ 润色内容已保存！');
+            })
+            .catch(error => {
+                console.error('保存失败:', error);
+                alert('⚠️ 保存失败: ' + error.message);
+            });
+        }
+
+        // 生成素材
+        function generateAssets() {
+            alert('正在生成素材...');
+            // 这里可以调用素材生成API
+        }
+
+        // 管理剧集
+        function manageEpisodes() {
+            alert('正在管理剧集...');
+            // 这里可以跳转到剧集管理页面
+        }
+
+        // 生成分镜头
+        function generateScenes() {
+            alert('正在生成分镜头...');
+            // 这里可以调用分镜头生成API
+        }
+
+        // 查看中间产物
+        function openModule(moduleType) {
+            const workId = getUrlParameter('id');
+            switch(moduleType) {
+                case 'content':
+                    // 编辑内容 - 跳转到编辑器
+                    window.location.href = `/editor.html?id=${workId}`;
+                    break;
+                case 'assets':
+                    // 打开素材管理页面
+                    window.location.href = `/assets.html?workId=${workId}`;
+                    break;
+                case 'episodes':
+                    alert('打开剧集分割模块');
+                    break;
+                case 'scenes':
+                    alert('打开分镜头制作模块');
+                    break;
+                case 'intermediate':
+                    alert('打开中间产物管理模块');
+                    break;
+                case 'animation':
+                    alert('打开动画合成模块');
+                    break;
+                default:
+                    alert(`打开 ${moduleType} 模块`);
+            }
+        }
+
+        // 导出产物
+        function exportProducts() {
+            alert('正在导出中间产物...');
+        }
+
+        // 导出动画
+        function exportAnimation() {
+            alert('正在导出动画作品...');
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+#!/bin/bash
+# ComfyUI 服务器配置管理 - 快速访问指南
+
+## 📍 快速导航
+
+### 1️⃣ 配置页面（首选方式）
+   👉 http://localhost:3002/comfyui-server-config.html
+
+### 2️⃣ API 端点
+
+#### 获取配置
+```bash
+curl http://localhost:3002/api/comfyui/config
+```
+
+#### 更新配置
+```bash
+curl -X PUT http://localhost:3002/api/comfyui/config \
+  -H "Content-Type: application/json" \
+  -d '{
+    "serverUrl": "http://127.0.0.1:8188",
+    "timeout": 10000,
+    "enabled": true
+  }'
+```
+
+#### 测试连通性
+```bash
+curl -X POST http://localhost:3002/api/comfyui/test-connection \
+  -H "Content-Type: application/json" \
+  -d '{"serverUrl": "http://127.0.0.1:8188"}'
+```
+
+#### 验证工作流
+```bash
+curl -X POST http://localhost:3002/api/comfyui/verify-workflow \
+  -H "Content-Type: application/json" \
+  -d '{"workflowId": "text2image_sdxl_base"}'
+```
+
+#### 获取统计信息
+```bash
+curl http://localhost:3002/api/comfyui/stats
+```
+
+#### 获取最后测试结果
+```bash
+curl http://localhost:3002/api/comfyui/test-result
+```
+
+#### 重置配置
+```bash
+curl -X POST http://localhost:3002/api/comfyui/reset
+```
+
+### 3️⃣ 运行测试脚本
+```bash
+node test-comfyui-config.js
+```
+
+## 📚 文档位置
+
+| 文档 | 内容 |
+|------|------|
+| COMFYUI_CONFIG_QUICKSTART.md | 5 分钟快速开始 |
+| COMFYUI_SERVER_CONFIG_GUIDE.md | 详细使用指南 |
+| COMFYUI_CONFIG_IMPLEMENTATION.md | 实现总结 |
+
+## 🗂️ 文件位置
+
+| 文件 | 用途 |
+|------|------|
+| src/utils/ComfyUIServerConfig.js | 后端管理器 |
+| public/comfyui-server-config.html | 前端页面 |
+| data/comfyui-server-config.json | 配置文件 |
+| test-comfyui-config.js | 测试脚本 |
+
+## ✨ 核心功能
+
+- ⚙️ 服务器配置管理
+- 🧪 5 项连通性测试
+- ✔️ 工作流验证
+- 📊 统计信息
+- 💾 配置持久化
+- 🔄 配置重置
+
+## 🚀 开始使用
+
+1. 启动服务器：`npm start`
+2. 打开浏览器：http://localhost:3002/comfyui-server-config.html
+3. 输入服务器地址
+4. 运行连通性测试
+5. 查看结果
+
+---
+
+**快速提示**：
+- 默认服务器地址：http://127.0.0.1:8188
+- 默认超时时间：10000 ms
+- 配置保存在：data/comfyui-server-config.json
+- 测试至少 2 项通过即可使用

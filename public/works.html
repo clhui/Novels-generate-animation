@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>作品管理 - 小说生成动画片系统</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 2rem;
+            text-align: center;
+            border-radius: 10px;
+            margin-bottom: 2rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            margin: 0;
+            font-size: 2.5rem;
+        }
+        .subtitle {
+            font-size: 1.2rem;
+            opacity: 0.9;
+            margin-top: 0.5rem;
+        }
+        .nav-buttons {
+            margin-bottom: 2rem;
+            text-align: center;
+        }
+        .btn {
+            display: inline-block;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 25px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            margin: 0 10px;
+        }
+        .btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        .btn-secondary {
+            background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%);
+        }
+        .works-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+        .work-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s ease;
+        }
+        .work-card:hover {
+            transform: translateY(-5px);
+        }
+        .work-card h3 {
+            color: #667eea;
+            margin-top: 0;
+        }
+        .work-card p {
+            color: #666;
+        }
+        .work-meta {
+            font-size: 0.9rem;
+            color: #999;
+            margin-top: 1rem;
+        }
+        .action-buttons {
+            margin-top: 1rem;
+        }
+        .action-btn {
+            display: inline-block;
+            background: #eee;
+            color: #333;
+            padding: 6px 12px;
+            border: none;
+            border-radius: 4px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            text-decoration: none;
+            margin-right: 8px;
+            transition: background 0.3s ease;
+        }
+        .action-btn:hover {
+            background: #ddd;
+        }
+        .create-form {
+            background: white;
+            padding: 2rem;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            margin-bottom: 2rem;
+            display: none;
+        }
+        .form-group {
+            margin-bottom: 1rem;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: bold;
+        }
+        .form-group input, .form-group textarea {
+            width: 100%;
+            padding: 0.5rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-family: inherit;
+        }
+        .form-group textarea {
+            min-height: 150px;
+        }
+        footer {
+            text-align: center;
+            margin-top: 2rem;
+            padding: 1rem;
+            color: #666;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>作品管理</h1>
+        <p class="subtitle">管理您的小说动画作品</p>
+    </header>
+
+    <div class="nav-buttons">
+        <a href="/" class="btn">返回首页</a>
+        <button class="btn btn-secondary" onclick="toggleCreateForm()">创建新作品</button>
+    </div>
+
+    <div class="create-form" id="createForm">
+        <h2>创建新作品</h2>
+        <div class="form-group">
+            <label for="title">作品标题</label>
+            <input type="text" id="title" placeholder="请输入作品标题">
+        </div>
+        <div class="form-group">
+            <label for="content">作品内容</label>
+            <textarea id="content" placeholder="请输入作品内容"></textarea>
+        </div>
+        <button class="btn" onclick="createWork()">创建作品</button>
+        <button class="action-btn" onclick="toggleCreateForm()">取消</button>
+    </div>
+
+    <div class="works-grid" id="worksContainer">
+        <!-- 作品列表将通过JavaScript动态加载 -->
+        <div class="work-card">
+            <h3>加载中...</h3>
+            <p>正在获取作品列表</p>
+        </div>
+    </div>
+
+    <footer>
+        <p>© 2025 小说生成动画片系统 - 基于AI技术的智能创作平台</p>
+    </footer>
+
+    <script>
+        // 页面加载时获取作品列表
+        document.addEventListener('DOMContentLoaded', function() {
+            loadWorks();
+        });
+
+        // 获取作品列表
+        function loadWorks() {
+            fetch('/api/novels')
+                .then(response => response.json())
+                .then(works => {
+                    const container = document.getElementById('worksContainer');
+                    if (works.length === 0) {
+                        container.innerHTML = `
+                            <div class="work-card">
+                                <h3>暂无作品</h3>
+                                <p>点击"创建新作品"按钮开始创作</p>
+                            </div>
+                        `;
+                    } else {
+                        container.innerHTML = works.map(work => `
+                            <div class="work-card">
+                                <h3>${work.title || '未命名作品'}</h3>
+                                <p>${work.content ? work.content.substring(0, 100) + (work.content.length > 100 ? '...' : '') : '暂无内容'}</p>
+                                <div class="work-meta">
+                                    创建时间: ${new Date(work.createdAt).toLocaleString()}
+                                </div>
+                                <div class="action-buttons">
+                                    <a href="/work-detail.html?id=${work.id}" class="action-btn">查看详情</a>
+                                    <button class="action-btn" onclick="deleteWork('${work.id}')">删除</button>
+                                </div>
+                            </div>
+                        `).join('');
+                    }
+                })
+                .catch(error => {
+                    console.error('获取作品列表失败:', error);
+                    document.getElementById('worksContainer').innerHTML = `
+                        <div class="work-card">
+                            <h3>加载失败</h3>
+                            <p>无法获取作品列表，请检查网络连接</p>
+                        </div>
+                    `;
+                });
+        }
+
+        // 切换创建表单显示
+        function toggleCreateForm() {
+            const form = document.getElementById('createForm');
+            form.style.display = form.style.display === 'block' ? 'none' : 'block';
+        }
+
+        // 创建新作品
+        function createWork() {
+            const title = document.getElementById('title').value;
+            const content = document.getElementById('content').value;
+            
+            if (!title || !content) {
+                alert('请填写完整的标题和内容');
+                return;
+            }
+            
+            fetch('/api/novels', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ title, content })
+            })
+            .then(response => response.json())
+            .then(work => {
+                alert('作品创建成功');
+                toggleCreateForm();
+                document.getElementById('title').value = '';
+                document.getElementById('content').value = '';
+                loadWorks(); // 重新加载作品列表
+            })
+            .catch(error => {
+                console.error('创建作品失败:', error);
+                alert('作品创建失败，请重试');
+            });
+        }
+
+        // 删除作品
+        function deleteWork(id) {
+            if (confirm('确定要删除这个作品吗？')) {
+                fetch(`/api/novels/${id}`, {
+                    method: 'DELETE'
+                })
+                .then(() => {
+                    alert('作品删除成功');
+                    loadWorks(); // 重新加载作品列表
+                })
+                .catch(error => {
+                    console.error('删除作品失败:', error);
+                    alert('作品删除失败，请重试');
+                });
+            }
+        }
+    </script>
+</body>
+</html>

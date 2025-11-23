@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>创作工作流 - 小说生成动画片系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            background: white;
+            padding: 2rem;
+            border-radius: 10px;
+            margin-bottom: 2rem;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            color: #667eea;
+            margin-bottom: 0.5rem;
+        }
+
+        .subtitle {
+            color: #999;
+            font-size: 0.95rem;
+        }
+
+        .nav-buttons {
+            margin-top: 1.5rem;
+        }
+
+        .btn {
+            display: inline-block;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            text-decoration: none;
+            margin-right: 10px;
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .workflow-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .step-card {
+            background: white;
+            border-radius: 10px;
+            padding: 2rem;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+        }
+
+        .step-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+        }
+
+        .step-header {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .step-icon {
+            font-size: 2rem;
+            min-width: 40px;
+            flex-shrink: 0;
+        }
+
+        .step-title-group {
+            flex: 1;
+        }
+
+        .step-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: #667eea;
+            margin-bottom: 0.3rem;
+        }
+
+        .step-description {
+            color: #666;
+            font-size: 0.85rem;
+            line-height: 1.4;
+        }
+
+        .config-selector {
+            margin-top: 1.5rem;
+        }
+
+        .config-label {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 0.5rem;
+            display: block;
+        }
+
+        select, .config-display {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 0.95rem;
+            background: white;
+            color: #333;
+        }
+
+        select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .config-display {
+            border: 1px solid #e0e0e0;
+            background: #f9f9f9;
+            padding: 12px;
+            border-radius: 5px;
+            margin-top: 0.5rem;
+        }
+
+        .config-item {
+            margin-bottom: 0.8rem;
+        }
+
+        .config-item-label {
+            font-weight: 600;
+            color: #667eea;
+            font-size: 0.85rem;
+            display: block;
+            margin-bottom: 0.3rem;
+        }
+
+        .config-item-value {
+            color: #333;
+            font-size: 0.9rem;
+            word-break: break-all;
+        }
+
+        .model-info {
+            background: #f0f4ff;
+            border-left: 4px solid #667eea;
+            padding: 1rem;
+            border-radius: 5px;
+            margin-top: 1rem;
+            font-size: 0.9rem;
+        }
+
+        .model-provider {
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .model-description {
+            color: #666;
+            margin-top: 0.3rem;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #38ef7d;
+            margin-right: 0.5rem;
+        }
+
+        .no-config {
+            color: #999;
+            font-size: 0.9rem;
+            padding: 10px;
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            border-radius: 5px;
+            margin-top: 0.5rem;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 1.5rem;
+        }
+
+        .btn-confirm {
+            flex: 1;
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+        }
+
+        .btn-confirm:hover {
+            box-shadow: 0 5px 15px rgba(17, 153, 142, 0.4);
+        }
+
+        .btn-reset {
+            flex: 1;
+            background: #999;
+        }
+
+        .btn-reset:hover {
+            background: #777;
+        }
+
+        .summary {
+            background: white;
+            border-radius: 10px;
+            padding: 2rem;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .summary-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #667eea;
+            margin-bottom: 1.5rem;
+        }
+
+        .summary-item {
+            display: flex;
+            align-items: flex-start;
+            padding: 1rem;
+            background: #f9f9f9;
+            border-radius: 5px;
+            margin-bottom: 1rem;
+        }
+
+        .summary-icon {
+            font-size: 1.5rem;
+            margin-right: 1rem;
+            min-width: 30px;
+        }
+
+        .summary-content h4 {
+            color: #333;
+            margin-bottom: 0.3rem;
+        }
+
+        .summary-content p {
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(102, 126, 234, 0.3);
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        footer {
+            text-align: center;
+            color: white;
+            margin-top: 2rem;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎬 创作工作流配置</h1>
+            <p class="subtitle">为您的小说转动画项目选择合适的AI API和模型</p>
+            <div class="nav-buttons">
+                <a href="/" class="btn">返回首页</a>
+                <a href="/work-detail.html" class="btn">返回作品详情</a>
+            </div>
+        </header>
+
+        <div class="workflow-container" id="workflowContainer">
+            <!-- 工作流步骤将动态加载到这里 -->
+        </div>
+
+        <div class="summary">
+            <h3 class="summary-title">✅ 工作流配置总结</h3>
+            <div id="summaryContent">
+                <p style="text-align: center; color: #999;">加载配置中...</p>
+            </div>
+            <div class="action-buttons">
+                <button class="btn btn-confirm" onclick="confirmWorkflow()">确认并开始创作</button>
+                <button class="btn btn-reset" onclick="resetSelection()">重置选择</button>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <p>© 2025 小说生成动画片系统 - 智能工作流配置</p>
+    </footer>
+
+    <script>
+        // 存储用户的工作流选择
+        const workflowSelection = {
+            polish: null,
+            text2image: null,
+            text2video: null,
+            image2video: null
+        };
+
+        // 页面加载时获取工作流配置
+        document.addEventListener('DOMContentLoaded', function() {
+            loadWorkflowConfig();
+        });
+
+        // 加载工作流配置
+        function loadWorkflowConfig() {
+            fetch('/api/selector/workflow')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        renderWorkflow(data.workflow);
+                    }
+                })
+                .catch(error => {
+                    console.error('加载工作流配置失败:', error);
+                    document.getElementById('workflowContainer').innerHTML = 
+                        '<div style="grid-column: 1/-1; color: red;">加载工作流失败，请刷新重试</div>';
+                });
+        }
+
+        // 渲染工作流步骤
+        function renderWorkflow(workflow) {
+            const container = document.getElementById('workflowContainer');
+            container.innerHTML = '';
+
+            Object.keys(workflow).forEach(apiType => {
+                const step = workflow[apiType];
+                const html = `
+                    <div class="step-card">
+                        <div class="step-header">
+                            <div class="step-icon">${step.step.icon}</div>
+                            <div class="step-title-group">
+                                <div class="step-title">${step.step.name}</div>
+                                <p class="step-description">${step.step.description}</p>
+                            </div>
+                        </div>
+                        
+                        <div class="config-selector">
+                            <label class="config-label">选择API/模型</label>
+                            <select id="select-${apiType}" onchange="handleConfigChange('${apiType}')">
+                                <option value="">-- 请选择 --</option>
+                                ${step.availableConfigs.map(config => 
+                                    `<option value="${config.id}">${config.name} (${config.modelType})</option>`
+                                ).join('')}
+                            </select>
+                        </div>
+                        
+                        <div id="config-${apiType}" class="model-info" style="display: none;">
+                            <!-- 配置详情将在这里显示 -->
+                        </div>
+                        
+                        ${step.totalConfigs === 0 ? 
+                            '<div class="no-config">⚠️ 暂无可用的API配置，请先在API管理中创建</div>' : 
+                            ''}
+                    </div>
+                `;
+                container.innerHTML += html;
+            });
+
+            // 加载默认配置
+            loadDefaultConfigs();
+        }
+
+        // 加载默认配置
+        function loadDefaultConfigs() {
+            const apiTypes = ['polish', 'text2image', 'text2video', 'image2video'];
+            let completedCount = 0;
+            
+            apiTypes.forEach(apiType => {
+                fetch(`/api/selector/default/${apiType}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success && data.config) {
+                            const select = document.getElementById(`select-${apiType}`);
+                            if (select) {
+                                select.value = data.config.id;
+                                workflowSelection[apiType] = data.config;
+                                displayConfigDetail(apiType, data.config);
+                            }
+                        }
+                        completedCount++;
+                        // 所有请求完成后更新汇总
+                        if (completedCount === apiTypes.length) {
+                            updateSummary();
+                        }
+                    })
+                    .catch(error => {
+                        console.error(`加载${apiType}默认配置失败:`, error);
+                        completedCount++;
+                        if (completedCount === apiTypes.length) {
+                            updateSummary();
+                        }
+                    });
+            });
+        }
+
+        // 处理配置选择变化
+        function handleConfigChange(apiType) {
+            const select = document.getElementById(`select-${apiType}`);
+            const configId = select.value;
+            
+            if (!configId) {
+                workflowSelection[apiType] = null;
+                document.getElementById(`config-${apiType}`).style.display = 'none';
+                updateSummary();
+                return;
+            }
+
+            // 获取配置详情
+            fetch(`/api/selector/config/${configId}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        workflowSelection[apiType] = data.config;
+                        displayConfigDetail(apiType, data.config);
+                        updateSummary();
+                    }
+                })
+                .catch(error => console.error('获取配置详情失败:', error));
+        }
+
+        // 显示配置详情
+        function displayConfigDetail(apiType, config) {
+            const detailDiv = document.getElementById(`config-${apiType}`);
+            
+            let providerInfo = '';
+            if (config.modelType === 'ComfyUI') {
+                const workflow = config.extraConfig?.workflow_template || '未配置';
+                providerInfo = `
+                    <div class="model-provider">🖥️ 本地ComfyUI服务</div>
+                    <div class="model-description">工作流: ${workflow}</div>
+                `;
+            } else {
+                const provider = getProvider(config.modelType);
+                const model = config.extraConfig?.model || config.modelType;
+                providerInfo = `
+                    <div class="model-provider">☁️ ${provider}</div>
+                    <div class="model-description">模型: ${model}</div>
+                `;
+            }
+            
+            detailDiv.innerHTML = providerInfo;
+            detailDiv.style.display = 'block';
+        }
+
+        // 获取提供商名称
+        function getProvider(modelType) {
+            if (modelType.includes('阿里') || modelType.includes('通义')) return '阿里云';
+            if (modelType.includes('腾讯') || modelType.includes('混元')) return '腾讯云';
+            if (modelType.includes('百度')) return '百度云';
+            if (modelType.includes('DALL-E') || modelType.includes('OpenAI')) return 'OpenAI';
+            return modelType;
+        }
+
+        // 获取步骤名称
+        function getStepName(apiType) {
+            const names = {
+                polish: 'AI润色',
+                text2image: '文生图',
+                text2video: '文生视频',
+                image2video: '图生视频'
+            };
+            return names[apiType] || apiType;
+        }
+
+        // 更新总结信息
+        function updateSummary() {
+            const summaryContent = document.getElementById('summaryContent');
+            const items = Object.keys(workflowSelection)
+                .filter(apiType => workflowSelection[apiType])
+                .map(apiType => {
+                    const config = workflowSelection[apiType];
+                    const stepName = getStepName(apiType);
+                    return `
+                        <div class="summary-item">
+                            <div class="summary-icon">\u2713</div>
+                            <div class="summary-content">
+                                <h4>${stepName}</h4>
+                                <p><strong>${config.name}</strong> - \u6a21\u578b: ${config.modelType}</p>
+                            </div>
+                        </div>
+                    `;
+                });
+
+            if (items.length === 0) {
+                summaryContent.innerHTML = '<p style="text-align: center; color: #999;">正\u5728\u52a0\u8f7d\u914d\u7f6e\u4e2d...</p>';
+            } else {
+                summaryContent.innerHTML = items.join('');
+            }
+        }
+
+        // 确认工作流
+        function confirmWorkflow() {
+            const selected = Object.values(workflowSelection).filter(v => v);
+            
+            if (selected.length === 0) {
+                alert('请至少选择一个API配置');
+                return;
+            }
+
+            // 保存配置到localStorage供其他页面使用
+            localStorage.setItem('workflowSelection', JSON.stringify(workflowSelection));
+            
+            alert('工作流配置已保存！现在可以开始创作了。');
+            
+            // 返回到作品详情页
+            const workId = new URLSearchParams(window.location.search).get('workId');
+            if (workId) {
+                window.location.href = `/work-detail.html?id=${workId}`;
+            } else {
+                window.location.href = '/works.html';
+            }
+        }
+
+        // 重置选择
+        function resetSelection() {
+            Object.keys(workflowSelection).forEach(apiType => {
+                workflowSelection[apiType] = null;
+                const select = document.getElementById(`select-${apiType}`);
+                if (select) {
+                    select.value = '';
+                    document.getElementById(`config-${apiType}`).style.display = 'none';
+                }
+            });
+            updateSummary();
+        }
+    </script>
+</body>
+</html>

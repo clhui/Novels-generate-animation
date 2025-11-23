@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>场景适配器测试</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 30px;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        h1::before {
+            content: "🎬";
+            font-size: 28px;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: #f8f9fa;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            padding: 20px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .card:hover {
+            border-color: #667eea;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+        }
+
+        .card.active {
+            background: #f0f4ff;
+            border-color: #667eea;
+        }
+
+        .card h3 {
+            color: #333;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-emoji {
+            font-size: 20px;
+        }
+
+        .card p {
+            color: #666;
+            font-size: 13px;
+            margin-bottom: 12px;
+        }
+
+        .card-status {
+            display: inline-block;
+            padding: 4px 12px;
+            background: #e8f5e9;
+            color: #2e7d32;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .card-status.loading {
+            background: #fff3e0;
+            color: #e65100;
+        }
+
+        .card-status.error {
+            background: #ffebee;
+            color: #c62828;
+        }
+
+        .controls {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 30px;
+        }
+
+        .control-group {
+            margin-bottom: 15px;
+        }
+
+        .control-group label {
+            display: block;
+            color: #333;
+            font-weight: 500;
+            margin-bottom: 8px;
+        }
+
+        .control-group input,
+        .control-group select,
+        .control-group textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-family: inherit;
+            font-size: 14px;
+        }
+
+        .control-group textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        .control-group input:focus,
+        .control-group select:focus,
+        .control-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        button.primary {
+            background: #667eea;
+            color: white;
+        }
+
+        button.primary:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+
+        button.secondary {
+            background: #e9ecef;
+            color: #333;
+        }
+
+        button.secondary:hover {
+            background: #dee2e6;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .output {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+
+        .output h3 {
+            color: #333;
+            margin-bottom: 12px;
+        }
+
+        .output-content {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 15px;
+            max-height: 400px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            color: #333;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .output-content.empty {
+            color: #999;
+            font-style: italic;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            border-bottom: 2px solid #e9ecef;
+            margin-bottom: 20px;
+        }
+
+        .tab {
+            padding: 12px 20px;
+            background: none;
+            border: none;
+            color: #666;
+            font-weight: 500;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+            margin-bottom: -2px;
+            transition: all 0.3s ease;
+        }
+
+        .tab:hover {
+            color: #333;
+        }
+
+        .tab.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .stat-box {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .stat-number {
+            font-size: 32px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            opacity: 0.9;
+        }
+
+        .loading-bar {
+            width: 100%;
+            height: 4px;
+            background: #e9ecef;
+            border-radius: 2px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+
+        .loading-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            animation: progress 2s ease-in-out infinite;
+        }
+
+        @keyframes progress {
+            0% { width: 0%; }
+            50% { width: 100%; }
+            100% { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>场景适配器测试工具</h1>
+        <p class="subtitle">测试所有8个场景适配器的功能</p>
+
+        <!-- 统计数据 -->
+        <div class="stats" id="stats">
+            <div class="stat-box">
+                <div class="stat-number" id="totalScenarios">0</div>
+                <div class="stat-label">总场景数</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-number" id="successCount">0</div>
+                <div class="stat-label">成功测试</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-number" id="failCount">0</div>
+                <div class="stat-label">失败测试</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-number" id="successRate">0%</div>
+                <div class="stat-label">成功率</div>
+            </div>
+        </div>
+
+        <div id="loadingBar" class="loading-bar" style="display:none;">
+            <div class="loading-bar-fill"></div>
+        </div>
+
+        <!-- 场景卡片 -->
+        <div class="grid" id="scenariosGrid">
+            <div style="grid-column: 1 / -1; text-align: center; color: #999;">
+                加载中...
+            </div>
+        </div>
+
+        <!-- 测试控制面板 -->
+        <div class="controls">
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('schema')">Schema 查看</button>
+                <button class="tab" onclick="switchTab('validate')">输入验证</button>
+                <button class="tab" onclick="switchTab('transform')">转换输入</button>
+                <button class="tab" onclick="switchTab('process')">完整处理</button>
+            </div>
+
+            <div id="schemaPanel" class="tab-content">
+                <div class="control-group">
+                    <label>选择场景</label>
+                    <select id="schemaScenario" onchange="loadSchema()">
+                        <option value="">-- 选择场景 --</option>
+                    </select>
+                </div>
+                <div class="button-group">
+                    <button class="primary" onclick="loadSchema()">获取 Schema</button>
+                </div>
+            </div>
+
+            <div id="validatePanel" class="tab-content" style="display:none;">
+                <div class="control-group">
+                    <label>选择场景</label>
+                    <select id="validateScenario" onchange="onScenarioChange('validate')">
+                        <option value="">-- 选择场景 --</option>
+                    </select>
+                </div>
+                <div id="validateFields"></div>
+                <div class="button-group">
+                    <button class="primary" onclick="validateInput()">验证输入</button>
+                </div>
+            </div>
+
+            <div id="transformPanel" class="tab-content" style="display:none;">
+                <div class="control-group">
+                    <label>选择场景</label>
+                    <select id="transformScenario" onchange="onScenarioChange('transform')">
+                        <option value="">-- 选择场景 --</option>
+                    </select>
+                </div>
+                <div id="transformFields"></div>
+                <div class="button-group">
+                    <button class="primary" onclick="transformInput()">转换输入</button>
+                </div>
+            </div>
+
+            <div id="processPanel" class="tab-content" style="display:none;">
+                <div class="control-group">
+                    <label>选择场景</label>
+                    <select id="processScenario" onchange="onScenarioChange('process')">
+                        <option value="">-- 选择场景 --</option>
+                    </select>
+                </div>
+                <div id="processFields"></div>
+                <div class="button-group">
+                    <button class="primary" onclick="processScenario()">完整处理</button>
+                </div>
+            </div>
+
+            <!-- 输出面板 -->
+            <div class="output" id="outputPanel" style="display:none;">
+                <h3>📊 结果输出</h3>
+                <div class="output-content empty" id="outputContent">点击执行操作后结果将显示在这里</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let scenarios = [];
+        let stats = { success: 0, fail: 0 };
+        let formSchemas = {};
+
+        // 初始化
+        async function init() {
+            await loadScenarios();
+            populateSelects();
+        }
+
+        // 加载所有场景
+        async function loadScenarios() {
+            try {
+                document.getElementById('loadingBar').style.display = 'block';
+                const response = await fetch('/api/scenarios');
+                const data = await response.json();
+                
+                if (data.success) {
+                    scenarios = data.data || [];
+                    document.getElementById('totalScenarios').textContent = scenarios.length;
+                    renderScenarios();
+                }
+            } catch (error) {
+                console.error('加载场景失败:', error);
+                showOutput('错误: ' + error.message, true);
+            } finally {
+                document.getElementById('loadingBar').style.display = 'none';
+            }
+        }
+
+        // 渲染场景卡片
+        function renderScenarios() {
+            const grid = document.getElementById('scenariosGrid');
+            const emojiMap = {
+                'text2text': '📝',
+                'text2image': '🎨',
+                'image2image': '🖼️',
+                'text2video': '🎥',
+                'image2video': '📹',
+                'text2voice': '🎤',
+                'text2music': '🎵',
+                'text2sound': '🔊'
+            };
+
+            if (scenarios.length === 0) {
+                grid.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; color: #999;">未找到可用的场景</div>';
+                return;
+            }
+
+            grid.innerHTML = scenarios.map(scenario => `
+                <div class="card" onclick="selectScenario('${scenario.id}')">
+                    <h3>
+                        <span class="card-emoji">${emojiMap[scenario.type] || '❓'}</span>
+                        ${scenario.name}
+                    </h3>
+                    <p>${scenario.description || '暂无描述'}</p>
+                    <span class="card-status">${scenario.fieldsCount} 个字段</span>
+                </div>
+            `).join('');
+        }
+
+        // 选择场景
+        function selectScenario(scenarioId) {
+            // 切换到Schema选项卡
+            switchTab('schema');
+            
+            const select = document.getElementById('schemaScenario');
+            select.value = scenarioId;
+            loadSchema();
+        }
+
+        // 填充下拉菜单
+        function populateSelects() {
+            const selects = ['schemaScenario', 'validateScenario', 'transformScenario', 'processScenario'];
+            const optionHtml = scenarios.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+
+            selects.forEach(selectId => {
+                const select = document.getElementById(selectId);
+                if (select) {
+                    select.innerHTML = '<option value="">-- 选择场景 --</option>' + optionHtml;
+                }
+            });
+        }
+
+        // 切换选项卡
+        function switchTab(tabName) {
+            // 隐藏所有选项卡内容
+            document.querySelectorAll('.tab-content').forEach(el => {
+                el.style.display = 'none';
+            });
+
+            // 取消激活所有选项卡按钮
+            document.querySelectorAll('.tab').forEach(el => {
+                el.classList.remove('active');
+            });
+
+            // 显示选中的选项卡
+            const panelId = tabName + 'Panel';
+            const panel = document.getElementById(panelId);
+            if (panel) {
+                panel.style.display = 'block';
+            }
+
+            // 激活选中的选项卡按钮
+            event.target.classList.add('active');
+        }
+
+        // 场景更改事件
+        async function onScenarioChange(tabName) {
+            const scenarioId = document.getElementById(tabName + 'Scenario').value;
+            if (!scenarioId) return;
+
+            const schema = await loadSchemaData(scenarioId);
+            const fieldsDiv = document.getElementById(tabName + 'Fields');
+            
+            if (schema && schema.fields) {
+                fieldsDiv.innerHTML = schema.fields.map(field => 
+                    generateFormField(field)
+                ).join('');
+            }
+        }
+
+        // 加载Schema数据
+        async function loadSchemaData(scenarioId) {
+            if (formSchemas[scenarioId]) {
+                return formSchemas[scenarioId];
+            }
+
+            try {
+                const response = await fetch(`/api/scenarios/${scenarioId}/schema`);
+                const data = await response.json();
+                if (data.success) {
+                    formSchemas[scenarioId] = data.schema;
+                    return data.schema;
+                }
+            } catch (error) {
+                console.error('加载Schema失败:', error);
+            }
+            return null;
+        }
+
+        // 生成表单字段
+        function generateFormField(field) {
+            const id = `field_${field.name}`;
+            let html = `<div class="control-group">`;
+            html += `<label for="${id}">${field.label}`;
+            if (field.required) html += ' <span style="color: red;">*</span>';
+            html += `</label>`;
+
+            if (field.type === 'textarea') {
+                html += `<textarea id="${id}" placeholder="${field.placeholder || ''}" 
+                    maxlength="${field.maxLength || ''}"></textarea>`;
+            } else if (field.type === 'select' && field.options) {
+                html += `<select id="${id}">`;
+                html += `<option value="">-- 选择 --</option>`;
+                field.options.forEach(opt => {
+                    html += `<option value="${opt.value}">${opt.label}</option>`;
+                });
+                html += `</select>`;
+            } else if (field.type === 'slider') {
+                html += `<input type="range" id="${id}" min="${field.min}" max="${field.max}" 
+                    step="${field.step || 1}" value="${field.default || field.min}">`;
+                html += `<small id="${id}_value" style="color: #666;">${field.default || field.min}</small>`;
+                const inputEl = document.getElementById(id);
+                if (inputEl) {
+                    inputEl.addEventListener('input', (e) => {
+                        document.getElementById(id + '_value').textContent = e.target.value;
+                    });
+                }
+            } else {
+                html += `<input type="text" id="${id}" placeholder="${field.placeholder || ''}" 
+                    maxlength="${field.maxLength || ''}">`;
+            }
+
+            if (field.helpText) {
+                html += `<small style="color: #666; display: block; margin-top: 5px;">${field.helpText}</small>`;
+            }
+            html += `</div>`;
+            return html;
+        }
+
+        // 加载Schema
+        async function loadSchema() {
+            const scenarioId = document.getElementById('schemaScenario').value;
+            if (!scenarioId) return;
+
+            try {
+                document.getElementById('loadingBar').style.display = 'block';
+                const schema = await loadSchemaData(scenarioId);
+                if (schema) {
+                    showOutput(JSON.stringify(schema, null, 2));
+                }
+            } finally {
+                document.getElementById('loadingBar').style.display = 'none';
+            }
+        }
+
+        // 验证输入
+        async function validateInput() {
+            const scenarioId = document.getElementById('validateScenario').value;
+            if (!scenarioId) {
+                alert('请选择场景');
+                return;
+            }
+
+            const input = collectFormData('validate');
+
+            try {
+                document.getElementById('loadingBar').style.display = 'block';
+                const response = await fetch(`/api/scenarios/${scenarioId}/validate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(input)
+                });
+
+                const data = await response.json();
+                showOutput(JSON.stringify(data, null, 2), !data.success);
+                updateStats(data.success);
+            } finally {
+                document.getElementById('loadingBar').style.display = 'none';
+            }
+        }
+
+        // 转换输入
+        async function transformInput() {
+            const scenarioId = document.getElementById('transformScenario').value;
+            if (!scenarioId) {
+                alert('请选择场景');
+                return;
+            }
+
+            const input = collectFormData('transform');
+
+            try {
+                document.getElementById('loadingBar').style.display = 'block';
+                const response = await fetch(`/api/scenarios/${scenarioId}/transform`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(input)
+                });
+
+                const data = await response.json();
+                showOutput(JSON.stringify(data, null, 2), !data.success);
+                updateStats(data.success);
+            } finally {
+                document.getElementById('loadingBar').style.display = 'none';
+            }
+        }
+
+        // 完整处理
+        async function processScenario() {
+            const scenarioId = document.getElementById('processScenario').value;
+            if (!scenarioId) {
+                alert('请选择场景');
+                return;
+            }
+
+            const input = collectFormData('process');
+
+            try {
+                document.getElementById('loadingBar').style.display = 'block';
+                const response = await fetch(`/api/scenarios/${scenarioId}/process`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ input })
+                });
+
+                const data = await response.json();
+                showOutput(JSON.stringify(data, null, 2), !data.success);
+                updateStats(data.success);
+            } finally {
+                document.getElementById('loadingBar').style.display = 'none';
+            }
+        }
+
+        // 收集表单数据
+        function collectFormData(tabName) {
+            const formData = {};
+            const fieldsDiv = document.getElementById(tabName + 'Fields');
+            
+            const inputs = fieldsDiv.querySelectorAll('input, textarea, select');
+            inputs.forEach(input => {
+                if (input.id && input.id.startsWith('field_')) {
+                    const fieldName = input.id.replace('field_', '');
+                    formData[fieldName] = input.value;
+                }
+            });
+
+            return formData;
+        }
+
+        // 显示输出
+        function showOutput(content, isError = false) {
+            const outputPanel = document.getElementById('outputPanel');
+            const outputContent = document.getElementById('outputContent');
+            
+            outputPanel.style.display = 'block';
+            outputContent.textContent = content;
+            outputContent.classList.remove('empty');
+            
+            if (isError) {
+                outputContent.style.background = '#ffebee';
+                outputContent.style.color = '#c62828';
+            } else {
+                outputContent.style.background = 'white';
+                outputContent.style.color = '#333';
+            }
+
+            // 滚动到输出面板
+            outputPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        // 更新统计
+        function updateStats(success) {
+            if (success) {
+                stats.success++;
+            } else {
+                stats.fail++;
+            }
+
+            document.getElementById('successCount').textContent = stats.success;
+            document.getElementById('failCount').textContent = stats.fail;
+
+            const total = stats.success + stats.fail;
+            const rate = total > 0 ? Math.round((stats.success / total) * 100) : 0;
+            document.getElementById('successRate').textContent = rate + '%';
+        }
+
+        // 初始化页面
+        init();
+    </script>
+</body>
+</html>
