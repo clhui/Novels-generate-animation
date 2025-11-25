@@ -21,7 +21,8 @@ class ScenarioFactory {
       { name: 'text2voice', file: './Text2VoiceScenario.js' },
       { name: 'text2music', file: './Text2MusicScenario.js' },
       { name: 'text2sound', file: './Text2SoundScenario.js' },
-      { name: 'voice2voice', file: './VoiceCloneScenario.js' }
+      { name: 'voice2voice', file: './VoiceCloneScenario.js' },
+      { name: 'lip2video', file: './Lip2VideoScenario.js' }
     ];
 
     for (const scenario of scenarioList) {

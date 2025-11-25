@@ -18,13 +18,20 @@ class Text2TextScenario extends ScenarioAdapter {
    * 转换输入为API格式
    */
   transformInput(input) {
-    const { text, requirement = '请优化这段文本' } = input;
+    const { text, requirement = '请优化这段文本', seed } = input;
 
-    return {
+    const transformed = {
       prompt: text,
       requirement: requirement,
       type: 'text2text'
     };
+
+    // 种子可选，仅在提供时添加
+    if (seed !== undefined && seed !== null) {
+      transformed.seed = parseInt(seed);
+    }
+
+    return transformed;
   }
 
   /**
@@ -77,10 +84,20 @@ class Text2TextScenario extends ScenarioAdapter {
             { value: '扩写', label: '📖 扩写内容' },
             { value: '翻译为英文', label: '🌍 翻译为英文' }
           ]
+        },
+        {
+          name: 'seed',
+          label: '随机种子',
+          type: 'number',
+          required: false,
+          min: 0,
+          max: 4294967295,
+          placeholder: '为了重新生成的文本，输入相同的种子值（不填字段时为随机）'
         }
       ]
     };
   }
+
 }
 
 module.exports = Text2TextScenario;

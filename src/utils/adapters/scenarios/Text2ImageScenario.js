@@ -23,10 +23,11 @@ class Text2ImageScenario extends ScenarioAdapter {
       negativePrompt = 'low quality, blurry, bad quality',
       style = 'realistic',
       width = 1024,
-      height = 1024
+      height = 1024,
+      seed
     } = input;
 
-    return {
+    const transformed = {
       prompt: prompt,
       negativePrompt: negativePrompt,
       style: style,
@@ -34,6 +35,13 @@ class Text2ImageScenario extends ScenarioAdapter {
       height: height,
       type: 'text2image'
     };
+
+    // 种子可选，仅在提供时添加
+    if (seed !== undefined && seed !== null) {
+      transformed.seed = parseInt(seed);
+    }
+
+    return transformed;
   }
 
   /**
@@ -129,6 +137,15 @@ class Text2ImageScenario extends ScenarioAdapter {
           max: 2048,
           step: 512,
           default: 1024
+        },
+        {
+          name: 'seed',
+          label: '随机种子',
+          type: 'number',
+          required: false,
+          min: 0,
+          max: 4294967295,
+          placeholder: '为了重新生成的图片，输入相同的种子值（不填字段时为随机）'
         }
       ]
     };

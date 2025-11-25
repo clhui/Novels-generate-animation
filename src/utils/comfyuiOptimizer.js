@@ -259,7 +259,7 @@ class ComfyUIConfigOptimizer {
               name: 'api_type',
               type: 'select',
               label: '生成方式',
-              options: ['text2image', 'image2image', 'text2video'],
+              options: ['text2image', 'image2image', 'text2video', 'image2video', 'lip2video'],
               required: true
             }
           ]

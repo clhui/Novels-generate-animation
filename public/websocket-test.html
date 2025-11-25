@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket 进度实时推送测试</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+        }
+        
+        h1 {
+            color: #333;
+            margin-top: 0;
+        }
+        
+        .info-box {
+            background: #e3f2fd;
+            border-left: 4px solid #2196f3;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 4px;
+            color: #1565c0;
+        }
+        
+        .input-group {
+            margin-bottom: 15px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 500;
+        }
+        
+        input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 14px;
+        }
+        
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 5px rgba(102, 126, 234, 0.3);
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+        }
+        
+        .btn-danger {
+            background: #f44336;
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background: #da190b;
+        }
+        
+        .status-box {
+            background: #f5f5f5;
+            border-radius: 6px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .status-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .status-item:last-child {
+            margin-bottom: 0;
+        }
+        
+        .status-label {
+            color: #666;
+            min-width: 120px;
+            font-weight: 500;
+        }
+        
+        .status-value {
+            color: #333;
+        }
+        
+        .progress-container {
+            display: none;
+            margin-top: 20px;
+        }
+        
+        .progress-container.active {
+            display: block;
+        }
+        
+        .progress-box {
+            background: #e3f2fd;
+            border-radius: 6px;
+            padding: 15px;
+        }
+        
+        .progress-label {
+            font-weight: 500;
+            color: #1976d2;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(25, 118, 210, 0.3);
+            border-top: 3px solid #1976d2;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 10px;
+            background: rgba(25, 118, 210, 0.2);
+            border-radius: 5px;
+            overflow: hidden;
+            margin-bottom: 10px;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #1976d2, #42a5f5);
+            border-radius: 5px;
+            transition: width 0.3s ease;
+            width: 0%;
+        }
+        
+        .progress-text {
+            text-align: center;
+            color: #1976d2;
+            font-weight: 600;
+            font-size: 18px;
+        }
+        
+        .log-box {
+            background: #f5f5f5;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            padding: 15px;
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+        }
+        
+        .log-item {
+            margin-bottom: 8px;
+            padding: 8px;
+            border-radius: 4px;
+        }
+        
+        .log-info {
+            background: #e3f2fd;
+            color: #1565c0;
+        }
+        
+        .log-success {
+            background: #e8f5e9;
+            color: #2e7d32;
+        }
+        
+        .log-error {
+            background: #ffebee;
+            color: #c62828;
+        }
+        
+        .log-warning {
+            background: #fff3e0;
+            color: #e65100;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔌 WebSocket 进度实时推送测试</h1>
+        
+        <div class="info-box">
+            <strong>ℹ️ 说明：</strong>输入一个ComfyUI任务ID，实时查看任务执行进度。系统会优先使用WebSocket实时推送，自动降级到REST API轮询。
+        </div>
+        
+        <div class="input-group">
+            <label for="promptId">📋 输入ComfyUI任务ID (Prompt ID):</label>
+            <input type="text" id="promptId" placeholder="例如: a1b2c3d4e5f6g7h8" value="">
+        </div>
+        
+        <div class="button-group">
+            <button class="btn-primary" onclick="startMonitoring()">🚀 开始监听进度</button>
+            <button class="btn-danger" onclick="stopMonitoring()">⏹️ 停止监听</button>
+            <button class="btn-primary" onclick="startDirectComfyUI()" style="background: #4caf50;">🎯 直连ComfyUI</button>
+        </div>
+        
+        <div class="status-box">
+            <div class="status-item">
+                <span class="status-label">WebSocket状态:</span>
+                <span class="status-value" id="wsStatus">❌ 未连接</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">ComfyUI后台:</span>
+                <span class="status-value" id="comfyuiStatus">❌ 未连接</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">ComfyUI直连:</span>
+                <span class="status-value" id="directComfyUIStatus">❌ 未连接</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">当前进度:</span>
+                <span class="status-value" id="currentProgress">--</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">任务ID:</span>
+                <span class="status-value" id="currentTaskId">--</span>
+            </div>
+        </div>
+        
+        <div class="progress-container" id="progressContainer">
+            <div class="progress-box">
+                <div class="progress-label">
+                    <div class="spinner"></div>
+                    <span>⏳ 任务处理中...</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressBar"></div>
+                </div>
+                <div class="progress-text">
+                    <span id="progressPercent">0</span>%
+                </div>
+            </div>
+        </div>
+        
+        <div style="margin-top: 20px;">
+            <h3 style="color: #333; margin-bottom: 10px;">📊 日志信息:</h3>
+            <div class="log-box" id="logBox"></div>
+            <button class="btn-primary" onclick="clearLogs()" style="margin-top: 10px;">🗑️ 清空日志</button>
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        let directComfyUIWS = null;
+        let currentPromptId = null;
+
+        function log(message, type = 'info') {
+            const logBox = document.getElementById('logBox');
+            const timestamp = new Date().toLocaleTimeString();
+            const item = document.createElement('div');
+            item.className = `log-item log-${type}`;
+            item.textContent = `[${timestamp}] ${message}`;
+            logBox.appendChild(item);
+            logBox.scrollTop = logBox.scrollHeight;
+            
+            console.log(`[${type.toUpperCase()}] ${message}`);
+        }
+
+        function clearLogs() {
+            document.getElementById('logBox').innerHTML = '';
+            log('日志已清空', 'info');
+        }
+
+        function startMonitoring() {
+            const promptId = document.getElementById('promptId').value.trim();
+            
+            if (!promptId) {
+                alert('请输入任务ID');
+                return;
+            }
+            
+            currentPromptId = promptId;
+            document.getElementById('progressContainer').classList.add('active');
+            document.getElementById('currentTaskId').textContent = promptId;
+            
+            log(`开始监听任务进度: ${promptId}`, 'info');
+            
+            // 尝试连接WebSocket
+            connectWebSocket(promptId);
+        }
+
+        function connectWebSocket(promptId) {
+            try {
+                const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                const wsUrl = `${protocol}//${window.location.host}/ws`;
+                
+                log(`正在连接WebSocket: ${wsUrl}`, 'info');
+                
+                ws = new WebSocket(wsUrl);
+                
+                ws.onopen = () => {
+                    log('✅ WebSocket已连接', 'success');
+                    document.getElementById('wsStatus').textContent = '✅ 已连接';
+                    
+                    // 订阅任务进度
+                    ws.send(JSON.stringify({
+                        type: 'subscribe',
+                        promptId: promptId
+                    }));
+                    log(`已订阅任务进度: ${promptId}`, 'success');
+                };
+                
+                ws.onmessage = (event) => {
+                    try {
+                        const data = JSON.parse(event.data);
+                        
+                        if (data.type === 'progress') {
+                            log(`收到进度更新: ${data.percentage}% (状态: ${data.status})`, 'info');
+                            updateProgress(data.percentage, data.status, data.completed);
+                            
+                            if (data.completed) {
+                                log('✅ 任务已完成！', 'success');
+                                ws.close();
+                            }
+                        } else if (data.type === 'pong') {
+                            log('💓 收到心跳响应', 'info');
+                        }
+                    } catch (error) {
+                        log(`处理消息出错: ${error.message}`, 'error');
+                    }
+                };
+                
+                ws.onerror = (error) => {
+                    log(`❌ WebSocket错误: ${error}`, 'error');
+                    document.getElementById('wsStatus').textContent = '❌ 连接错误';
+                };
+                
+                ws.onclose = () => {
+                    log('🔌 WebSocket已断开连接', 'warning');
+                    document.getElementById('wsStatus').textContent = '❌ 已断开';
+                };
+                
+            } catch (error) {
+                log(`连接失败: ${error.message}，将使用REST API轮询`, 'error');
+                document.getElementById('wsStatus').textContent = '❌ 连接失败';
+                // 降级到REST API轮询
+                startRESTPolling(promptId);
+            }
+        }
+
+        function startRESTPolling(promptId) {
+            log('使用REST API轮询模式', 'warning');
+            let checkCount = 0;
+            const maxChecks = 600;
+            
+            const poll = async () => {
+                try {
+                    const response = await fetch(`/api/comfyui/progress/${promptId}`);
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        const percentage = calculatePercentage(data.status, data.completed, checkCount);
+                        log(`REST API 进度: ${percentage}% (状态: ${data.status})`, 'info');
+                        updateProgress(percentage, data.status, data.completed);
+                        
+                        if (data.completed) {
+                            log('✅ 任务已完成！', 'success');
+                            return;
+                        }
+                    }
+                    
+                    checkCount++;
+                    if (checkCount < maxChecks) {
+                        setTimeout(poll, 500);
+                    } else {
+                        log('⚠️ 监听超时', 'warning');
+                    }
+                } catch (error) {
+                    log(`轮询出错: ${error.message}`, 'error');
+                }
+            };
+            
+            poll();
+        }
+
+        function calculatePercentage(status, completed, checkCount) {
+            if (completed) return 100;
+            if (status === 'queued') return 10;
+            if (status === 'executing') return Math.min(95, 30 + (checkCount % 65));
+            return Math.min(90, 20 + checkCount * 0.1);
+        }
+
+        function updateProgress(percentage, status, completed) {
+            const progressBar = document.getElementById('progressBar');
+            const progressPercent = document.getElementById('progressPercent');
+            const currentProgress = document.getElementById('currentProgress');
+            
+            progressBar.style.width = percentage + '%';
+            progressPercent.textContent = Math.round(percentage);
+            currentProgress.textContent = `${Math.round(percentage)}% (${status})`;
+            
+            if (completed) {
+                document.getElementById('progressContainer').style.background = '#e8f5e9';
+                log('进度更新为100%，任务完成', 'success');
+            }
+        }
+
+        function stopMonitoring() {
+            if (ws) {
+                ws.close();
+                log('已停止WebSocket连接', 'warning');
+            }
+            if (directComfyUIWS) {
+                directComfyUIWS.close();
+                log('已停止ComfyUI直连连接', 'warning');
+            }
+            document.getElementById('progressContainer').classList.remove('active');
+            document.getElementById('wsStatus').textContent = '❌ 已停止';
+            document.getElementById('directComfyUIStatus').textContent = '❌ 已停止';
+            log('已停止监听进度', 'warning');
+        }
+
+        /**
+         * 直接连ComfyUI WebSocket
+         */
+        function startDirectComfyUI() {
+            const promptId = document.getElementById('promptId').value.trim();
+            
+            if (!promptId) {
+                alert('请输入任务ID');
+                return;
+            }
+            
+            currentPromptId = promptId;
+            document.getElementById('progressContainer').classList.add('active');
+            document.getElementById('currentTaskId').textContent = promptId;
+            
+            log(`开始直接连ComfyUI: ${promptId}`, 'info');
+            
+            connectDirectComfyUI(promptId);
+        }
+
+        /**
+         * 连ComfyUI WebSocket
+         */
+        function connectDirectComfyUI(promptId) {
+            try {
+                // 直接连ComfyUI的WebSocket（普通是http://127.0.0.1:8188）
+                const comfyUIHost = '127.0.0.1:8188';
+                const comfyUIWsUrl = `ws://${comfyUIHost}/ws`;
+                
+                log(`正在连ComfyUI WebSocket: ${comfyUIWsUrl}`, 'info');
+                
+                directComfyUIWS = new WebSocket(comfyUIWsUrl);
+                let connectionTimeout = null;
+                
+                // 设置连接超时（5秒）
+                connectionTimeout = setTimeout(() => {
+                    if (directComfyUIWS && directComfyUIWS.readyState !== WebSocket.OPEN) {
+                        log('⚠️ ComfyUI连接超时，请确保已启动ComfyUI服务', 'error');
+                        document.getElementById('directComfyUIStatus').textContent = '❌ 连接超时';
+                        if (directComfyUIWS) {
+                            directComfyUIWS.close();
+                        }
+                    }
+                }, 5000);
+                
+                directComfyUIWS.onopen = () => {
+                    clearTimeout(connectionTimeout);
+                    log('✅ ComfyUI WebSocket已连接', 'success');
+                    document.getElementById('directComfyUIStatus').textContent = '✅ 已连接';
+                };
+                
+                directComfyUIWS.onmessage = (event) => {
+                    try {
+                        const message = JSON.parse(event.data);
+                        
+                        // 打印接收到的报文
+                        if (message.type === 'progress' && message.prompt_id === promptId) {
+                            const { data } = message;
+                            if (data) {
+                                const percentage = (data.value / data.max) * 100;
+                                log(`📊 ComfyUI直接进度: ${percentage.toFixed(1)}% (${data.value}/${data.max})`, 'info');
+                                updateProgress(percentage, 'executing', false);
+                            }
+                        } else if (message.type === 'executing' && message.prompt_id === promptId) {
+                            log(`⚡ 正在执行节点: ${message.node}`, 'info');
+                        } else if (message.type === 'executed' && message.prompt_id === promptId) {
+                            log(`✅ 节点执行完成: ${message.node}`, 'success');
+                            updateProgress(100, 'completed', true);
+                        } else if (message.type === 'execution_start' && message.prompt_id === promptId) {
+                            log(`🎬 任务执行开始: ${promptId}`, 'info');
+                            updateProgress(5, 'starting', false);
+                        } else if (message.type === 'execution_error' && message.prompt_id === promptId) {
+                            log(`❌ 执行错误: ${message.exception_message || '未知错误'}`, 'error');
+                        }
+                    } catch (error) {
+                        // 哟对于预不到的报文（如JSON解析失败），只保数检查关键wordlist
+                        if (event.data && event.data.includes(promptId)) {
+                            log(`✅ 接收到ComfyUI报文: ${event.data.substring(0, 100)}...`, 'info');
+                        }
+                    }
+                };
+                
+                directComfyUIWS.onerror = (error) => {
+                    log(`❌ ComfyUI WebSocket错误: ${error}`, 'error');
+                    document.getElementById('directComfyUIStatus').textContent = '❌ 错误';
+                };
+                
+                directComfyUIWS.onclose = () => {
+                    log('🔌 ComfyUI WebSocket已断开连接', 'warning');
+                    document.getElementById('directComfyUIStatus').textContent = '❌ 已断开';
+                };
+                
+            } catch (error) {
+                log(`直连ComfyUI失败: ${error.message}`, 'error');
+                document.getElementById('directComfyUIStatus').textContent = '❌ 错误';
+            }
+        }
+
+        // 页面初始化
+        log('页面已加载，等待输入任务ID', 'info');
+        checkWebSocketStatus();
+        checkComfyUIStatus();
+
+    /**
+     * 检查WebSocket状态
+     */
+    async function checkWebSocketStatus() {
+        try {
+            const response = await fetch('/api/websocket/status');
+            const data = await response.json();
+            
+            if (data.success && data.websocket) {
+                const { enabled, comfyuiConnected, clientsConnected, watchingTasks } = data.websocket;
+                
+                if (enabled) {
+                    document.getElementById('wsStatus').textContent = '✅ 已启用';
+                } else {
+                    document.getElementById('wsStatus').textContent = '❌ 未启用';
+                }
+                
+                if (comfyuiConnected) {
+                    document.getElementById('comfyuiStatus').textContent = '✅ 已连接';
+                    log('🚀 ComfyUI WebSocket已连接', 'success');
+                } else {
+                    document.getElementById('comfyuiStatus').textContent = '❌ 未连接';
+                    log('⚠️ ComfyUI WebSocket未连接，使用REST API轮询', 'warning');
+                }
+                
+                if (clientsConnected) {
+                    log(`👋 有${watchingTasks}个任务正在被监听`, 'info');
+                }
+            }
+        } catch (error) {
+            log(`检查状态失败: ${error.message}`, 'error');
+        }
+    }
+
+    /**
+     * 定期检查ComfyUI状态
+     */
+    function checkComfyUIStatus() {
+        // 每5秒检查一次
+        setInterval(checkWebSocketStatus, 5000);
+    }
+    </script>
+</body>
+</html>

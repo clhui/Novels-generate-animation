@@ -25,6 +25,88 @@ async function initializeComfyUI() {
 }
 
 /**
+ * 标准化工作流格式
+ * 将任何格式的工作流转换为标准的ComfyUI格式
+ * 最终格式：{ id, revision, last_node_id, last_link_id, nodes, links }
+ */
+function normalizeWorkflowFormat(workflow) {
+  // 如果已经是标准格式，直接返回
+  if (workflow && typeof workflow === 'object' && workflow.nodes && Array.isArray(workflow.nodes)) {
+    console.log('✅ 工作流已是标准格式（nodes数组）');
+    return {
+      id: workflow.id || `workflow_${Date.now()}`,
+      revision: workflow.revision || 0,
+      last_node_id: workflow.last_node_id || 0,
+      last_link_id: workflow.last_link_id || 0,
+      nodes: workflow.nodes || [],
+      links: workflow.links || []
+    };
+  }
+
+  // 如果是对象格式（节点ID映射到节点数据）
+  if (workflow && typeof workflow === 'object' && !Array.isArray(workflow)) {
+    const isNodeMapping = Object.values(workflow).some(item => 
+      item && typeof item === 'object' && (item.class_type || item.type)
+    );
+
+    if (isNodeMapping) {
+      console.log('✅ 工作流是对象格式（节点映射），正在转换为数组格式...');
+      
+      // 转换为标准格式
+      const nodes = [];
+      let maxNodeId = 0;
+      let maxLinkId = 0;
+
+      Object.entries(workflow).forEach(([nodeId, nodeData]) => {
+        if (nodeData && typeof nodeData === 'object') {
+          const numId = parseInt(nodeId);
+          if (!isNaN(numId)) {
+            maxNodeId = Math.max(maxNodeId, numId);
+          }
+
+          // 从links中找到最大的linkId
+          if (nodeData.links && Array.isArray(nodeData.links)) {
+            nodeData.links.forEach(link => {
+              if (Array.isArray(link) && link[1] !== undefined) {
+                maxLinkId = Math.max(maxLinkId, link[1]);
+              }
+            });
+          }
+
+          nodes.push({
+            id: nodeId,
+            type: nodeData.class_type || nodeData.type || 'unknown',
+            title: nodeData._meta?.title || nodeData.title || '',
+            class_type: nodeData.class_type || nodeData.type,
+            inputs: nodeData.inputs || []
+          });
+        }
+      });
+
+      return {
+        id: `workflow_${Date.now()}`,
+        revision: 0,
+        last_node_id: maxNodeId,
+        last_link_id: maxLinkId,
+        nodes: nodes,
+        links: []
+      };
+    }
+  }
+
+  // 降级处理：返回基础格式
+  console.warn('⚠️ 无法识别工作流格式，使用默认格式');
+  return {
+    id: `workflow_${Date.now()}`,
+    revision: 0,
+    last_node_id: 0,
+    last_link_id: 0,
+    nodes: [],
+    links: []
+  };
+}
+
+/**
  * POST /api/comfyui/generate/image
  * 文生图
  */
@@ -86,8 +168,83 @@ router.post('/generate/image', async (req, res) => {
 });
 
 /**
+ * POST /api/comfyui/upload-image
+ * 上传图片到ComfyUI
+ * 支持两种来源：
+ * 1. 前台上传：multipart/form-data 格式
+ * 2. 本地路径：JSON 格式，localPath 字段
+ */
+async function handleUploadImage(req, res) {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+
+  try {
+    const manager = await initializeComfyUI();
+    
+    let imagePath = null;
+    let imageInfo = null;
+
+    // 情况1：前台上传图片（multipart）
+    if (req.file) {
+      console.log('\n========== 上传前台图片到ComfyUI =========');
+      imagePath = req.file.path;
+      console.log(`📤 图片文件: ${req.file.originalname}`);
+      console.log(`📁 本地路径: ${imagePath}`);
+    }
+    // 情况2：本地路径（JSON）
+    else if (req.body.localPath) {
+      console.log('\n========== 使用本地图片路径 =========');
+      imagePath = req.body.localPath;
+      console.log(`📁 本地路径: ${imagePath}`);
+    }
+    else {
+      return res.status(400).json({
+        success: false,
+        message: '缺少图片: 需要上传文件或提供 localPath'
+      });
+    }
+
+    // 上传图片到ComfyUI
+    console.log('🔄 正在上传图片到ComfyUI...');
+    imageInfo = await manager.manager.uploadImage(imagePath);
+
+    if (!imageInfo.success) {
+      return res.status(400).json({
+        success: false,
+        message: `上传失败: ${imageInfo.message}`
+      });
+    }
+
+    console.log(`✅ 图片上传成功`);
+    console.log(`📌 返回信息:`);
+    console.log(JSON.stringify(imageInfo.data, null, 2));
+
+    res.json({
+      success: true,
+      message: '图片上传成功',
+      imageInfo: imageInfo.data,
+      // 组装好的图片入参，供下一步使用
+      imageInput: imageInfo.data.filename || imageInfo.data.path
+    });
+
+  } catch (error) {
+    console.error('❌ 图片上传失败:', error.message);
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+}
+
+router.post('/upload-image', handleUploadImage);
+
+/**
  * POST /api/comfyui/generate/image-from-image
  * 图生图
+ * 流程：
+ * 1. 前端先调用 /upload-image 上传图片
+ * 2. 获得返回的 imageInput
+ * 3. 调用此接口传入 imageInput + prompt
+ * 4. 后端组装Prompt并启动任务
  */
 router.post('/generate/image-from-image', async (req, res) => {
   res.set('Content-Type', 'application/json; charset=utf-8');
@@ -120,6 +277,7 @@ router.post('/generate/image-from-image', async (req, res) => {
 
     console.log(`\n========== ComfyUI 图生图 =========`);
     console.log(`配置: ${config.name}`);
+    console.log(`图片输入: ${imageInput}`);
 
     const result = await manager.generateImageFromImage(imageInput, prompt, config, options);
 
@@ -667,7 +825,23 @@ router.get('/progress/:promptId', async (req, res) => {
     
     const manager = await initializeComfyUI();
     
-    // 直接查询历史记录
+    // 先查询队列状态
+    const queue = await manager.manager.getQueue();
+    let queueStatus = 'unknown';
+    if (queue.success) {
+      const executing = queue.data.queue_running?.some(q => q?.[1] === promptId);
+      const pending = queue.data.queue_pending?.some(q => q?.[1] === promptId);
+      
+      if (executing) {
+        queueStatus = 'executing';
+      } else if (pending) {
+        queueStatus = 'queued';
+      } else {
+        queueStatus = 'finished';
+      }
+    }
+    
+    // 查询历史记录获取详细信息
     const history = await manager.manager.getPromptHistory(promptId);
     
     if (history.success) {
@@ -675,21 +849,22 @@ router.get('/progress/:promptId', async (req, res) => {
       return res.json({
         success: true,
         prompt_id: promptId,
-        status: historyData.status?.status_str || 'unknown',
-        completed: historyData.status?.completed || false,
-        outputs: historyData.outputs || {}
+        status: queueStatus || historyData.status?.status_str || 'unknown',
+        completed: queueStatus === 'finished' || historyData.status?.completed || false,
+        queue_status: queueStatus,
+        outputs: historyData.outputs || {},
+        status_str: historyData.status?.status_str
       });
     }
     
-    // 如果未找到历史记录，可能还在队列中
-    const queue = await manager.manager.getQueue();
+    // 如果未找到历史记录，根据队列状态返回
     if (queue.success) {
-      const inQueue = queue.data.queue_pending?.some(q => q?.[1] === promptId) || false;
       return res.json({
         success: true,
         prompt_id: promptId,
-        status: inQueue ? 'queued' : 'not_found',
-        completed: false,
+        status: queueStatus,
+        completed: queueStatus === 'finished',
+        queue_status: queueStatus,
         outputs: {}
       });
     }
@@ -733,46 +908,34 @@ router.post('/save-workflow-config', async (req, res) => {
       });
     }
 
+    // 标准化工作流格式 - 统一保存为标准格式
+    const normalizedWorkflow = normalizeWorkflowFormat(workflow);
+    
+    console.log(`\n========== 保存工作流配置 =========`);
+    console.log(`工作流名称: ${workflowName}`);
+    console.log(`场景类型: ${scenarioType}`);
+    console.log(`原始节点数: ${Object.keys(workflow).length}`);
+    console.log(`标准化后节点数: ${normalizedWorkflow.nodes.length}`);
+    console.log(`配置参数: ${mappingKeys.join(', ')}`);
+
     // 改为使用 CustomWorkflowDAO 保存到自定义工作流表
     const newWorkflow = CustomWorkflowDAO.create({
       name: workflowName,
       apiType: scenarioType,
       category: scenarioType,
       description: '',
-      content: workflow,
-      nodeCount: Object.keys(workflow).length,
+      content: normalizedWorkflow,  // 保存标准化后的工作流
+      nodeCount: normalizedWorkflow.nodes.length,
       scenarioType: scenarioType,
       nodeMapping: nodeMapping,
       mappedParams: mappedParams || {}
     });
 
-    console.log(`\n========== 保存工作流配置 =========`);
-    console.log(`工作流名称: ${workflowName}`);
-    console.log(`场景类型: ${scenarioType}`);
-    console.log(`节点总数: ${Object.keys(workflow).length}`);
-    console.log(`配置参数: ${mappingKeys.join(', ')}`);
     console.log(`工作流ID: ${newWorkflow.id}`);
-    
-    // 诊断：检查 links 是否被正确保存
-    if (workflow.links && Array.isArray(workflow.links)) {
-      console.log(`✅ 工作流包含 ${workflow.links.length} 条链接定义`);
-    } else {
-      console.warn(`⚠️ 工作流不包含 links 信息`);
-    }
-    
-    // 检查保存后的数据
-    const savedWorkflow = newWorkflow.content;
-    if (savedWorkflow.links && Array.isArray(savedWorkflow.links)) {
-      console.log(`✅ 数据库中已保存 ${savedWorkflow.links.length} 条链接定义`);
-    } else {
-      console.warn(`⚠️ 数据库中的工作流不包含 links 信息`);
-    }
-    
-    // 检查保存的内容大小
-    const contentStr = typeof savedWorkflow === 'string' ? savedWorkflow : JSON.stringify(savedWorkflow);
-    console.log(`✅ 保存的 content 大小: ${contentStr.length} 字节`);
+    console.log(`✅ 标准化格式: { id, revision, last_node_id, last_link_id, nodes[], links[] }`);
+    console.log(`✅ 保存的节点数: ${newWorkflow.content.nodes?.length || 0}`);
     console.log('========== 保存完成 =========\n');
-
+    
     res.json({
       success: true,
       message: '工作流配置已保存',
@@ -1038,94 +1201,9 @@ router.post('/history-list', async (req, res) => {
     console.log(`📋 获取ComfyUI历史记录: ${historyUrl}`);
     
     const response = await axios.get(historyUrl, { timeout: 15000 });
-    const historyData = response.data;
     
-    // 转换历史记录为可显示的列表
-    const historyList = Object.entries(historyData || {}).map(([promptId, data]) => {
-      // 尝试从history数据中提取工作流信息
-      let name = promptId.substring(0, 8); // 默认使用ID的前8个字符
-      let timestamp = new Date().toISOString(); // 默认为当前时间
-      
-      console.log(`\n🔍 提取 ${promptId} 的时间戳...`);
-      
-      // 方案一: 从prompt数组的第一元提取（整数时间戳）✅
-      // 在ComfyUI中，prompt[0]通常是Unix时间戳（秒级）
-      if (Array.isArray(data.prompt) && data.prompt.length > 0 && typeof data.prompt[0] === 'number') {
-        const unixTimestamp = data.prompt[0];
-        // 检查是不是有效的时间戳（秒级时间戳应该在 1000000000 到 9999999999 之间）
-        if (unixTimestamp > 1000000000 && unixTimestamp < 9999999999) {
-          timestamp = new Date(unixTimestamp * 1000).toISOString();
-          console.log(`   ✅ 方案一: 从 prompt[0] 获取时间戳（秒级）: ${timestamp}`);
-          return {
-            promptId: promptId,
-            name: name,
-            timestamp: timestamp,
-            hasWorkflow: !!data.prompt
-          };
-        }
-      }
-      
-      // 方案二: 从 status.messages 中查找执行开始事件
-      if (data.status?.messages && Array.isArray(data.status.messages)) {
-        for (const message of data.status.messages) {
-          // message 是 [eventType, eventData] 的格式
-          if (Array.isArray(message) && message.length >= 2) {
-            const [eventType, eventData] = message;
-            console.log(`   📨 消息类型: ${eventType}`);
-            
-            // 查找 execution_start 事件，它有时间信息
-            if (eventType === 'execution_start' && eventData) {
-              if (eventData.timestamp) {
-                let ts = eventData.timestamp;
-                // 判断是秒级（< 9999999999）还是毫秒级（> 9999999999）
-                if (ts > 9999999999) {
-                  // 毫秒级，直接使用
-                  timestamp = new Date(ts).toISOString();
-                  console.log(`   ✅ 方案二: 从 messages[execution_start].timestamp 获取（毫秒级）: ${timestamp}`);
-                } else {
-                  // 秒级，乘以1000转为毫秒
-                  timestamp = new Date(ts * 1000).toISOString();
-                  console.log(`   ✅ 方案二: 从 messages[execution_start].timestamp 获取（秒级）: ${timestamp}`);
-                }
-                return {
-                  promptId: promptId,
-                  name: name,
-                  timestamp: timestamp,
-                  hasWorkflow: !!data.prompt
-                };
-              }
-            }
-          }
-        }
-      }
-      
-      // 方案三: 从Dates字段获取（ComfyUI 0.0.8+）
-      if (data.outputs?.dates && Array.isArray(data.outputs.dates) && data.outputs.dates.length > 0) {
-        const unixTimestamp = data.outputs.dates[0];
-        if (unixTimestamp > 1000000000) {
-          timestamp = new Date(unixTimestamp * 1000).toISOString();
-          console.log(`   ✅ 方案三: 从 outputs.dates 获取: ${timestamp}`);
-        }
-      }
-      
-      return {
-        promptId: promptId,
-        name: name,
-        timestamp: timestamp,
-        hasWorkflow: !!data.prompt
-      };
-    }).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-    
-    console.log(`\n📦 处理 ${historyList.length} 条历史记录...`);
-    historyList.forEach(h => {
-      console.log(`   - ${h.promptId.substring(0, 8)}: ${h.timestamp}`);
-    });
-    
-    res.json({
-      success: true,
-      histories: historyList,
-      total: historyList.length
-    });
+    // 直接返回ComfyUI的原始数据
+    res.json(response.data);
   } catch (error) {
     console.error('❌ 获取历史记录失败:', error.message);
     res.status(500).json({
@@ -1158,147 +1236,9 @@ router.post('/history-workflow', async (req, res) => {
     console.log(`📥 获取历史工作流: ${historyUrl}`);
     
     const response = await axios.get(historyUrl, { timeout: 15000 });
-    const historyData = response.data;
     
-    if (!historyData || !historyData[promptId]) {
-      return res.status(404).json({
-        success: false,
-        message: '历史记录不存在'
-      });
-    }
-    
-    const promptData = historyData[promptId];
-    
-    // 提取标准 ComfyUI 工作流格式
-    // History 报文结构: prompt = [timestamp, promptId, {nodes}, {extra_data}, [outputs]]
-    // extra_data (prompt[3]) 中的 extra_pnginfo.workflow 就是标准格式
-    let standardWorkflow = null;
-    
-    // 优先尝试从 prompt[3].extra_pnginfo.workflow 提取标准格式
-    if (Array.isArray(promptData.prompt) && promptData.prompt.length >= 4) {
-      const extraData = promptData.prompt[3];
-      if (extraData && extraData.extra_pnginfo && extraData.extra_pnginfo.workflow) {
-        standardWorkflow = extraData.extra_pnginfo.workflow;
-        console.log(`\n✅ 从 prompt[3].extra_pnginfo.workflow 提取到标准工作流格式`);
-      }
-    }
-    
-    // ... existing code ...
-    if (Array.isArray(promptData.prompt) && promptData.prompt.length >= 3) {
-      // 数组格式：第三个元素（索引2）是工作流对象
-      workflow = promptData.prompt[2];
-      console.log(`\n✅ 检测到数组格式的prompt，工作流在索引2`);
-    } else if (promptData.prompt && typeof promptData.prompt === 'object' && !Array.isArray(promptData.prompt)) {
-      // 对象格式
-      workflow = promptData.prompt;
-      console.log(`\n✅ 检测到对象格式的prompt`);
-    } else {
-      // 回退方案
-      workflow = promptData;
-      console.log(`\n⚠️ 使用回退方案，直接使用promptData作为工作流`);
-    }
-    
-    console.log(`\n🔍 分析工作流数据...`);
-    console.log(`   workflow 类型: ${Array.isArray(workflow) ? '数组' : typeof workflow}`);
-    console.log(`   workflow 大小: ${Array.isArray(workflow) ? workflow.length : Object.keys(workflow).length}`);
-    console.log(`   workflow 样本: ${JSON.stringify(workflow).substring(0, 500)}...`);
-    
-    // 如果成功提取了标准格式，直接返回标准格式
-    if (standardWorkflow && standardWorkflow.nodes && Array.isArray(standardWorkflow.nodes)) {
-      console.log(`\n🎯 使用标准 ComfyUI 工作流格式`);
-      console.log(`   节点总数: ${standardWorkflow.nodes.length}`);
-      
-      // 将 nodes 数组转换为对象格式（兼容旧代码）
-      const workflowObject = {};
-      standardWorkflow.nodes.forEach(node => {
-        workflowObject[node.id] = {
-          id: node.id,
-          type: node.type,
-          title: node.title || '',
-          class_type: node.type,
-          inputs: node.inputs || []
-        };
-      });
-      
-      return res.json({
-        success: true,
-        workflow: workflowObject,
-        nodes: standardWorkflow.nodes,  // 直接返回标准的 nodes 数组
-        nodeCount: standardWorkflow.nodes.length,
-        rawData: promptData,
-        message: '工作流加载成功（标准格式）',
-        format: 'standard_comfyui'  // 标记为标准格式
-      });
-    }
-    
-    // 否则从 prompt[2] 的节点对象转换
-    
-    // 将工作流转换为标准格式
-    let normalizedWorkflow;
-    if (typeof workflow === 'object' && !Array.isArray(workflow) && workflow !== null) {
-      // 对象格式：节点ID -> 节点配置
-      normalizedWorkflow = {};
-      const keys = Object.keys(workflow);
-      console.log(`   🔍 对象模式, 处理 ${keys.length} 个节点...`);
-      console.log(`   📋 前两个节点ID: ${keys.slice(0, 2).join(', ')}`);
-      
-      // 调试：检查第一个节点
-      if (keys.length > 0) {
-        const firstNodeId = keys[0];
-        const firstNode = workflow[firstNodeId];
-        console.log(`   🔎 第一个节点详细数据:`);
-        console.log(`      ID: ${firstNodeId}`);
-        console.log(`      class_type: ${firstNode?.class_type || 'MISSING'}`);
-        console.log(`      _meta.title: ${firstNode?._meta?.title || 'N/A'}`);
-        if (firstNode?.inputs) {
-          console.log(`      inputs 字段数: ${Object.keys(firstNode.inputs).length}`);
-        }
-      }
-      
-      Object.entries(workflow).forEach(([nodeId, data]) => {
-        // 过滤出有效的节点数据（必须有class_type字段）
-        // 自次数掉的节点ID可以是整数、UUID或混合格式（如 "74:49"）
-        if (data && typeof data === 'object' && data.class_type) {
-          console.log(`      ✅ 节点 #${nodeId}: class_type=${data.class_type}, title=${data._meta?.title || 'N/A'}`);
-          normalizedWorkflow[nodeId] = {
-            id: nodeId,
-            type: data.class_type,
-            title: data._meta?.title || data.title || '',
-            class_type: data.class_type,
-            inputs: data.inputs || {}
-          };
-        } else if (data && typeof data === 'object') {
-          console.log(`      ⚠️ 节点 #${nodeId}: 缺少class_type字段，跳过 (字段: ${Object.keys(data).join(', ')})`);
-        } else {
-          console.log(`      ❌ 节点 #${nodeId}: 数据类型无效 (${typeof data})`);
-        }
-      });
-    } else {
-      return res.status(400).json({
-        success: false,
-        message: `工作流格式无效，期望对象格式但收到 ${typeof workflow}`
-      });
-    }
-    
-    console.log(`✅ 工作流加载成功，共 ${Object.keys(normalizedWorkflow).length} 个节点`);
-    
-    // 将工作流转换为 nodes 数组格式（与前端期望的格式兼容）
-    const nodesArray = Object.entries(normalizedWorkflow).map(([nodeId, nodeData]) => ({
-      id: nodeId,
-      type: nodeData.type,
-      title: nodeData.title,
-      class_type: nodeData.class_type,
-      inputs: nodeData.inputs
-    }));
-    
-    res.json({
-      success: true,
-      workflow: normalizedWorkflow,
-      nodes: nodesArray,  // 同时返回 nodes 数组格式，便于前端处理
-      nodeCount: Object.keys(normalizedWorkflow).length,
-      rawData: promptData,
-      message: '工作流加载成功'
-    });
+    // 直接返回ComfyUI的原始数据
+    res.json(response.data);
   } catch (error) {
     console.error('❌ 获取历史工作流失败:', error.message);
     res.status(500).json({
@@ -1343,3 +1283,16 @@ router.delete('/workflow-configs/:id', (req, res) => {
 });
 
 module.exports = router;
+module.exports.handleUploadImage = handleUploadImage;
+
+
+
+
+
+
+
+
+
+
+
+

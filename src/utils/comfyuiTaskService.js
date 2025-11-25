@@ -33,13 +33,24 @@ class ComfyUITaskService {
       'text2video': [
         { name: 'prompt', label: '正向提示词', type: 'text', required: true, placeholder: '描述要生成的视频内容' },
         { name: 'negative_prompt', label: '反向提示词', type: 'text', required: false, placeholder: '描述不想生成的内容' },
-        { name: 'frames', label: '帧数', type: 'number', required: false, default: 24, min: 8, max: 120 },
-        { name: 'steps', label: '采样步数', type: 'number', required: false, default: 20, min: 1, max: 100 }
+        { name: 'duration', label: '时長（秒）', type: 'number', required: false, default: 5, min: 1, max: 60 },
+        { name: 'fps', label: '帧率', type: 'select', required: false, options: [12, 24, 30, 60], default: 24 },
+        { name: 'resolution', label: '分辨率', type: 'select', required: false, options: ['480p', '720p', '1080p', '2k'], default: '720p' },
+        { name: 'sampler', label: '采样器', type: 'select', required: false, options: ['DPM++ 2M Karras', 'Euler', 'LCM', 'DDIM'], default: 'DPM++ 2M Karras' },
+        { name: 'steps', label: '采样步数', type: 'number', required: false, default: 20, min: 1, max: 100 },
+        { name: 'seed', label: '随机种子', type: 'number', required: false, placeholder: '有效例子：123456、987654' }
       ],
       'image2video': [
         { name: 'image', label: '输入图像', type: 'file', required: true, accept: 'image/*', placeholder: '上传要转换的图像' },
-        { name: 'prompt', label: '正向提示词', type: 'text', required: true, placeholder: '描述要生成的视频内容' },
-        { name: 'frames', label: '帧数', type: 'number', required: false, default: 24, min: 8, max: 120 }
+        { name: 'prompt', label: '正向提示词', type: 'text', required: true, placeholder: '描述要添加的加速度、位移等动作有效说明描述' },
+        { name: 'negative_prompt', label: '反向提示词', type: 'text', required: false, placeholder: '描述不想要的效果' },
+        { name: 'duration', label: '时長（秒）', type: 'number', required: false, default: 5, min: 1, max: 60 },
+        { name: 'fps', label: '帧率', type: 'select', required: false, options: [12, 24, 30, 60], default: 24 },
+        { name: 'resolution', label: '分辨率', type: 'select', required: false, options: ['480p', '720p', '1080p', '2k'], default: '720p' },
+        { name: 'strength', label: '转换强度', type: 'number', required: false, default: 0.7, min: 0, max: 1, step: 0.1 },
+        { name: 'sampler', label: '采样器', type: 'select', required: false, options: ['DPM++ 2M Karras', 'Euler', 'LCM', 'DDIM'], default: 'DPM++ 2M Karras' },
+        { name: 'steps', label: '采样步数', type: 'number', required: false, default: 20, min: 1, max: 100 },
+        { name: 'seed', label: '随机种子', type: 'number', required: false, placeholder: '有效例子：123456、987654' }
       ],
       'text2voice': [
         { name: 'text', label: '文本内容', type: 'textarea', required: true, placeholder: '输入要转换成语音的文本' },
@@ -54,6 +65,18 @@ class ComfyUITaskService {
       'text2sound': [
         { name: 'prompt', label: '音效描述', type: 'text', required: true, placeholder: '描述要生成的音效' },
         { name: 'duration', label: '时长（秒）', type: 'number', required: false, default: 10, min: 1, max: 60 }
+      ],
+      'lip2video': [
+        { name: 'image', label: '人物图像', type: 'file', required: true, accept: 'image/*', placeholder: '上传人物照片' },
+        { name: 'audio', label: '音频文件', type: 'file', required: true, accept: 'audio/*', placeholder: '上传音频文件' },
+        { name: 'prompt', label: '视频描述', type: 'text', required: false, placeholder: '描述对口型视频的风格和效果' },
+        { name: 'duration', label: '时长（秒）', type: 'number', required: false, default: 5, min: 1, max: 60 },
+        { name: 'strength', label: '对口型强度', type: 'number', required: false, default: 0.8, min: 0, max: 1, step: 0.1 },
+        { name: 'fps', label: '帧率', type: 'number', required: false, default: 25, min: 5, max: 120, step: 0.5 },
+        { name: 'dynamic_scale', label: '动态缩放', type: 'number', required: false, default: 1.0, min: 0.5, max: 2.0, step: 0.1 },
+        { name: 'inference_steps', label: '推理步数', type: 'number', required: false, default: 25, min: 1, max: 1024 },
+        { name: 'resolution', label: '分辨率', type: 'select', required: false, options: ['480p', '720p', '1080p', '2k'], default: '720p' },
+        { name: 'seed', label: '随机种子', type: 'number', required: false, min: 0, max: 4294967295, default: 0 }
       ]
     };
 
@@ -71,15 +94,52 @@ class ComfyUITaskService {
     try {
       const form = new FormData();
       
-      if (typeof fileData === 'string' && fileData.startsWith('data:')) {
-        // Base64 编码的图片
-        const base64Data = fileData.split(',')[1];
-        const buffer = Buffer.from(base64Data, 'base64');
-        form.append('image', buffer, filename);
+      console.log(`🔍 文件数据类型检查: ${typeof fileData}`);
+      
+      if (typeof fileData === 'object' && fileData !== null) {
+        // 处理对象类型的数据（有可能是path属性或dataurl对象）
+        const objectKeys = Object.keys(fileData);
+        console.log(`📁 对象属性: ${objectKeys.join(', ')}`);
+        console.log(`📁 对象属性检查: type=${fileData.type}, value=${typeof fileData.value}, path=${fileData.path}`);
+        if (fileData.type === 'dataurl' && fileData.value) {
+          // 前台上传的dataurl对象格式: {type: "dataurl", value: "data:image/png;base64,..."}
+          console.log(`📁 检测到dataurl对象格式`);
+          const base64Data = fileData.value.split(',')[1];
+          const buffer = Buffer.from(base64Data, 'base64');
+          form.append('image', buffer, filename);
+        } else if (fileData.path) {
+          // 如果是upload的文件对象，使用其path属性
+          console.log(`📁 检测到文件对象的path属性: ${fileData.path}`);
+          const fileStream = fs.createReadStream(fileData.path);
+          form.append('image', fileStream, filename);
+        } else if (Buffer.isBuffer(fileData)) {
+          // Buffer类型
+          console.log(`📁 检测到Buffer数据`);
+          form.append('image', fileData, filename);
+        } else {
+          throw new Error(`不正常的对象类型: ${JSON.stringify(fileData).substring(0, 100)}`);
+        }
+      } else if (typeof fileData === 'string') {
+        if (fileData.startsWith('data:')) {
+          // Base64 编码的图片
+          console.log(`📁 检测到Base64数据`);
+          const base64Data = fileData.split(',')[1];
+          const buffer = Buffer.from(base64Data, 'base64');
+          form.append('image', buffer, filename);
+        } else if (fs.existsSync(fileData)) {
+          // 本地文件路径
+          console.log(`📁 检测到本地文件路径: ${fileData}`);
+          const fileStream = fs.createReadStream(fileData);
+          form.append('image', fileStream, filename);
+        } else {
+          throw new Error(`图片路径不存在或不是有效的数据格式: ${fileData}`);
+        }
       } else if (Buffer.isBuffer(fileData)) {
+        // Buffer类型
+        console.log(`📁 检测到Buffer数据`);
         form.append('image', fileData, filename);
       } else {
-        throw new Error('不支持的文件数据格式');
+        throw new Error(`不支持的文件数据格式: ${typeof fileData}`);
       }
 
       console.log(`📤 上传图片到 ComfyUI`);
@@ -153,16 +213,33 @@ class ComfyUITaskService {
       console.log('📋 转换后的 Prompt 结构（节点列表）:');
       const nodeIds = Object.keys(prompt);
       console.log(`   共包含 ${nodeIds.length} 个节点：${nodeIds.join(', ')}`);
-      const promptStr = JSON.stringify(prompt, null, 2);
-      console.log('📋 转换后的 Prompt 详细信息（前 2000 字符）:');
+      const promptStr = JSON.stringify(prompt);
+      console.log('📋 转换后的 Prompt 详细信息:');
       console.log(promptStr);
 
       // ====== 步骤 2：参数映射填充 ======
       // 遍历 nodeMapping，将 params 中的值填充到对应节点
+      console.log('\n📋 详细的节点映射信息:');
+      for (const [paramName, mapping] of Object.entries(nodeMapping)) {
+        console.log(`  - 参数 "${paramName}" => 节点 "${mapping.nodeId}" 的字段 "${mapping.fieldName}"`);
+      }
+      
       for (const [paramName, mapping] of Object.entries(nodeMapping)) {
         const nodeId = mapping.nodeId;
         const fieldName = mapping.fieldName;
         let paramValue = params[paramName];
+        
+        // 如果params中没有直接匹配的参数，尝试找类似的参数（比如image vs image_input）
+        if (!paramValue) {
+          // 不使用下划线前缀
+          if (paramName.endsWith('_input')) {
+            const alternativeName = paramName.replace(/_input$/, '');
+            if (params[alternativeName]) {
+              paramValue = params[alternativeName];
+              console.log(`🔄 参数"${paramName}"未找到，使用日常参数"${alternativeName}"`);
+            }
+          }
+        }
 
         // 节点存在性检查
         if (!prompt[nodeId]) {
@@ -209,12 +286,13 @@ class ComfyUITaskService {
    * @returns {*} 转换后的值
    */
   static _convertParamValue(fieldName, value) {
-    // 数值类字段名列表
+    // 数值字字段名列表
     const numericFields = [
       'steps', 'cfg_scale', 'cfg', 'seed', 'strength', 'denoise',
       'frames', 'video_frames', 'motion_bucket_id', 'fps',
       'augmentation_level', 'min_cfg', 'width', 'height',
-      'temperature', 'speed', 'duration', 'frame_rate', 'loop_count'
+      'temperature', 'speed', 'duration', 'frame_rate', 'loop_count',
+      'dynamic_scale', 'inference_steps'  // 新增：lip2video SONIC 工作流参数
     ];
 
     // 如果是数值字段，转换为数字
@@ -391,9 +469,11 @@ class ComfyUITaskService {
         continue;
       }
       
-      // 跳过 PrimitiveNode，因为它的值已经被直接指配给其他节点了
-      if ((node && (node.class_type === 'PrimitiveNode' || node.type === 'PrimitiveNode'))) {
-        console.log(`  ⏭️ 跳过 PrimitiveNode 节点: ${nodeId}`);
+      // ✅ 跳过不参与生成过程的节点类型（Note、PrimitiveNode等）
+      const nodeClassType = node.class_type || node.type;
+      const auxiliaryNodeTypes = ['Note', 'Reroute', 'PrimitiveNode', 'Comment'];
+      if (nodeClassType && auxiliaryNodeTypes.some(type => nodeClassType.includes(type))) {
+        console.log(`  ⏭️ 跳过辅助节点: ${nodeId} (${nodeClassType})`);
         continue;
       }
       
@@ -408,7 +488,6 @@ class ComfyUITaskService {
       }
 
       // 初始化节点 - 保留完整的节点结构
-      const nodeClassType = node.class_type || node.type;
       if (!nodeClassType) {
         console.error(`  🔴 严重错误：节点 ${nodeId} 既没有 class_type 也没有 type 属性！`);
         console.error(`     节点数据: ${JSON.stringify(node).substring(0, 200)}`);
@@ -436,7 +515,7 @@ class ComfyUITaskService {
           const nodeClassType = prompt[nodeId].class_type;
           const nodeDefinition = nodeDefinitions[nodeClassType];
           if (nodeDefinition) {
-            console.log(`     ✅ 找到节点定义 ${JSON.stringify(nodeDefinition)}`);
+            // console.log(`     ✅ 找到节点定义 ${JSON.stringify(nodeDefinition)}`);
           } else {
             console.warn(`     ⚠️ 未找到节点定义（在 nodeDefinitions 中查找 "${nodeClassType}"）`);
             console.warn(`     可用的节点定义：${Object.keys(nodeDefinitions).join(', ') || '无'}`);
@@ -474,8 +553,8 @@ class ComfyUITaskService {
               console.error(`  🔴 严重错误: 节点 ${nodeId} 的输入 "${input.name}" 里的 linkId #${input.link} 不在 linkMap 中`);
               console.error(`     应该在 links 数组中找到：[${input.link}, sourceNodeId, sourceOutputIndex, targetNodeId, targetInputIndex, type]`);
               console.error(`     但实际有效的 linkId 只有：${Object.keys(linkMap).sort((a, b) => Number(a) - Number(b)).join(', ')}`);
-              // 保存为无效链接，这样 ComfyUI 会报错
-              inputsObj[input.name] = ['', input.link];
+              console.warn(`  ⚠️ 跳过此输入，不添加无效链接`);
+              // 不添加此输入，避免创建无效链接 ['']
             }
           }
           // 注意：如果 input 有 widget，不在这里处理，在后面统一处理
@@ -489,7 +568,7 @@ class ComfyUITaskService {
           const nodeClassType = prompt[nodeId].class_type;
           const nodeDefinition = nodeDefinitions[nodeClassType];
           if (nodeDefinition) {
-            console.log(`     ✅ 找到节点定义 ${JSON.stringify(nodeDefinition)}`);
+            // console.log(`     ✅ 找到节点定义 ${JSON.stringify(nodeDefinition)}`);
           } else {
             console.warn(`     ⚠️ 未找到节点定义（在 nodeDefinitions 中查找 "${nodeClassType}"）`);
             console.warn(`     可用的节点定义：${Object.keys(nodeDefinitions).join(', ') || '无'}`);
@@ -630,7 +709,7 @@ class ComfyUITaskService {
     }
 
     console.log(`  📋 开始处理 widgets_values (${sourceNode.widgets_values ? sourceNode.widgets_values.length : 0} 个)`);
-    console.log(`  📋 开始处理 widgets_values (${sourceNode.widgets_values ? sourceNode.widgets_values.length : 0} 个)，节点定义: ${JSON.stringify(nodeDefinition.input.required)}`);
+    // console.log(`  📋 开始处理 widgets_values (${sourceNode.widgets_values ? sourceNode.widgets_values.length : 0} 个)，节点定义: ${JSON.stringify(nodeDefinition.input.required)}`);
     // 如果有节点定义，使用更精确的方法
     if (nodeDefinition && nodeDefinition.input && nodeDefinition.input.required) {
       console.log(`  ✅ 使用节点定义来处理 widgets_values`);
@@ -814,19 +893,26 @@ class ComfyUITaskService {
   static async submitTask(comfyuiUrl, prompt) {
     try {
       console.log('📤 准备提交任务到 ComfyUI');
-      console.log('🔍 内层 Prompt 结构:');
-      const promptJson = JSON.stringify(prompt, null, 2);
-      console.log(promptJson);
+      // ... existing code ...
+      
+      // 获取固定的 clientId
+      const { getWSMiddleware } = require('../middleware/wsMiddleware');
+      const wsMiddleware = getWSMiddleware();
+      const clientId = wsMiddleware.getFixedClientId();
+      wsMiddleware.getBroadcaster().connectToComfyUI(comfyuiUrl);
+      
+      // ... existing code ...
       
       // 包装成 ComfyUI API 期望的格式
       const requestPayload = {
-        client_id: this._generateClientId(),
+        client_id: clientId,
         prompt: prompt
       };
 
       console.log('\n📋 完整的 API 请求结构:');
-      const fullRequest = JSON.stringify(requestPayload, null, 2);
+      const fullRequest = JSON.stringify(requestPayload);
       console.log(fullRequest);
+      console.log(`🆔 使用固定的 clientId: ${clientId}`);
       
       // 调用 API 常量的方法提交（已包含日志）
       const taskId = await ComfyUIApiConstants.submitPrompt(comfyuiUrl, requestPayload);
@@ -853,6 +939,95 @@ class ComfyUITaskService {
   }
 
   /**
+   * 获取任务执行进度（单次查询）
+   * @param {string} comfyuiUrl - ComfyUI 服务器地址
+   * @param {string} taskId - 任务 ID
+   * @returns {Promise<Object>} 返回进度信息
+   * 返回格式：{
+   *   taskId: string,
+   *   status: 'queued' | 'executing' | 'completed' | 'error' | 'unknown',
+   *   progress: number (0-100),
+   *   currentNode: string | null,
+   *   outputs: Object | null,
+   *   error: string | null,
+   *   timestamp: string
+   * }
+   */
+  static async getTaskProgress(comfyuiUrl, taskId) {
+    try {
+      console.log(`🔍 查询任务进度: ${taskId}`);
+      const result = await ComfyUIApiConstants.getHistory(comfyuiUrl, taskId);
+      const history = result[taskId];
+
+      // 如果历史记录存在，说明任务已经执行过或正在执行
+      if (history) {
+        // 任务已完成
+        if (history.outputs) {
+          console.log(`✅ 任务 ${taskId} 已完成`);
+          return {
+            taskId,
+            status: 'completed',
+            progress: 100,
+            currentNode: null,
+            outputs: history.outputs,
+            error: null,
+            timestamp: new Date().toISOString()
+          };
+        }
+        // 任务执行出错
+        else if (history.error) {
+          console.warn(`⚠️ 任务 ${taskId} 执行出错: ${history.error}`);
+          return {
+            taskId,
+            status: 'error',
+            progress: 0,
+            currentNode: null,
+            outputs: null,
+            error: history.error,
+            timestamp: new Date().toISOString()
+          };
+        }
+        // 任务正在执行（有历史记录但没有完整的输出或错误）
+        else {
+          console.log(`⏳ 任务 ${taskId} 执行中`);
+          return {
+            taskId,
+            status: 'executing',
+            progress: 50,
+            currentNode: null,
+            outputs: null,
+            error: null,
+            timestamp: new Date().toISOString()
+          };
+        }
+      }
+
+      // 历史记录不存在，任务可能在队列中
+      console.log(`📋 任务 ${taskId} 在队列中或未开始`);
+      return {
+        taskId,
+        status: 'queued',
+        progress: 0,
+        currentNode: null,
+        outputs: null,
+        error: null,
+        timestamp: new Date().toISOString()
+      };
+    } catch (error) {
+      console.error(`❌ 获取任务进度失败: ${error.message}`);
+      return {
+        taskId,
+        status: 'unknown',
+        progress: 0,
+        currentNode: null,
+        outputs: null,
+        error: error.message,
+        timestamp: new Date().toISOString()
+      };
+    }
+  }
+
+  /**
    * 查询任务执行结果
    * @param {string} comfyuiUrl - ComfyUI 服务器地址
    * @param {string} taskId - 任务 ID
@@ -861,7 +1036,7 @@ class ComfyUITaskService {
    */
   static async queryTaskResult(comfyuiUrl, taskId, maxWaitTime = 300000) {
     const startTime = Date.now();
-    const pollInterval = 1000; // 每秒轮询一次
+    const pollInterval = 10000; // 每5秒轮询一次
 
     return new Promise((resolve, reject) => {
       const poll = async () => {
@@ -953,9 +1128,12 @@ class ComfyUITaskService {
       for (const fileParam of fileParams) {
         if (params[fileParam.name]) {
           console.log(`📤 上传文件参数: ${fileParam.name}`);
+          const fileData = params[fileParam.name];
+          console.log(`📌 文件数据类型: ${typeof fileData}`);
+          console.log(`📌 文件数据内容 (前100字符): ${JSON.stringify(fileData).substring(0, 100)}`);
           const filePath = await this.uploadFileToComfyUI(
             comfyuiUrl,
-            params[fileParam.name],
+            fileData,
             `${fileParam.name}_${Date.now()}`
           );
           processedParams[fileParam.name] = filePath;
@@ -963,6 +1141,11 @@ class ComfyUITaskService {
       }
 
       // 2. 拼装 Prompt
+      console.log('\n📋 processedParams 内容:');
+      for (const [key, value] of Object.entries(processedParams)) {
+        const displayValue = typeof value === 'string' && value.length > 50 ? value.substring(0, 50) + '...' : value;
+        console.log(`  - ${key}: ${displayValue}`);
+      }
       const prompt = await this.buildPrompt(scenarioType, nodeMapping, processedParams, workflowTemplate, comfyuiUrl);
 
       // 3. 提交任务
@@ -996,87 +1179,130 @@ class ComfyUITaskService {
       raw: outputs
     };
 
+    // 根据文件扩展名判断媒体类型
+    const getMediaTypeByFilename = (filename) => {
+      const name = filename.toLowerCase();
+      if (/\.(mp4|avi|mov|mkv|webm|flv|m3u8|webp)$/i.test(name)) return 'video';
+      if (/\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(name)) return 'audio';
+      if (/\.(jpg|jpeg|png|gif|bmp|webp)$/i.test(name)) return 'image';
+      return 'image'; // 默认为图片
+    };
+
     try {
+      console.log('\n========== 提取输出文件 =========');
+      console.log('场景类型:', scenarioType);
+      console.log('原始输出数据:', JSON.stringify(outputs, null, 2));
+      
       for (const [nodeId, output] of Object.entries(outputs)) {
-        // 提取图片
-        if (output.images && Array.isArray(output.images)) {
-          result.images.push(...output.images.map(img => {
-            // ComfyUI 返回的格式可能是对象 {filename, subfolder, type} 或字符串
+        console.log(`\n处理节点 ${nodeId}:`, output);
+        // 提取图片（支持 image 和 images 两种命名）
+        const imageOutput = output.images || output.image;
+        if (imageOutput && Array.isArray(imageOutput)) {
+          imageOutput.forEach(img => {
+            // ComfyUI 返回的格式：{filename, subfolder, type} 或字符串
             const filename = typeof img === 'string' ? img : img.filename;
             const subfolder = typeof img === 'string' ? '' : (img.subfolder || '');
+            const comfyType = typeof img === 'string' ? 'output' : (img.type || 'output');
+            
+            // 根据文件扩展名判断真正的媒体类型
+            const detectedMediaType = getMediaTypeByFilename(filename);
+            console.log(`  📊 输出数据: filename=${filename}, subfolder=${subfolder}, type=${comfyType}, 检测到类型=${detectedMediaType}`);
             
             // 构建 URL（如果提供了 ComfyUI 地址）
             let url = null;
             if (comfyuiUrl) {
-              let urlPath = filename;
+              let urlParams = `filename=${filename}&type=${comfyType}`;
               if (subfolder) {
-                urlPath = `${subfolder}/${filename}`;
+                urlParams += `&subfolder=${subfolder}`;
               }
-              url = `${comfyuiUrl}/api/view?filename=${urlPath}&type=output`;
+              url = `${comfyuiUrl}/api/view?${urlParams}`;
+              console.log(`  🔗 生成URL: ${url}`);
             }
             
-            return {
+            const fileObj = {
               filename: filename,
               subfolder: subfolder,
-              type: 'image',
+              type: comfyType,  // ComfyUI 返回的原始 type 值
+              mediaType: detectedMediaType,  // 根据文件名检测的媒体类型
               nodeId: nodeId,
-              url: url  // ✅ 添加 URL 字段
+              url: url
             };
-          }));
+            
+            // 根据检测到的媒体类型添加到相应的数组
+            if (detectedMediaType === 'video') {
+              result.videos.push(fileObj);
+            } else if (detectedMediaType === 'audio') {
+              result.audios.push(fileObj);
+            } else {
+              result.images.push(fileObj);
+            }
+          });
         }
 
-        // 提取视频
-        if (output.videos && Array.isArray(output.videos)) {
-          result.videos.push(...output.videos.map(video => {
-            // 处理视频格式
+        // 提取视频（支持 video 和 videos 两种命名 - 以及可能出现在 images 中的视频）
+        const videoOutput = output.videos || output.video;
+        if (videoOutput && Array.isArray(videoOutput)) {
+          videoOutput.forEach(video => {
+            // ComfyUI 返回的格式：{filename, subfolder, type} 或字符串
             const filename = typeof video === 'string' ? video : video.filename;
             const subfolder = typeof video === 'string' ? '' : (video.subfolder || '');
+            const comfyType = typeof video === 'string' ? 'output' : (video.type || 'output');
+            
+            console.log(`  📊 视频数据: filename=${filename}, subfolder=${subfolder}, type=${comfyType}`);
             
             // 构建 URL（如果提供了 ComfyUI 地址）
             let url = null;
             if (comfyuiUrl) {
-              let urlPath = filename;
+              let urlParams = `filename=${filename}&type=${comfyType}`;
               if (subfolder) {
-                urlPath = `${subfolder}/${filename}`;
+                urlParams += `&subfolder=${subfolder}`;
               }
-              url = `${comfyuiUrl}/api/view?filename=${urlPath}&type=output`;
+              url = `${comfyuiUrl}/api/view?${urlParams}`;
+              console.log(`  🔗 生成URL: ${url}`);
             }
             
-            return {
+            result.videos.push({
               filename: filename,
               subfolder: subfolder,
-              type: 'video',
+              type: comfyType,  // ComfyUI 返回的原始 type 值
+              mediaType: 'video',  // 我们的分类
               nodeId: nodeId,
-              url: url  // ✅ 添加 URL 字段
-            };
-          }));
+              url: url
+            });
+          });
         }
 
-        // 提取音频
-        if (output.audios && Array.isArray(output.audios)) {
-          result.audios.push(...output.audios.map(audio => {
-            // 处理音频格式
+        // 提取音频（支持 audio 和 audios 两种命名）
+        const audioOutput = output.audios || output.audio;
+        if (audioOutput && Array.isArray(audioOutput)) {
+          audioOutput.forEach(audio => {
+            // ComfyUI 返回的格式：{filename, subfolder, type} 或字符串
             const filename = typeof audio === 'string' ? audio : audio.filename;
             const subfolder = typeof audio === 'string' ? '' : (audio.subfolder || '');
+            const comfyType = typeof audio === 'string' ? 'output' : (audio.type || 'output');
+            
+            console.log(`  📊 音频数据: filename=${filename}, subfolder=${subfolder}, type=${comfyType}`);
             
             // 构建 URL（如果提供了 ComfyUI 地址）
             let url = null;
             if (comfyuiUrl) {
-              let urlPath = filename;
+              let urlParams = `filename=${filename}&type=${comfyType}`;
               if (subfolder) {
-                urlPath = `${subfolder}/${filename}`;
+                urlParams += `&subfolder=${subfolder}`;
               }
-              url = `${comfyuiUrl}/api/view?filename=${urlPath}&type=output`;
+              url = `${comfyuiUrl}/api/view?${urlParams}`;
+              console.log(`  🔗 生成URL: ${url}`);
             }
             
-            return {
+            result.audios.push({
               filename: filename,
               subfolder: subfolder,
-              type: 'audio',
+              type: comfyType,  // ComfyUI 返回的原始 type 值
+              mediaType: 'audio',  // 我们的分类
               nodeId: nodeId,
-              url: url  // ✅ 添加 URL 字段
-            };
-          }));
+              url: url
+            });
+          });
         }
 
         // 提取文本
@@ -1089,7 +1315,11 @@ class ComfyUITaskService {
         }
       }
 
-      console.log(`✅ 提取输出: ${result.images.length} 张图片, ${result.videos.length} 个视频, ${result.audios.length} 个音频`);
+      console.log('\n========== 提取结果 =========');
+      console.log(`✅ 图片: ${result.images.length} 张`);
+      console.log(`✅ 视频: ${result.videos.length} 个`);
+      console.log(`✅ 音频: ${result.audios.length} 个`);
+      console.log(`✅ 文本: ${result.texts.length} 条`);
 
       return result;
     } catch (error) {
@@ -1130,12 +1360,12 @@ class ComfyUITaskService {
         console.log(`\n🖼️ 开始下载 ${files.images.length} 张图片...`);
         for (const img of files.images) {
           try {
-            // 构建完整 URL，包括 subfolder
-            let filename = img.filename;
+            // 构建完整 URL，使用对象中保存的 type 值
+            let urlParams = `filename=${img.filename}&type=${img.type || 'output'}`;
             if (img.subfolder) {
-              filename = `${img.subfolder}/${img.filename}`;
+              urlParams += `&subfolder=${img.subfolder}`;
             }
-            const url = `${comfyuiUrl}/api/view?filename=${filename}&type=output`;
+            const url = `${comfyuiUrl}/api/view?${urlParams}`;
             const localPath = path.join(outputDir, `image_${Date.now()}_${img.filename}`);
             
             await this._downloadFile(url, localPath);
@@ -1157,12 +1387,12 @@ class ComfyUITaskService {
         console.log(`\n🎬 开始下载 ${files.videos.length} 个视频...`);
         for (const video of files.videos) {
           try {
-            // 构建完整 URL，包括 subfolder
-            let filename = video.filename;
+            // 构建完整 URL，使用对象中保存的 type 值
+            let urlParams = `filename=${video.filename}&type=${video.type || 'output'}`;
             if (video.subfolder) {
-              filename = `${video.subfolder}/${video.filename}`;
+              urlParams += `&subfolder=${video.subfolder}`;
             }
-            const url = `${comfyuiUrl}/api/view?filename=${filename}&type=output`;
+            const url = `${comfyuiUrl}/api/view?${urlParams}`;
             const localPath = path.join(outputDir, `video_${Date.now()}_${video.filename}`);
             
             await this._downloadFile(url, localPath);
@@ -1184,12 +1414,12 @@ class ComfyUITaskService {
         console.log(`\n🎵 开始下载 ${files.audios.length} 个音频...`);
         for (const audio of files.audios) {
           try {
-            // 构建完整 URL，包括 subfolder
-            let filename = audio.filename;
+            // 构建完整 URL，使用对象中保存的 type 值
+            let urlParams = `filename=${audio.filename}&type=${audio.type || 'output'}`;
             if (audio.subfolder) {
-              filename = `${audio.subfolder}/${audio.filename}`;
+              urlParams += `&subfolder=${audio.subfolder}`;
             }
-            const url = `${comfyuiUrl}/api/view?filename=${filename}&type=output`;
+            const url = `${comfyuiUrl}/api/view?${urlParams}`;
             const localPath = path.join(outputDir, `audio_${Date.now()}_${audio.filename}`);
             
             await this._downloadFile(url, localPath);

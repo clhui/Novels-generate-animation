@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
@@ -23,6 +23,14 @@
         .container {
             max-width: 1400px;
             margin: 0 auto;
+            transition: margin-left 0.3s ease, max-width 0.3s ease;
+            padding: 0 20px;
+        }
+        
+        .container.with-sidebar {
+            /* 已改为底部栏，不需要左边距 */
+            /* max-width: 1000px; */
+            /* margin-left: 420px; */
         }
 
         header {
@@ -288,6 +296,7 @@
             margin-bottom: 0.5rem;
             font-size: 0.9rem;
             color: #666;
+            flex-wrap: nowrap;
         }
 
         .api-info-label {
@@ -295,6 +304,7 @@
             margin-right: 0.5rem;
             color: #333;
             min-width: 80px;
+            flex-shrink: 0;
         }
 
         .api-info-value {
@@ -302,12 +312,22 @@
             flex: 1;
         }
 
-        .status-indicator {
+        .api-status-dot {
             display: inline-block;
             width: 10px;
             height: 10px;
             border-radius: 50%;
             margin-right: 0.5rem;
+            flex-shrink: 0;
+        }
+        
+        .api-info-item:first-child {
+            white-space: nowrap;
+            flex-wrap: nowrap !important;
+        }
+        
+        .api-info-item:first-child .api-info-value {
+            flex: 0 0 auto;
         }
 
         .status-enabled {
@@ -905,6 +925,7 @@
             <button class="tab-btn" onclick="switchTab('text2music')">🎵 文生音乐</button>
             <button class="tab-btn" onclick="switchTab('text2sound')">🔊 文生音效</button>
             <button class="tab-btn" data-tab="api-adapters" onclick="switchTab('api-adapters')">⚡ API适配器</button>
+            <button class="tab-btn" onclick="switchTab('comfyui-monitor')">🤖 ComfyUI监控</button>
         </div>
 
         <div class="content">
@@ -915,6 +936,7 @@
                     <p>暂无API配置，点击"添加新API配置"开始</p>
                 </div>
             </div>
+        </div>
         <!-- ===== 新增：API 适配器选项卡 ===== -->
         <div class="tab-content" id="api-adapters-tab" style="display: none;">
             <div class="content">
@@ -953,6 +975,13 @@
             </div>
         </div>
 
+        <!-- ComfyUI 监控选项卡 -->
+        <div class="tab-content" id="comfyui-monitor-tab" style="display: none;">
+            <div class="content" style="padding: 0;">
+                <div id="comfyui-monitor-container" style="width: 100%; min-height: 600px;"></div>
+            </div>
+        </div>
+
         <!-- 工作流管理功能已迁移到 workflow-manager.html -->
         <div class="modal" id="configModal">
             <div class="modal-content">
@@ -981,7 +1010,7 @@
                             <option value="text2text">文生文</option>
                             <option value="text2voice">文生语音</option>
                             <option value="text2music">文生音乐</option>
-                            <option value="text2sound">文生音效</option>
+                            <option value="text2sound">文生音效</option>`n                            <option value="lip2video">对口型</option>
                         </select>
                         <div id="apiTypeInfo" style="margin-top: 10px; padding: 10px; background: #f0f7ff; border-left: 3px solid #0066cc; border-radius: 3px; display: none;">
                             <strong id="apiTypeTitle"></strong>
@@ -1050,8 +1079,7 @@
                         <!-- ... existing code ... -->
                     </div>
 
-                    <!-- ComfyUI专用配置区域 - 已删除，参数已移出 -->
-                    
+
                     <!-- 云端API专用配置区域 -->
                     <div id="cloudConfigSection">
                         <div class="form-group">
@@ -1143,7 +1171,8 @@
             text2text: ['阿里云', 'OpenAI', 'Anthropic', 'DeepSeek', '腾讯', 'Meta'],
             text2voice: ['阿里云', 'OpenAI', 'ComfyUI'],
             text2music: ['ComfyUI', '阿里云', '百度文心', '腾讯', 'Google', 'Meta'],
-            text2sound: ['ComfyUI', '阿里云', '百度文心', '腾讯', 'Azure', 'Google']
+            text2sound: ['ComfyUI', '阿里云', '百度文心', '腾讯', 'Azure', 'Google'],
+            lip2video: ['ComfyUI', '阿里云']
         };
 
         // 模型名称映射
@@ -1752,7 +1781,7 @@
 
                     <div class="api-info">
                         <div class="api-info-item">
-                            <span class="status-indicator ${config.enabled ? 'status-enabled' : 'status-disabled'}"></span>
+                            <span class="api-status-dot ${config.enabled ? 'status-enabled' : 'status-disabled'}"></span>
                             <span>${config.enabled ? '已启用' : '已禁用'}</span>
                         </div>
                         <div class="api-info-item">
@@ -1822,30 +1851,115 @@
         // 切换标签
         function switchTab(tab) {
             currentTab = tab;
-            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-            event.target.classList.add('active');
+            const containerElement = document.querySelector('.container');
+            
+            // 移除所有按钮的 active 类
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            // 根据 tab 参数找到对应的按钮并添加 active 类
+            const tabBtnMap = {
+                'all': '全部配置',
+                'text2image': '文生图',
+                'image2image': '图生图',
+                'text2video': '文生视频',
+                'image2video': '图生视频',
+                'text2text': '文生文',
+                'text2voice': '🎤 文生语音',
+                'text2music': '🎵 文生音乐',
+                'text2sound': '🔊 文生音效',
+                'api-adapters': '⚡ API适配器',
+                'comfyui-monitor': '🤖 ComfyUI监控'
+            };
+            
+            // 查找并激活对应的按钮
+            const tabName = tabBtnMap[tab];
+            if (tabName) {
+                document.querySelectorAll('.tab-btn').forEach(btn => {
+                    if (btn.textContent.includes(tabName)) {
+                        btn.classList.add('active');
+                    }
+                });
+            }
             
             // 隐藏所有tab内容
             const apiContainer = document.getElementById('apiContainer');
             const apiAdaptersTab = document.getElementById('api-adapters-tab');
+            const comfyuiMonitorTab = document.getElementById('comfyui-monitor-tab');
             const workflowManagementTab = document.getElementById('workflow-management-tab');
             
-            if (tab === 'api-adapters') {
+            if (tab === 'comfyui-monitor') {
+                // 显示 ComfyUI 监控选项卡
+                if (apiContainer) apiContainer.style.display = 'none';
+                if (apiAdaptersTab) apiAdaptersTab.style.display = 'none';
+                if (comfyuiMonitorTab) comfyuiMonitorTab.style.display = 'block';
+                if (workflowManagementTab) workflowManagementTab.style.display = 'none';
+                // 添加样式类以为监控面板腾出空间
+                if (containerElement) {
+                    containerElement.classList.add('with-sidebar');
+                }
+                // document.body.style.marginLeft = '420px'; // 已改为底部栏，不需要左边距
+                // 初始化 ComfyUI 监控面板
+                initComfyUIMonitor();
+            } else if (tab === 'api-adapters') {
                 // 显示API适配器选项卡
-                apiContainer.style.display = 'none';
-                apiAdaptersTab.style.display = 'block';
-                workflowManagementTab.style.display = 'none';
+                if (apiContainer) apiContainer.style.display = 'none';
+                if (apiAdaptersTab) apiAdaptersTab.style.display = 'block';
+                if (workflowManagementTab) workflowManagementTab.style.display = 'none';
+                // 移除样式类
+                if (containerElement) containerElement.classList.remove('with-sidebar');
+                // 已改为底部栏，不需要左边距
+                // document.body.style.marginLeft = '0';
             } else if (tab === 'workflow-management') {
                 // 显示工作流管理选项卡
-                apiContainer.style.display = 'none';
-                apiAdaptersTab.style.display = 'none';
-                workflowManagementTab.style.display = 'block';
+                if (apiContainer) apiContainer.style.display = 'none';
+                if (apiAdaptersTab) apiAdaptersTab.style.display = 'none';
+                if (workflowManagementTab) workflowManagementTab.style.display = 'block';
+                // 移除样式类
+                if (containerElement) containerElement.classList.remove('with-sidebar');
+                // 已改为底部栏，不需要左边距
+                // document.body.style.marginLeft = '0';
+                renderConfigs();
             } else {
                 // 显示传统配置列表
-                apiContainer.style.display = 'grid';
-                apiAdaptersTab.style.display = 'none';
-                workflowManagementTab.style.display = 'none';
+                if (apiContainer) apiContainer.style.display = 'grid';
+                if (apiAdaptersTab) apiAdaptersTab.style.display = 'none';
+                if (workflowManagementTab) workflowManagementTab.style.display = 'none';
+                // 移除样式类
+                if (containerElement) containerElement.classList.remove('with-sidebar');
+                // 已改为底部栏，不需要左边距
+                // document.body.style.marginLeft = '0';
                 renderConfigs();
+            }
+        }
+
+        // 初始化 ComfyUI 监控面板
+        function initComfyUIMonitor() {
+            const container = document.getElementById('comfyui-monitor-container');
+            if (!container) return;
+            
+            // 检查是否已经初始化
+            if (window.comfyUIMonitorPanel) {
+                console.log('🤖 ComfyUI 监控面板已经初始化');
+                return;
+            }
+            
+            // 加载 ComfyUI 监控面板
+            if (typeof ComfyUIMonitorPanel !== 'undefined') {
+                console.log('🤖 创建 ComfyUI 监控面板市例');
+                window.comfyUIMonitorPanel = new ComfyUIMonitorPanel();
+                
+                // 将监控面板的HTML中移动到容器中
+                const panelElement = document.getElementById('comfyuiMonitorPanel');
+                if (panelElement) {
+                    container.innerHTML = '';
+                    container.appendChild(panelElement);
+                    console.log('✅ ComfyUI 监控面板已添加到页面');
+                }
+            } else {
+                console.warn('⚠️ ComfyUIMonitorPanel 类未加载');
+                container.innerHTML = '<div style="padding: 20px; color: #e74c3c;"><p>⚠️ ComfyUI 监控面板加载失败</p><p style="color: #666; font-size: 0.9rem; margin-top: 10px;">请检查是否实例 comfyui-monitor-panel.js 脚本</p></div>';
             }
         }
 
@@ -1907,7 +2021,6 @@
         // 切换配置区域显示
         function toggleConfigSections() {
             const modelType = document.getElementById('modelType').value;
-            const comfyuiSection = document.getElementById('comfyuiConfigSection');
             const cloudSection = document.getElementById('cloudConfigSection');
             const modelNameGroup = document.getElementById('modelNameGroup');
             const customWorkflowSection = document.getElementById('customWorkflowSection');
@@ -1921,7 +2034,6 @@
             if (modelType === 'ComfyUI') {
                 console.log('✅ 选择了 ComfyUI，显示工作流配置部分');
                 // 隐藏旧的配置方式（手动配置节点ID）
-                if (comfyuiSection) comfyuiSection.style.display = 'none';
                 if (customWorkflowSection) customWorkflowSection.style.display = 'none';
                 // 显示新的配置方式（选择已保存的工作流配置）
                 if (savedWorkflowConfigSection) savedWorkflowConfigSection.style.display = 'block';
@@ -1935,10 +2047,8 @@
                 // 显示ComfyUI参数部分
                 if (promptParamsSection) promptParamsSection.style.display = 'block';
                 if (samplerParamsSection) samplerParamsSection.style.display = 'block';
-                // 注意：不在这里调用refreshSavedWorkflowConfigs()，由编辑函数在必要时调用
             } else {
                 console.log('✅ 选择了其他API厂商，显示云API配置部分');
-                if (comfyuiSection) comfyuiSection.style.display = 'none';
                 if (customWorkflowSection) customWorkflowSection.style.display = 'none';
                 if (savedWorkflowConfigSection) savedWorkflowConfigSection.style.display = 'none';
                 if (cloudSection) cloudSection.style.display = 'block';
@@ -2413,7 +2523,7 @@
             }
         }
 
-        // 打开创建模态框
+// 打开创建模态框
         function openCreateModal() {
             document.getElementById('configId').value = '';
             document.getElementById('configForm').reset();
@@ -3076,12 +3186,6 @@
                 return false;
             }
             
-            // 如果ComfyUI需要验证，此时才会需要默认端点
-            if (formData.modelType === 'ComfyUI' && !formData.endpoint) {
-                // 使用默认的ComfyUI端点
-                formData.endpoint = 'http://127.0.0.1:8188';
-            }
-            
             // ComfyUI不需要API Key
             if (formData.modelType !== 'ComfyUI' && !formData.apiKey) {
                 showAlert('请输入API Key', 'error');
@@ -3099,19 +3203,21 @@
                 const controller = new AbortController();
                 const timeoutId = setTimeout(() => controller.abort(), 45000); // 45秒超时，剪阐 DeepSeek 响应较慢
                                 
+                const requestBody = {
+                    endpoint: formData.endpoint,
+                    apiKey: formData.apiKey,
+                    modelType: formData.modelType, // 使用厠商类型进行验证
+                    modelName: formData.modelName, // 传递模型名称
+                    secretKey: formData.secretKey || null,
+                    apiType: formData.apiType, // 传递场景类型（所有API都传递，不仅ComfyUI）
+                    // 如果是ComfyUI，添加工作流信息
+                    workflowTemplate: formData.modelType === 'ComfyUI' ? (document.getElementById('savedWorkflowConfigId') && document.getElementById('savedWorkflowConfigId').value) : undefined
+                };
+                
                 const response = await fetch('/api/validate-config', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        endpoint: formData.endpoint,
-                        apiKey: formData.apiKey,
-                        modelType: formData.modelType, // 使用厠商类型进行验证
-                        modelName: formData.modelName, // 传递模型名称
-                        secretKey: formData.secretKey || null,
-                        apiType: formData.apiType, // 传递场景类型（所有API都传递，不仅ComfyUI）
-                        // 如果是ComfyUI，添加工作流信息
-                        workflowTemplate: formData.modelType === 'ComfyUI' ? (document.getElementById('savedWorkflowConfigId') && document.getElementById('savedWorkflowConfigId').value) : undefined
-                    }),
+                    body: JSON.stringify(requestBody),
                     signal: controller.signal
                 });
                                 
@@ -3120,15 +3226,37 @@
                 const result = await response.json();
 
                 if (result.success) {
-                    // 检查ComfyUI是否需要用户输入参数进行真实验证
-                    if (formData.modelType === 'ComfyUI' && result.data?.requiresParams) {
+                    console.log('✅ 验证成功，完整响应:', JSON.stringify(result, null, 2));
+                    console.log('  - result.data:', result.data);
+                    console.log('  - result.data?.requiresParams:', result.data?.requiresParams);
+                    console.log('  - modelType:', formData.modelType);
+                    console.log('  - 条件检查:', formData.modelType === 'ComfyUI' && result.data?.requiresParams);
+                    
+                    // ComfyUI 特殊处理：尽管没有 params，也要提示用户输入参数
+                    if (formData.modelType === 'ComfyUI' && (result.data?.requiresParams || result.data?.status === 'connected')) {
                         console.log('😨 ComfyUI需要用户输入参数进行验证');
+                        console.log('📊 返回数据:', result.data);
                         validateBtn.textContent = originalText;
                         validateBtn.disabled = false;
                         
                         // 显示参数输入对话框
+                        // 显示参数输入对话框
                         const workflowConfigIdElem = document.getElementById('savedWorkflowConfigId');
                         const workflowId = workflowConfigIdElem ? workflowConfigIdElem.value : '';
+                        
+                        // 准备默认值（随机种子）
+                        const randomSeed = Math.floor(Math.random() * 1000000);
+                        const defaultValues = {
+                            prompt: `一个美丽的棾丘，整洁水面，和飘浮的敦 [seed:${randomSeed}]`,
+                            negative_prompt: '模糊，低质量，失真'
+                        };
+                        
+                        // 显示参数输入对话框之前，点击connectBtn建立WebSocket连接
+                        const connectBtn = document.getElementById('connectBtn');
+                        if (connectBtn) {
+                            console.log('🔌 点击connectBtn建立WebSocket连接');
+                            connectBtn.click();
+                        }
                         
                         window.comfyUITaskDialog.showTaskDialog(
                             formData.apiType,
@@ -3140,6 +3268,20 @@
                             async (params) => {
                                 // 用户输入参数后，再次调用验证
                                 try {
+                                    // 先关闭对话框，显示提示，连接 WebSocket，然后再调用后台接口
+                                    // 关闭参数输入对话框
+                                    window.comfyUITaskDialog.close && window.comfyUITaskDialog.close();
+                                    
+                                    // 显示"⏳ 任务处理中"提示（右上角toast，立即显示，不延迟）
+                                    // 注意：taskId 在后台返回后才能被提取，所以先传 null，然后在后台返回后更新
+                                    window.comfyUITaskDialog.showProcessingToast(null);
+
+                                    // 自动触发连接功能（在调用后台接口之前）
+                                    if (window.monitorPanel) {
+                                        console.log('🔗 自动触发连接功能');
+                                        window.monitorPanel.connect();
+                                    }
+                                    // 现在调用后台接口
                                     const submitResponse = await fetch('/api/validate-config', {
                                         method: 'POST',
                                         headers: { 'Content-Type': 'application/json' },
@@ -3159,11 +3301,10 @@
                                         console.log('✅ 任务输出:', submitResult.data.outputs);
                                         console.log('✅ 完整任务结果:', submitResult.data);
                                         
-                                        // 显示成功消息
-                                        window.comfyUITaskDialog.showResult(
-                                            true,
-                                            '🚀 ComfyUI验证成功，实际执行了任务\n任务ID: ' + submitResult.data.taskId
-                                        );
+                                        // 收到验证结果后立即关闭右上角toast
+                                        if (window.comfyuiProcessingToast) {
+                                            window.comfyuiProcessingToast.close();
+                                        }
                                         
                                         // 设置 pendingFormData，为保存按钮执行
                                         window.pendingFormData = formData;
@@ -3176,15 +3317,19 @@
                                             saveBtn.style.cursor = 'pointer';
                                         }
                                         
-                                        // 不关闭modal，保持配置界面打开，这样用户可以看到並点击保存按钮
-                                        // 关闭参数输入对话框
-                                        window.comfyUITaskDialog.close && window.comfyUITaskDialog.close();
-                                        
                                         // 在结果预览区域显示任务输出
                                         if (submitResult.data) {
                                             console.log('📊 准备显示验证结果，数据:', submitResult.data);
                                             displayValidationResultOnPage(submitResult.data, formData.modelName, formData.modelType, submitResult.localFiles);
                                         }
+                                        
+                                        // 启动进度监听
+                                        if (submitResult.data.taskId) {
+                                            console.log('🔄 开始监听任务进度:', submitResult.data.taskId);
+                                            // 不再更新toast，已经关闭了
+                                            window.comfyUITaskDialog.monitorProgress(submitResult.data.taskId);
+                                        }
+
                                     } else {
                                         window.comfyUITaskDialog.showResult(
                                             false,
@@ -3197,7 +3342,8 @@
                                         error.message || '任务执行出错'
                                     );
                                 }
-                            }
+                            },
+                            defaultValues
                         );
                         return true;
                     }
@@ -3254,9 +3400,28 @@
                         validateBtn.textContent = originalText;
                         validateBtn.disabled = false;
                     }, 3000);
+                    
+                    // ComfyUI验证成功后自动触发连接功能
+                    if (formData.modelType === 'ComfyUI') {
+                        console.log('🔗 ComfyUI验证成功，自动触发连接功能');
+                        if (window.monitorPanel) {
+                            window.monitorPanel.connect();
+                        }
+                    }
+                    
                     return true;
                 } else {
-                    showAlert(`❌ API验证失败\n${result.message || '请检查API Key和端点是否正确'}`, 'error');
+                    let errorMsg = `❌ API验证失败\n${result.message || '请检查API Key和端点是否正确'}`;
+                    
+                    // 如果是 ComfyUI，提供更详细的提示
+                    if (formData.modelType === 'ComfyUI') {
+                        errorMsg += '\n\n💡 ComfyUI 配置提示:\n' +
+                            '• 确保 ComfyUI 服务器正在运行\n' +
+                            '• 检查 API 端点（默认: http://127.0.0.1:8188）\n' +
+                            '• 检查网络连接';
+                    }
+                    
+                    showAlert(errorMsg, 'error');
                     validateBtn.textContent = originalText;
                     validateBtn.disabled = false;
                     return false;
@@ -3308,8 +3473,8 @@
                 if (apiResponse?.outputs?.videos && apiResponse.outputs.videos.length > 0) {
                     const video = apiResponse.outputs.videos[0];
                     if (video.url) {
-                        extracted.text = `视频 URL: ${video.url}`;
-                        console.log('✅ 从 outputs.videos[0].url 提取');
+                        extracted.videoUrl = video.url;
+                        console.log('✅ 从 outputs.videos[0].url 提取视频:', extracted.videoUrl);
                     }
                 }
                 
@@ -3323,7 +3488,7 @@
                 }
                 
                 // 如果没有提取到任何内容，显示成功提示
-                if (!extracted.imageUrl && !extracted.audioUrl && !extracted.text) {
+                if (!extracted.imageUrl && !extracted.audioUrl && !extracted.videoUrl && !extracted.text) {
                     extracted.text = '✅ ComfyUI 验证成功！任务已完成。';
                 }
                 
@@ -3356,7 +3521,7 @@
                 // 如果还是任务阶段，则显示任务ID
                 if (apiResponse?.output?.task_id) {
                     extracted.taskId = apiResponse.output.task_id;
-                    extracted.text = `任务ID: ${apiResponse.output.task_id}\n模型: ${modelName}\n状态: 任务处理中...`;
+                    extracted.text = `任务ID: ${apiResponse.output.task_id}\n模型: ${modelName}\n状态: ♾️ 任务处理中`;
                 }
                 return extracted;
             }
@@ -3452,92 +3617,7 @@
                     </div>
                 </div>
             `;
-            
-            // ComfyUI 特殊处理：直接从 outputs 中提取图片、视频、音频
-            if (modelType === 'ComfyUI' || modelType === 'comfyui') {
-                console.log('🎎 ComfyUI 返回格式检测');
-                
-                // 显示图片
-                if (data?.outputs?.images && data.outputs.images.length > 0) {
-                    contentHtml += `
-                        <div class="result-section">
-                            <div class="result-section-title">🖼️ ComfyUI 生成图片 (${data.outputs.images.length} 张)</div>
-                    `;
-                    
-                    for (const img of data.outputs.images) {
-                        const imgUrl = img.url;  // 使用转换后的 URL
-                        contentHtml += `
-                            <div style="margin-bottom: 15px;">
-                                <div style="text-align: center; margin-bottom: 10px;">
-                                    <img src="${imgUrl}" 
-                                         class="result-image" 
-                                         alt="ComfyUI 生成图片"
-                                         style="max-width: 100%; max-height: 400px; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.15);"
-                                         onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22200%22%3E%3Crect fill=%22%23f0f0f0%22 width=%22200%22 height=%22200%22/%3E%3Ctext x=%2250%25%22 y=%2250%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 font-family=%22Arial%22%3E图片加载失败%3C/text%3E%3C/svg%3E'">
-                                </div>
-                                <div style="margin-top: 8px; padding: 8px; background: #f5f5f5; border-radius: 4px; font-size: 11px; word-break: break-all;">
-                                    <strong>🔧 ComfyUI URL:</strong> ${imgUrl}
-                                </div>
-                                <div style="margin-top: 6px; padding: 8px; background: #f9f9f9; border-radius: 4px; font-size: 11px;">
-                                    <strong>🔍 文件名:</strong> ${img.filename}
-                                </div>
-                            </div>
-                        `;
-                    }
-                    
-                    contentHtml += `</div>`;
-                }
-                
-                // 显示视频
-                if (data?.outputs?.videos && data.outputs.videos.length > 0) {
-                    contentHtml += `
-                        <div class="result-section">
-                            <div class="result-section-title">🎬 ComfyUI 生成视频 (${data.outputs.videos.length} 个)</div>
-                    `;
-                    
-                    for (const video of data.outputs.videos) {
-                        const videoUrl = video.url;
-                        contentHtml += `
-                            <div style="margin-bottom: 15px;">
-                                <video controls style="width: 100%; max-height: 400px; border-radius: 6px;">
-                                    <source src="${videoUrl}" type="video/mp4">
-                                    你的浏览器不支持 video 元素
-                                </video>
-                                <div style="margin-top: 8px; padding: 8px; background: #f5f5f5; border-radius: 4px; font-size: 11px; word-break: break-all;">
-                                    <strong>🔧 URL:</strong> ${videoUrl}
-                                </div>
-                            </div>
-                        `;
-                    }
-                    
-                    contentHtml += `</div>`;
-                }
-                
-                // 显示音频
-                if (data?.outputs?.audios && data.outputs.audios.length > 0) {
-                    contentHtml += `
-                        <div class="result-section">
-                            <div class="result-section-title">🎵 ComfyUI 生成音频 (${data.outputs.audios.length} 个)</div>
-                    `;
-                    
-                    for (const audio of data.outputs.audios) {
-                        const audioUrl = audio.url;
-                        contentHtml += `
-                            <div style="margin-bottom: 15px;">
-                                <audio controls class="result-audio" style="width: 100%;">
-                                    <source src="${audioUrl}" type="audio/mpeg">
-                                    你的浏览器不支持 audio 元素
-                                </audio>
-                                <div style="margin-top: 8px; padding: 8px; background: #f5f5f5; border-radius: 4px; font-size: 11px; word-break: break-all;">
-                                    <strong>🔧 URL:</strong> ${audioUrl}
-                                </div>
-                            </div>
-                        `;
-                    }
-                    
-                    contentHtml += `</div>`;
-                }
-            }
+
             
             // 先显示本地下载的文件
             if (localFiles && localFiles.files && localFiles.files.length > 0) {
@@ -3654,13 +3734,18 @@
                 console.log('🎵 检测到音频URL:', extracted.audioUrl);
                 contentHtml += `
                     <div class="result-section">
-                        <div class="result-section-title">🎵 音频内容</div>
-                        <audio controls class="result-audio">
-                            <source src="${extracted.audioUrl}" type="audio/mpeg">
-                            你的浏览器不支持 audio 元素
-                        </audio>
+                        <div class="result-section-title">🎵 生成的音频</div>
+                        <div style="margin-bottom: 1rem;">
+                            <audio controls style="width: 100%; height: 40px;">
+                                <source src="${extracted.audioUrl}" type="audio/mpeg">
+                                你的浏览器不支持 audio 元素
+                            </audio>
+                        </div>
                         <div class="result-image-url">
                             <strong>URL:</strong> ${extracted.audioUrl}
+                        </div>
+                        <div style="margin-top: 8px; padding: 8px; background: #fff3cd; border-radius: 4px; font-size: 12px; color: #856404;">
+                            <strong>⚠️ 提示:</strong> 音频链接有效期24小时，建议及时下载或保存
                         </div>
                     </div>
                 `;
@@ -3669,12 +3754,29 @@
             // 显示提取的文本
             if (extracted.text) {
                 console.log('📝 检测到文本内容');
-                contentHtml += `
-                    <div class="result-section">
-                        <div class="result-section-title">📝 验证结果</div>
-                        <div class="result-text">${extracted.text.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')}</div>
-                    </div>
-                `;
+                // 检查是否是任务处理中的状态
+                const isProcessing = extracted.text.includes('任务处理中');
+                let resultText = extracted.text.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+                
+                // 如果是任务处理中，添加加载动画符号
+                if (isProcessing) {
+                    contentHtml += `
+                        <div class="result-section">
+                            <div class="result-section-title">📝 验证结果</div>
+                            <div class="result-text" style="display: flex; align-items: center; gap: 15px;">
+                                <div class="spinner" style="width: 30px; height: 30px; border: 3px solid #f3f3f3; border-top: 3px solid #667eea; flex-shrink: 0;"></div>
+                                <div>${resultText}</div>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    contentHtml += `
+                        <div class="result-section">
+                            <div class="result-section-title">📝 验证结果</div>
+                            <div class="result-text">${resultText}</div>
+                        </div>
+                    `;
+                }
             }
             
             // 显示 JSON 格式的原始数据
@@ -3809,8 +3911,9 @@
                 contentHtml += `
                     <div style="margin-bottom: 20px;">
                         <strong>📝 生成的内容:</strong>
-                        <div style="margin-top: 10px; padding: 15px; background: #f9f9f9; border: 1px solid #ddd; border-radius: 4px; max-height: 300px; overflow-y: auto; white-space: pre-wrap; word-wrap: break-word;">
-                            ${extracted.text.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')}
+                        <div style="margin-top: 10px; padding: 15px; background: #f9f9f9; border: 1px solid #ddd; border-radius: 4px; max-height: 300px; overflow-y: auto; white-space: pre-wrap; word-wrap: break-word; display: flex; align-items: center; gap: 15px;">
+                            ${extracted.text.includes('任务处理中') ? '<div class="spinner" style="width: 24px; height: 24px; border: 2px solid #f3f3f3; border-top: 2px solid #667eea; flex-shrink: 0;"></div>' : ''}
+                            <div>${extracted.text.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')}</div>
                         </div>
                     </div>
                 `;
@@ -4216,6 +4319,12 @@
     
     <!-- ComfyUI 任务参数输入对话框 -->
     <script src="js/comfyui-task-dialog.js"></script>
+    
+    <!-- ComfyUI 监控面板 -->
+    <script src="js/comfyui-monitor-panel.js"></script>
+    
+    <!-- ComfyUI 进度监控事件监听器 -->
+    <script src="js/comfyui-progress-listener.js"></script>
     
     <!-- AdapterFormEngine 样式表 -->
     <link rel="stylesheet" href="css/adapter-form.css">

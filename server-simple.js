@@ -2,6 +2,7 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const axios = require('axios');
+const multer = require('multer');
 require('dotenv').config();
 
 // 创建数据目录
@@ -34,6 +35,36 @@ const comfyuiServerConfig = new ComfyUIServerConfig();
 // Middleware
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// 配置multer用于文件上传
+const uploadsDir = path.join(__dirname, 'uploads');
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, uploadsDir);
+  },
+  filename: (req, file, cb) => {
+    // 保留原始文件名
+    cb(null, file.originalname);
+  }
+});
+
+const uploadMiddleware = multer({
+  storage: storage,
+  limits: { fileSize: 100 * 1024 * 1024 }, // 100MB
+  fileFilter: (req, file, cb) => {
+    // 只允许图片文件
+    const allowedMimes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/bmp'];
+    if (allowedMimes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('只支持图片文件'));
+    }
+  }
+});
 
 // 静态文件服务（必须在其他路由之前）
 app.use(express.static(path.join(__dirname, 'public')));
@@ -85,11 +116,19 @@ app.use('/api/scenarios', scenarioRoutes);
 
 // ComfyUI 统一生成路由 (new)
 const comfyuiRoutes = require('./src/routes/comfyui');
+// 覆盖upload-image路由以应用multer中间件
+const uploadImageRoute = express.Router();
+uploadImageRoute.post('/upload-image', uploadMiddleware.single('image'), comfyuiRoutes.handleUploadImage);
+app.use('/api/comfyui', uploadImageRoute);
 app.use('/api/comfyui', comfyuiRoutes);
 
 // ComfyUI 任务路由 (new)
 const comfyuiTaskRoutes = require('./src/routes/comfyui-task');
 app.use('/api/comfyui', comfyuiTaskRoutes);
+
+// WebSocket 进度监听路由
+const wsProgressRoutes = require('./src/routes/ws-progress');
+app.use('/api/comfyui', wsProgressRoutes);
 
 // ==================== 预设管理API ====================
 // 获取所有预设
@@ -818,7 +857,8 @@ app.post('/api/assets/:assetId/generate', async (req, res) => {
       'text2image': ['阿里云', 'OpenAI', 'Anthropic', 'Stable Diffusion', 'ComfyUI'],
       'text2voice': ['阿里云', 'OpenAI', 'ComfyUI'],
       'text2music': ['ComfyUI', '阿里云'],
-      'text2sound': ['ComfyUI', '阿里云']
+      'text2sound': ['ComfyUI', '阿里云'],
+      'lip2video': ['ComfyUI', '阿里云']
     };
     
     const supportedForType = supportedModels[requiredCapability] || [];
@@ -1164,18 +1204,32 @@ app.post('/api/validate-config', async (req, res) => {
       console.log('📋 包含参数数据（用于真实任务执行）');
     }
     
-    // ComfyUI 不需要 API Key，其他 API 需要
-    if (!endpoint || !modelType) {
-      console.log('❌ 缺少必要参数');
-      res.status(400).json({ success: false, message: '缺少必要的参数' });
+    // ComfyUI 不需要 endpoint 和 apiKey，其他 API 需要
+    if (!modelType) {
+      console.log('❌ 缺少模型类型');
+      res.status(400).json({ success: false, message: '缺少必要的参数: 模型类型' });
       return;
     }
     
-    // 如果不是 ComfyUI，则需要检查 apiKey
-    if (modelType !== 'ComfyUI' && !apiKey) {
-      console.log('❌ 非ComfyUI API缺少API Key');
-      res.status(400).json({ success: false, message: '该API类型需要API Key' });
-      return;
+    // 非 ComfyUI 的 API 需要检查 endpoint 和 apiKey
+    if (modelType !== 'ComfyUI') {
+      if (!endpoint) {
+        console.log('❌ 非ComfyUI API缺少endpoint');
+        res.status(400).json({ success: false, message: '该API类型需要API端点' });
+        return;
+      }
+      if (!apiKey) {
+        console.log('❌ 非ComfyUI API缺少API Key');
+        res.status(400).json({ success: false, message: '该API类型需要API Key' });
+        return;
+      }
+    }
+    
+    // ComfyUI 需要 endpoint（用于连接ComfyUI服务器），但在验证时可以使用默认值
+    // 如果没有 endpoint，使用默认的 ComfyUI 地址
+    if (modelType === 'ComfyUI' && !endpoint) {
+      console.log('⚠️  ComfyUI 未指定 endpoint，使用默认值: http://127.0.0.1:8188');
+      jsonData.endpoint = 'http://127.0.0.1:8188';
     }
     
     // 使用统一的验证服务
@@ -1638,11 +1692,71 @@ app.get('/workflow-selector.html', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'workflow-selector.html'));
 });
 
-// Start server
-app.listen(PORT, () => {
+app.get('/websocket-test.html', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'websocket-test.html'));
+});
+
+// ==================== WebSocket功能状态API ====================
+app.get('/api/websocket/status', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const wsMiddleware = require('./src/middleware/wsMiddleware').getWSMiddleware();
+    const broadcaster = wsMiddleware.getBroadcaster();
+    res.json({
+      success: true,
+      websocket: {
+        enabled: true,
+        comfyuiConnected: broadcaster.comfyuiWs && broadcaster.comfyuiWs.readyState === 1,
+        clientsConnected: broadcaster.clientConnections.size > 0,
+        connectedClients: broadcaster.clientConnections.size,
+        activeTasks: Object.keys(broadcaster.getActiveTasks()).length
+      }
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+});
+
+// WebSocket 客户端 ID 端点（获取固定的 clientId）
+app.get('/api/websocket/client-id', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const wsMiddleware = require('./src/middleware/wsMiddleware').getWSMiddleware();
+    const clientId = wsMiddleware.getFixedClientId();
+    res.json({
+      success: true,
+      clientId: clientId,
+      message: '获取固定的 WebSocket 客户端 ID（用于确保任务启动和 WebSocket 读取使用同一个 ID）'
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+});
+
+// ==================== 启动服务器 ====================
+const http = require('http');
+const { getWSMiddleware } = require('./src/middleware/wsMiddleware');
+
+const server = http.createServer(app);
+
+// 初始化进度广播中间件（统一处理WebSocket）
+const wsMiddleware = getWSMiddleware();
+wsMiddleware.initialize(server);
+
+server.listen(PORT, () => {
+  const wsMiddleware = getWSMiddleware();
+  const clientId = wsMiddleware.getFixedClientId();
   console.log(`✅ 服务器运行在端口 ${PORT}`);
   console.log(`📂 数据库文件: ${path.join(dataDir, 'novels.db')}`);
   console.log(`🌐 访问地址: http://localhost:${PORT}`);
+  console.log(`🔌 WebSocket地址: ws://localhost:${PORT}/ws-progress`);
+  console.log(`🆔 ComfyUI客户端ID: ${clientId}`);
   console.log('💾 使用 SQLite 轻量级数据库');
 });
 

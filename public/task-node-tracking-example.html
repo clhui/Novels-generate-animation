@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ComfyUI 节点执行追踪演示</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+      overflow: hidden;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 30px 20px;
+      text-align: center;
+    }
+
+    .header h1 {
+      font-size: 28px;
+      margin-bottom: 10px;
+    }
+
+    .header p {
+      font-size: 14px;
+      opacity: 0.9;
+    }
+
+    .content {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      padding: 30px;
+      min-height: 600px;
+    }
+
+    .section {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .section-title {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 15px;
+      color: #333;
+      padding-bottom: 10px;
+      border-bottom: 2px solid #f0f0f0;
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select,
+    textarea {
+      padding: 10px 15px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 14px;
+      font-family: inherit;
+      transition: border-color 0.3s;
+    }
+
+    input[type="text"]:focus,
+    input[type="number"]:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+
+    button {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+    }
+
+    .btn-secondary {
+      background: #f0f0f0;
+      color: #333;
+      border: 1px solid #ddd;
+      margin-top: 10px;
+    }
+
+    .btn-secondary:hover {
+      background: #e8e8e8;
+    }
+
+    .node-timeline {
+      flex: 1;
+      background: #f9f9f9;
+      border: 1px solid #eee;
+      border-radius: 8px;
+      padding: 15px;
+      overflow-y: auto;
+      max-height: 500px;
+    }
+
+    .node-item {
+      padding: 10px;
+      background: white;
+      border-left: 4px solid #667eea;
+      margin-bottom: 8px;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+
+    .node-item.current {
+      background: #e3f2fd;
+      border-left-color: #2196f3;
+      font-weight: 600;
+    }
+
+    .node-id {
+      color: #667eea;
+      font-weight: 600;
+      font-family: monospace;
+    }
+
+    .node-name {
+      color: #333;
+      margin: 3px 0;
+    }
+
+    .node-time {
+      color: #999;
+      font-size: 12px;
+    }
+
+    .stats-card {
+      background: #f9f9f9;
+      border: 1px solid #eee;
+      border-radius: 8px;
+      padding: 15px;
+      margin-bottom: 15px;
+    }
+
+    .stat-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    .stat-item:last-child {
+      border-bottom: none;
+    }
+
+    .stat-label {
+      font-weight: 600;
+      color: #333;
+    }
+
+    .stat-value {
+      color: #667eea;
+      font-weight: 600;
+    }
+
+    .info-box {
+      background: #f0f8ff;
+      border-left: 4px solid #667eea;
+      padding: 12px;
+      border-radius: 4px;
+      font-size: 13px;
+      margin-bottom: 15px;
+      line-height: 1.5;
+    }
+
+    .log-container {
+      background: #1e1e1e;
+      color: #00ff00;
+      padding: 15px;
+      border-radius: 6px;
+      font-family: 'Monaco', 'Courier New', monospace;
+      font-size: 12px;
+      max-height: 300px;
+      overflow-y: auto;
+      line-height: 1.5;
+    }
+
+    .log-entry {
+      margin: 2px 0;
+      opacity: 0.8;
+    }
+
+    .log-entry.success {
+      color: #00ff00;
+    }
+
+    .log-entry.warn {
+      color: #ffff00;
+    }
+
+    .log-entry.error {
+      color: #ff4444;
+    }
+
+    .log-entry.info {
+      color: #00ccff;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: #999;
+      padding: 30px 10px;
+    }
+
+    .empty-state-icon {
+      font-size: 48px;
+      margin-bottom: 10px;
+    }
+
+    @media (max-width: 768px) {
+      .content {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>📍 ComfyUI 节点执行追踪</h1>
+      <p>实时监听工作流中各个节点的执行情况</p>
+    </div>
+
+    <div class="content">
+      <!-- 左侧：控制面板 -->
+      <div class="section">
+        <div class="section-title">🎛️ 控制面板</div>
+
+        <div class="info-box">
+          <strong>说明:</strong> 输入任务 ID 和 ComfyUI 地址，系统会实时追踪正在执行的节点
+        </div>
+
+        <div class="input-group">
+          <label>任务 ID</label>
+          <input type="text" id="taskIdInput" placeholder="输入任务 ID" />
+
+          <label>ComfyUI 服务地址</label>
+          <input type="text" id="comfyuiUrlInput" placeholder="http://127.0.0.1:8188" value="http://127.0.0.1:8188" />
+
+          <label>工作流 JSON (可选，用于显示节点名称)</label>
+          <textarea id="workflowInput" placeholder="粘贴工作流 JSON (可选)" rows="4"></textarea>
+
+          <button class="btn-primary" onclick="startTracking()">▶️ 开始追踪</button>
+          <button class="btn-secondary" onclick="stopTracking()">⏹️ 停止追踪</button>
+          <button class="btn-secondary" onclick="clearLog()">🧹 清空日志</button>
+        </div>
+
+        <!-- 统计信息 -->
+        <div class="section-title">📊 统计信息</div>
+        <div class="stats-card">
+          <div class="stat-item">
+            <span class="stat-label">当前节点:</span>
+            <span class="stat-value" id="currentNode">-</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">总节点数:</span>
+            <span class="stat-value" id="totalNodes">0</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">已执行:</span>
+            <span class="stat-value" id="executedNodes">0</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">进度:</span>
+            <span class="stat-value" id="progressValue">0%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右侧：节点执行时间线 -->
+      <div class="section">
+        <div class="section-title">📍 节点执行时间线</div>
+        <div class="node-timeline" id="nodeTimeline">
+          <div class="empty-state">
+            <div class="empty-state-icon">📭</div>
+            <p>暂无节点数据</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 日志面板 -->
+    <div style="padding: 0 30px 30px;">
+      <div style="font-size: 18px; font-weight: 600; margin-bottom: 15px; color: #333; padding-bottom: 10px; border-bottom: 2px solid #f0f0f0;">
+        📝 实时日志
+      </div>
+      <div class="log-container" id="logContainer"></div>
+    </div>
+  </div>
+
+  <script src="js/task-progress-monitor.js"></script>
+  <script>
+    let monitor = null;
+    let currentTaskId = null;
+    let workflow = null;
+
+    function initMonitor() {
+      if (!monitor) {
+        monitor = new TaskProgressMonitor({
+          pollInterval: 2000,  // 2 秒轮询一次，更快显示变化
+          useWebSocket: true,   // 启用 WebSocket 实时节点追踪
+          onNodeChange: handleNodeChange,
+          onProgressUpdate: handleProgressUpdate,
+          onStatusChange: handleStatusChange,
+          onComplete: handleComplete,
+          onError: handleError
+        });
+      }
+    }
+
+    function startTracking() {
+      const taskId = document.getElementById('taskIdInput').value.trim();
+      const comfyuiUrl = document.getElementById('comfyuiUrlInput').value.trim();
+      const workflowJson = document.getElementById('workflowInput').value.trim();
+
+      if (!taskId) {
+        alert('请输入任务 ID');
+        return;
+      }
+
+      if (!comfyuiUrl) {
+        alert('请输入 ComfyUI 服务地址');
+        return;
+      }
+
+      // 解析工作流 JSON
+      if (workflowJson) {
+        try {
+          workflow = JSON.parse(workflowJson);
+          addLog('✅ 工作流 JSON 解析成功', 'success');
+        } catch (error) {
+          addLog(`❌ 工作流 JSON 解析失败: ${error.message}`, 'error');
+          workflow = null;
+        }
+      }
+
+      initMonitor();
+      currentTaskId = taskId;
+
+      // 开始监听
+      monitor.monitorTask(taskId, comfyuiUrl, null, workflow);
+      addLog(`🎯 开始追踪任务: ${taskId}`, 'info');
+    }
+
+    function stopTracking() {
+      if (currentTaskId && monitor) {
+        monitor.stopMonitoring(currentTaskId);
+        addLog(`⏹️ 停止追踪任务: ${currentTaskId}`, 'warn');
+        
+        // 打印最终的节点执行历史
+        setTimeout(() => {
+          monitor.printNodeHistory(currentTaskId);
+        }, 500);
+      }
+    }
+
+    function handleNodeChange(data) {
+      const { nodeId, nodeName } = data;
+      addLog(`📍 节点变化: [${nodeId}] ${nodeName}`, 'info');
+      
+      updateTimeline();
+      updateStats();
+    }
+
+    function handleProgressUpdate(data) {
+      const { progress } = data;
+      document.getElementById('progressValue').textContent = `${progress}%`;
+    }
+
+    function handleStatusChange(data) {
+      const { statusText } = data;
+      addLog(`📊 状态变化: ${statusText}`, 'warn');
+    }
+
+    function handleComplete(data) {
+      const { durationStr } = data;
+      addLog(`✅ 任务完成，耗时 ${durationStr}`, 'success');
+      
+      // 显示最终统计
+      if (currentTaskId && monitor) {
+        const stats = monitor.getNodeStats(currentTaskId);
+        addLog(`📈 共执行 ${stats.executedNodes} 个节点`, 'success');
+      }
+    }
+
+    function handleError(data) {
+      const { error } = data;
+      addLog(`❌ 任务错误: ${error}`, 'error');
+    }
+
+    function updateTimeline() {
+      if (!currentTaskId || !monitor) return;
+
+      const history = monitor.getNodeHistory(currentTaskId);
+      const current = monitor.getCurrentNode(currentTaskId);
+      const timeline = document.getElementById('nodeTimeline');
+
+      if (history.length === 0) {
+        timeline.innerHTML = '<div class="empty-state"><div class="empty-state-icon">📭</div><p>暂无节点数据</p></div>';
+        return;
+      }
+
+      let html = '';
+      history.forEach((node, index) => {
+        const isCurrent = current && current.nodeId === node.nodeId;
+        const cssClass = isCurrent ? 'node-item current' : 'node-item';
+        html += `
+          <div class="${cssClass}">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="font-size: 18px;">${index + 1}</span>
+              <div style="flex: 1;">
+                <div class="node-id">[${node.nodeId}]</div>
+                <div class="node-name">${node.nodeName}</div>
+                <div class="node-time">${node.timeStr}</div>
+              </div>
+              ${isCurrent ? '<span style="color: #2196f3; font-weight: 600;">正在执行</span>' : ''}
+            </div>
+          </div>
+        `;
+      });
+
+      timeline.innerHTML = html;
+      timeline.scrollTop = timeline.scrollHeight;
+    }
+
+    function updateStats() {
+      if (!currentTaskId || !monitor) return;
+
+      const current = monitor.getCurrentNode(currentTaskId);
+      const stats = monitor.getNodeStats(currentTaskId);
+
+      document.getElementById('currentNode').textContent = current 
+        ? `[${current.nodeId}] ${current.nodeName}`
+        : '-';
+      document.getElementById('totalNodes').textContent = stats.totalNodes;
+      document.getElementById('executedNodes').textContent = stats.executedNodes;
+    }
+
+    function addLog(message, type = 'info') {
+      const logContainer = document.getElementById('logContainer');
+      const entry = document.createElement('div');
+      entry.className = `log-entry ${type}`;
+      
+      const time = new Date().toLocaleTimeString('zh-CN');
+      entry.textContent = `[${time}] ${message}`;
+      
+      logContainer.appendChild(entry);
+      logContainer.scrollTop = logContainer.scrollHeight;
+
+      // 限制日志行数（保留最近 100 条）
+      while (logContainer.children.length > 100) {
+        logContainer.removeChild(logContainer.firstChild);
+      }
+    }
+
+    function clearLog() {
+      document.getElementById('logContainer').innerHTML = '';
+      addLog('日志已清空', 'info');
+    }
+
+    // 页面加载时初始化
+    window.addEventListener('DOMContentLoaded', () => {
+      addLog('✨ 节点追踪系统已就绪', 'success');
+    });
+
+    // 定时更新显示
+    setInterval(() => {
+      if (currentTaskId && monitor && monitor.getTaskData(currentTaskId)) {
+        updateTimeline();
+        updateStats();
+      }
+    }, 500);
+  </script>
+</body>
+</html>

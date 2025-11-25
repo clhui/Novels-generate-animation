@@ -33,7 +33,8 @@ class Text2VoiceScenario extends ScenarioAdapter {
       voice = 'jiajia',
       speed = 1.0,
       pitch = 1.0,
-      volume = 1.0
+      volume = 1.0,
+      seed
     } = input;
 
     // 验证参数
@@ -55,7 +56,7 @@ class Text2VoiceScenario extends ScenarioAdapter {
       throw new Error(`不支持的音色: ${voice}`);
     }
 
-    return {
+    const transformed = {
       text: text,
       voice: voice,
       speed: speed,
@@ -63,6 +64,13 @@ class Text2VoiceScenario extends ScenarioAdapter {
       volume: volume,
       type: 'text2voice'
     };
+
+    // 种子可选，仅在提供时添加
+    if (seed !== undefined && seed !== null) {
+      transformed.seed = parseInt(seed);
+    }
+
+    return transformed;
   }
 
   /**
@@ -157,10 +165,20 @@ class Text2VoiceScenario extends ScenarioAdapter {
           step: 0.1,
           default: 1.0,
           description: '调整音量大小'
+        },
+        {
+          name: 'seed',
+          label: '随机种子',
+          type: 'number',
+          required: false,
+          min: 0,
+          max: 4294967295,
+          placeholder: '为了重新生成的语音，输入相同的种子值（不填字段时为随机）'
         }
       ]
     };
   }
+
 }
 
 module.exports = Text2VoiceScenario;

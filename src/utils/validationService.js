@@ -24,14 +24,6 @@ class ValidationService {
   static async validateConfig(config) {
     const { endpoint, apiKey, modelType, modelName, apiType, secretKey, extraConfig, params, workflowTemplate } = config;
 
-    console.log('\n========== 验证API配置 =========');
-    console.log('API类型:', apiType);
-    console.log('模型类型:', modelType);
-    console.log('模型名称:', modelName);
-    if (params) {
-      console.log('📋 包含参数（真实执行模式）');
-    }
-
     // 根据apiType分类验证
     switch (apiType) {
       case 'text2text':
@@ -51,6 +43,8 @@ class ValidationService {
         return this.validateText2Music(config);
       case 'text2sound':
         return this.validateText2Sound(config);
+      case 'lip2video':
+        return this.validateLip2Video(config);
       default:
         // 如果apiType未指定，根据modelType推断
         if (modelType === 'ComfyUI') {
@@ -78,11 +72,11 @@ class ValidationService {
             model: modelName || 'qwen-turbo',
             input: {
               messages: [
-                { role: 'system', content: '你是一个助手。' },
-                { role: 'user', content: '你好' }
+                { role: 'system', content: '你是一个有创意的写作助手，擅长生成有趣、富有想象力的内容。' },
+                { role: 'user', content: '请写一段关于人工智能如何改变生活的短文，大约100字。' }
               ]
             },
-            parameters: { temperature: 0.5 }
+            parameters: { temperature: 0.7, max_tokens: 150 }
           }, {
             headers: {
               'Authorization': `Bearer ${apiKey}`,
@@ -103,8 +97,8 @@ class ValidationService {
         case 'OpenAI':
           response = await axios.post(endpoint, {
             model: modelName || 'gpt-3.5-turbo',
-            messages: [{ role: 'user', content: '你好' }],
-            max_tokens: 10
+            messages: [{ role: 'user', content: '请给我讲一个有趣的科学冷知识，最多50字。' }],
+            max_tokens: 100
           }, {
             headers: {
               'Authorization': `Bearer ${apiKey}`,
@@ -125,8 +119,8 @@ class ValidationService {
         case 'Anthropic':
           response = await axios.post('https://api.anthropic.com/v1/messages', {
             model: modelName || 'claude-3-sonnet-20240229',
-            max_tokens: 10,
-            messages: [{ role: 'user', content: '你好' }]
+            max_tokens: 150,
+            messages: [{ role: 'user', content: '请创意地描述一个超现实主义的梦境场景，大约80字。' }]
           }, {
             headers: {
               'x-api-key': apiKey,
@@ -148,8 +142,8 @@ class ValidationService {
         case 'DeepSeek':
           response = await axios.post(endpoint || 'https://api.deepseek.com/v1/chat/completions', {
             model: modelName || 'deepseek-chat',
-            messages: [{ role: 'user', content: '你好' }],
-            max_tokens: 10
+            messages: [{ role: 'user', content: '请提供一个有趣的冷知识，最多50字。' }],
+            max_tokens: 100
           }, {
             headers: {
               'Authorization': `Bearer ${apiKey}`,
@@ -189,7 +183,7 @@ class ValidationService {
           // 文生图使用异步API
           response = await axios.post(endpoint, {
             model: modelName || 'wan2.5-t2i-preview',
-            input: { prompt: '测试图片生成' },
+            input: { prompt: '一只温和的金色拉布拉多犬，在阳光下的草地上开心地摇尾巴，背景是美丽的蓝天白云，高质量，8K，摄影风格' },
             parameters: { size: '512*512', n: 1 }
           }, {
             headers: {
@@ -212,7 +206,7 @@ class ValidationService {
         case 'OpenAI':
           response = await axios.post(endpoint || 'https://api.openai.com/v1/images/generations', {
             model: modelName || 'dall-e-3',
-            prompt: '测试图片生成',
+            prompt: '一个现代化的科技公司办公室，充满创意和绿植，员工们在认真工作，自然光线充足，高质量渲染',
             size: '1024x1024',
             n: 1
           }, {
@@ -323,7 +317,7 @@ class ValidationService {
         case '阿里云':
           response = await axios.post(endpoint, {
             model: modelName || 'qwen3-tts-flash',
-            input: { text: '你好，这是一条测试文本。' }
+            input: { text: '欢迎使用我们的文字转语音服务。这是一条测试文本，用来验证API是否能够正确地将文字转换为自然流畅的语音。' }
           }, {
             headers: {
               'Authorization': `Bearer ${apiKey}`,
@@ -344,7 +338,7 @@ class ValidationService {
         case 'OpenAI':
           response = await axios.post(endpoint || 'https://api.openai.com/v1/audio/speech', {
             model: modelName || 'tts-1',
-            input: '你好，这是一条测试文本。',
+            input: '欢迎使用OpenAI文字转语音服务。这是一条测试文本，用来验证API是否能够正确地将文字转换为自然流畅的语音。',
             voice: 'alloy'
           }, {
             headers: {
@@ -380,9 +374,12 @@ class ValidationService {
    * 验证文生音乐API
    */
   static async validateText2Music(config) {
-    const { endpoint, apiKey, modelType, modelName, secretKey } = config;
+    const { endpoint, apiKey, modelType, modelName, secretKey, apiType } = config;
 
     try {
+      console.log('\n========== 验证文生音乐 =========');
+      console.log('模型类型:', modelType);
+      console.log('场景类型:', apiType);
       let response;
 
       switch (modelType) {
@@ -391,10 +388,10 @@ class ValidationService {
           response = await axios.post(endpoint, {
             model: modelName || 'qwen3-music-generation',
             input: {
-              prompt: '轻松舒适的背景音乐，钢琴和弦乐'
+              prompt: '轻松舒缓的背景音乐，融合传统钢琴和现代电子元素，适合工作和学习时收听，节奏稳定，氛围宁静祥和，时长约30秒'
             },
             parameters: {
-              duration: 10
+              duration: 30
             }
           }, {
             headers: {
@@ -417,8 +414,8 @@ class ValidationService {
           // 百度文心文生音乐
           response = await axios.post(endpoint, {
             model: modelName || 'ernie-music-5.0',
-            prompt: '轻松舒适的背景音乐，钢琴和弦乐',
-            duration: 10
+            prompt: '活泼欢快的背景音乐，适合视频配乐，包含吉他和鼓点，节奏明快，充满能量感，时长约30秒',
+            duration: 30
           }, {
             headers: {
               'Authorization': `Bearer ${apiKey}`,
@@ -440,7 +437,7 @@ class ValidationService {
           // 腾讯混元文生音乐
           response = await axios.post(endpoint, {
             model: modelName || 'hunyuan-music-v1',
-            prompt: '轻松舒适的背景音乐，钢琴和弦乐'
+            prompt: '优雅的古典音乐风格，融合小提琴和长笛，适合放松和冥想，优美悦耳，时长约30秒'
           }, {
             headers: {
               'Authorization': `Bearer ${apiKey}`,
@@ -466,7 +463,7 @@ class ValidationService {
               {
                 parts: [
                   {
-                    text: '轻松舒适的背景音乐，钢琴和弦乐'
+                    text: '充满希望和灵感的进行曲，适合激励和鼓舞，融合管弦乐和现代合成音效，庄严而优美，时长约30秒'
                   }
                 ]
               }
@@ -492,8 +489,8 @@ class ValidationService {
           // Meta MusicGen
           response = await axios.post(endpoint, {
             model: modelName || 'musicgen',
-            prompt: '轻松舒适的背景音乐，钢琴和弦乐',
-            duration: 10
+            prompt: '深情的爵士音乐，带有萨克斯风和钢琴的对话，适合晚间放松，温暖而抒情，时长约30秒',
+            duration: 30
           }, {
             headers: {
               'Authorization': `Bearer ${apiKey}`,
@@ -512,12 +509,8 @@ class ValidationService {
           throw new Error('API返回格式异常');
 
         case 'ComfyUI':
-          // ComfyUI本地模型
-          return {
-            success: true,
-            message: '✅ ComfyUI本地文生音乐已配置',
-            data: { status: 'configured' }
-          };
+          // ComfyUI本地模型 - 执行完整验证
+          return this.validateComfyUI(config);
 
         default:
           throw new Error(`不支持的模型类型: ${modelType}`);
@@ -531,9 +524,12 @@ class ValidationService {
    * 验证文生音效API
    */
   static async validateText2Sound(config) {
-    const { endpoint, apiKey, modelType, modelName, secretKey } = config;
+    const { endpoint, apiKey, modelType, modelName, secretKey, apiType } = config;
 
     try {
+      console.log('\n========== 验证文生音效 =========');
+      console.log('模型类型:', modelType);
+      console.log('场景类型:', apiType);
       let response;
 
       switch (modelType) {
@@ -657,12 +653,8 @@ class ValidationService {
           throw new Error('API返回格式异常');
 
         case 'ComfyUI':
-          // ComfyUI本地模型
-          return {
-            success: true,
-            message: '✅ ComfyUI本地文生音效已配置',
-            data: { status: 'configured' }
-          };
+          // ComfyUI本地模型 - 执行完整验证
+          return this.validateComfyUI(config);
 
         default:
           throw new Error(`不支持的模型类型: ${modelType}`);
@@ -689,6 +681,10 @@ class ValidationService {
       }
 
       console.log('ComfyUI 端点:', baseUrl);
+      console.log('📊 ComfyUI 验证配置:');
+      console.log('  - apiType:', apiType);
+      console.log('  - workflowTemplate:', workflowTemplate);
+      console.log('  - params:', params ? '✅ 存在' : '\u274c 不存在');
       
       // 第一步：检查连接
       const historyResponse = await axios.get(`${baseUrl}/history`, { timeout: 5000 });
@@ -699,8 +695,8 @@ class ValidationService {
 
       // 如果还没有提供参数，返回需要参数输入的标记
       if (!params) {
-        console.log('ComfyUI 连接正常，需要用户输入参数');
-        return {
+        console.log('✅ ComfyUI 连接正常，需要用户输入参数');
+        const response = {
           success: true,
           message: '✅ ComfyUI服务正常，请输入参数进行真实验证',
           data: {
@@ -710,10 +706,13 @@ class ValidationService {
             endpoint: baseUrl
           }
         };
+        console.log('📤 返回参数验证响应:', JSON.stringify(response, null, 2));
+        return response;
       }
 
       // 第二步：有参数时，执行真实任务
-      console.log('开始执行ComfyUI任务验证，场景:', apiType);
+      console.log('\n🚀 开始执行ComfyUI任务验证，场景:', apiType);
+      console.log('📋 任务参数:', JSON.stringify(params, null, 2));
       
       // 导入任务服务
       const { ComfyUITaskService } = require('./comfyuiTaskService');
@@ -749,11 +748,12 @@ class ValidationService {
         scenarioType: apiType,
         nodeMapping: workflow.nodeMapping,
         workflowTemplate: workflowContent,
-        params: params
+        params: params,
+        customWsUrl: config.comfyuiWsUrl  // 传递自定义WebSocket地址
       });
 
       // 提取输出
-      const outputs = ComfyUITaskService.extractOutputFiles(result.outputs, apiType);
+      const outputs = ComfyUITaskService.extractOutputFiles(result.outputs, apiType, baseUrl);
 
       // 为输出文件添加 ComfyUI URL
       console.log('\n🔄 正在为输出文件添加 URL...');
@@ -789,12 +789,13 @@ class ValidationService {
     if (result.images && result.images.length > 0) {
       console.log(`\n🖼️  处理 ${result.images.length} 张图片...`);
       result.images = result.images.map((img, index) => {
-        // 构建完整 URL，包括 subfolder
-        let filename = img.filename;
+        // 构建完整 URL，subfolder 作为单独参数
+        let urlFilename = img.filename;
+        let urlParams = `filename=${urlFilename}&type=${img.type || 'output'}`;
         if (img.subfolder) {
-          filename = `${img.subfolder}/${img.filename}`;
+          urlParams += `&subfolder=${img.subfolder}`;
         }
-        const url = `${endpoint}/api/view?filename=${filename}&type=output`;
+        const url = `${endpoint}/api/view?${urlParams}`;
         console.log(`  [✅ ${index + 1}] ${img.filename}`);
         console.log(`       URL: ${url}`);
         return {
@@ -808,11 +809,12 @@ class ValidationService {
     if (result.videos && result.videos.length > 0) {
       console.log(`\n🎬 处理 ${result.videos.length} 个视频...`);
       result.videos = result.videos.map((video, index) => {
-        let filename = video.filename;
+        let urlFilename = video.filename;
+        let urlParams = `filename=${urlFilename}&type=${video.type || 'output'}`;
         if (video.subfolder) {
-          filename = `${video.subfolder}/${video.filename}`;
+          urlParams += `&subfolder=${video.subfolder}`;
         }
-        const url = `${endpoint}/api/view?filename=${filename}&type=output`;
+        const url = `${endpoint}/api/view?${urlParams}`;
         console.log(`  [✅ ${index + 1}] ${video.filename}`);
         console.log(`       URL: ${url}`);
         return {
@@ -826,11 +828,12 @@ class ValidationService {
     if (result.audios && result.audios.length > 0) {
       console.log(`\n🎵 处理 ${result.audios.length} 个音频...`);
       result.audios = result.audios.map((audio, index) => {
-        let filename = audio.filename;
+        let urlFilename = audio.filename;
+        let urlParams = `filename=${urlFilename}&type=${audio.type || 'output'}`;
         if (audio.subfolder) {
-          filename = `${audio.subfolder}/${audio.filename}`;
+          urlParams += `&subfolder=${audio.subfolder}`;
         }
-        const url = `${endpoint}/api/view?filename=${filename}&type=output`;
+        const url = `${endpoint}/api/view?${urlParams}`;
         console.log(`  [✅ ${index + 1}] ${audio.filename}`);
         console.log(`       URL: ${url}`);
         return {
@@ -844,12 +847,59 @@ class ValidationService {
     return result;
   }
 
+  /**
+   * 验证对口型视频API (lip2video)
+   * 用于SONIC模型的对口型视频生成
+   */
+  static async validateLip2Video(config) {
+    const { endpoint, apiKey, modelType, modelName, apiType, params } = config;
+
+    try {
+      // lip2video 仅支持 ComfyUI
+      if (modelType === 'ComfyUI') {
+        return this.validateComfyUI(config);
+      }
+      
+      // 其他模型类型暂不支持
+      return {
+        success: false,
+        message: '❌ 对口型视频(lip2video)目前仅支持ComfyUI模型类型',
+        data: {
+          supportedModels: ['ComfyUI'],
+          currentModel: modelType
+        }
+      };
+    } catch (error) {
+      return this.handleValidationError(error, modelType);
+    }
+  }
   
   static handleValidationError(error, modelType) {
     console.error('验证错误:', error.message);
+    console.error('完整错误:', error);
 
     let message = '❌ 验证失败';
 
+    // ComfyUI 特殊错误处理
+    if (modelType === 'ComfyUI') {
+      if (error.code === 'ECONNREFUSED' || error.message.includes('connect')) {
+        message = '❌ 无法连接到 ComfyUI 服务器（ECONNREFUSED）\n请确保：\n1. ComfyUI 服务正在运行\n2. 端点地址正确（默认: http://127.0.0.1:8188）\n3. 网络连接正常';
+      } else if (error.code === 'ENOTFOUND') {
+        message = '❌ DNS 解析失败，无法找到 ComfyUI 服务器\n请检查端点 URL 是否正确';
+      } else if (error.code === 'ETIMEDOUT' || error.code === 'ECONNABORTED') {
+        message = '❌ 连接 ComfyUI 超时，服务器响应较慢\n请稍后重试';
+      } else {
+        message = `❌ ComfyUI 验证失败: ${error.message}`;
+      }
+      return {
+        success: false,
+        message: message,
+        error: error.message,
+        code: error.code
+      };
+    }
+
+    // 其他 API 类型的错误处理
     if (error.response?.status === 401 || error.response?.status === 403) {
       message = '❌ API Key无效或无权限访问';
     } else if (error.response?.status === 404) {

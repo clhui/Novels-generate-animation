@@ -146,7 +146,8 @@ class ScenarioAdapter {
       'prompt': '提示词',
       'imageUrl': '图片URL',
       'voice': '音色',
-      'description': '描述'
+      'description': '描述',
+      'seed': '随机种子'
     };
     return labels[field] || field;
   }
@@ -155,6 +156,9 @@ class ScenarioAdapter {
    * 获取字段类型
    */
   _getFieldType(field) {
+    if (field === 'seed') {
+      return 'number';
+    }
     if (field.includes('Url') || field.includes('url')) {
       return 'url';
     }

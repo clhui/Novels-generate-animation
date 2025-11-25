@@ -22,7 +22,8 @@ class Image2ImageScenario extends ScenarioAdapter {
       prompt,
       imageUrl,
       strength = 0.75,
-      negativePrompt = 'low quality, blurry'
+      negativePrompt = 'low quality, blurry',
+      seed
     } = input;
 
     // 验证图片URL
@@ -30,13 +31,20 @@ class Image2ImageScenario extends ScenarioAdapter {
       throw new Error('无效的图片URL');
     }
 
-    return {
+    const transformed = {
       prompt: prompt,
       imageUrl: imageUrl,
       strength: strength,
       negativePrompt: negativePrompt,
       type: 'image2image'
     };
+
+    // 种子可选，仅在提供时添加
+    if (seed !== undefined && seed !== null) {
+      transformed.seed = parseInt(seed);
+    }
+
+    return transformed;
   }
 
   /**
@@ -123,6 +131,15 @@ class Image2ImageScenario extends ScenarioAdapter {
           type: 'textarea',
           required: false,
           placeholder: '描述你不想看到的元素'
+        },
+        {
+          name: 'seed',
+          label: '随机种子',
+          type: 'number',
+          required: false,
+          min: 0,
+          max: 4294967295,
+          placeholder: '为了重新生成的图片，输入相同的种子值（不填字段时为随机）'
         }
       ]
     };

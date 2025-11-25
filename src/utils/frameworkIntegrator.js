@@ -147,7 +147,7 @@ class FrameworkIntegrator {
       'openai': ['text2text', 'text2image', 'text2voice'],
       'anthropic': ['text2text'],
       'deepseek': ['text2text'],
-      'comfyui': ['text2image', 'image2image', 'text2video', 'image2video'],
+      'comfyui': ['text2image', 'image2image', 'text2video', 'image2video', 'lip2video'],
       'elevenlabs': ['text2voice', 'voice2voice'],
       'soundraw': ['text2music'],
       'eleven': ['text2voice', 'voice2voice']
@@ -193,12 +193,17 @@ class FrameworkIntegrator {
       },
       'image2video': {
         type: 'image2video',
-        name: '图生视频',
+        name: '图变视频',
         fields: [
           { name: 'image', type: 'file', label: '上传图片', required: true },
-          { name: 'prompt', type: 'textarea', label: '视频描述', required: true },
-          { name: 'duration', type: 'number', label: '视频时长(秒)', min: 5, max: 60, default: 10 },
-          { name: 'motion', type: 'slider', label: '运动强度', min: 0, max: 1, step: 0.1, default: 0.5 }
+          { name: 'prompt', type: 'textarea', label: '动作描述', required: true, placeholder: '描述要添加的位移、旋转等动作' },
+          { name: 'negative_prompt', type: 'textarea', label: '反向提示', required: false, placeholder: '描述不想要的效果' },
+          { name: 'duration', type: 'number', label: '时長(秒)', min: 1, max: 60, default: 5 },
+          { name: 'fps', type: 'select', label: '帧率', options: [12, 24, 30, 60], default: 24 },
+          { name: 'resolution', type: 'select', label: '分辨率', options: ['480p', '720p', '1080p', '2k'], default: '720p' },
+          { name: 'strength', type: 'slider', label: '位移强度', min: 0, max: 1, step: 0.1, default: 0.7 },
+          { name: 'sampler', type: 'select', label: '采样器', options: ['DPM++ 2M Karras', 'Euler', 'LCM', 'DDIM'], default: 'DPM++ 2M Karras' },
+          { name: 'steps', type: 'number', label: '采样步数', min: 1, max: 100, default: 20 }
         ]
       },
       'text2video': {
@@ -206,8 +211,12 @@ class FrameworkIntegrator {
         name: '文生视频',
         fields: [
           { name: 'prompt', type: 'textarea', label: '视频描述', required: true },
-          { name: 'duration', type: 'number', label: '视频时长(秒)', min: 5, max: 60, default: 10 },
-          { name: 'resolution', type: 'select', label: '分辨率', options: ['480p', '720p', '1080p'], default: '720p' }
+          { name: 'negative_prompt', type: 'textarea', label: '反向提示', required: false, placeholder: '描述不想要的效果' },
+          { name: 'duration', type: 'number', label: '时長(秒)', min: 1, max: 60, default: 5 },
+          { name: 'fps', type: 'select', label: '帧率', options: [12, 24, 30, 60], default: 24 },
+          { name: 'resolution', type: 'select', label: '分辨率', options: ['480p', '720p', '1080p', '2k'], default: '720p' },
+          { name: 'sampler', type: 'select', label: '采样器', options: ['DPM++ 2M Karras', 'Euler', 'LCM', 'DDIM'], default: 'DPM++ 2M Karras' },
+          { name: 'steps', type: 'number', label: '采样步数', min: 1, max: 100, default: 20 }
         ]
       },
       'text2voice': {
@@ -244,6 +253,24 @@ class FrameworkIntegrator {
           { name: 'text', type: 'textarea', label: '要克隆的文本', required: true },
           { name: 'similarity', type: 'slider', label: '相似度', min: 0, max: 1, step: 0.1, default: 0.8 },
           { name: 'language', type: 'select', label: '语言', options: ['zh-CN', 'en-US', 'ja-JP', 'ko-KR'], default: 'zh-CN' }
+        ]
+      },
+      'lip2video': {
+        type: 'lip2video',
+        name: '对口型',
+        fields: [
+          { name: 'image', type: 'file', label: '人物图像', required: true, accept: 'image/*' },
+          { name: 'audio', type: 'file', label: '音频文件', required: true, accept: 'audio/*' },
+          { name: 'prompt', type: 'textarea', label: '视频描述', required: false, placeholder: '描述对口型视频的风格和效果' },
+          { name: 'duration', type: 'number', label: '时长(秒)', min: 1, max: 60, default: 5 },
+          { name: 'strength', type: 'slider', label: '对口型强度', min: 0, max: 1, step: 0.1, default: 0.8 },
+          { name: 'fps', type: 'number', label: '帧率', min: 5, max: 120, step: 0.5, default: 25 },
+          { name: 'dynamic_scale', type: 'slider', label: '动态缩放', min: 0.5, max: 2.0, step: 0.1, default: 1.0 },
+          { name: 'inference_steps', type: 'number', label: '推理步数', min: 1, max: 1024, default: 25 },
+          { name: 'resolution', type: 'select', label: '分辨率', options: ['480p', '720p', '1080p', '2k'], default: '720p' },
+          { name: 'sampler', type: 'select', label: '采样器', options: ['DPM++ 2M Karras', 'Euler', 'LCM', 'DDIM'], default: 'DPM++ 2M Karras' },
+          { name: 'steps', type: 'number', label: '采样步数', min: 1, max: 100, default: 20 },
+          { name: 'seed', type: 'number', label: '随机种子', min: 0, max: 4294967295, default: 0 }
         ]
       }
     };

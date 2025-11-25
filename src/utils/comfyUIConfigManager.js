@@ -286,6 +286,27 @@ class ComfyUIConfigManager {
         }
       }
 
+      // 图生图 - 图片加载节点
+      if (parameters.image_input && (classType.includes('loaderimag') || classType.includes('load_image'))) {
+        // 注入图片路径到图片加载节点
+        if (node.inputs.image !== undefined) {
+          node.inputs.image = parameters.image_input;
+        }
+        if (node.inputs.image_path !== undefined) {
+          node.inputs.image_path = parameters.image_input;
+        }
+      }
+
+      // 图生图 - 强度参数（用于控制原图保留度）
+      if (parameters.strength && (classType.includes('sampler') || classType.includes('ksampler'))) {
+        if (node.inputs.denoise !== undefined) {
+          node.inputs.denoise = parameters.strength;
+        }
+        if (node.inputs.strength !== undefined) {
+          node.inputs.strength = parameters.strength;
+        }
+      }
+
       // 采样器参数
       if (classType.includes('sampler') || classType.includes('ksampler')) {
         if (parameters.seed !== undefined && node.inputs.seed !== undefined) {

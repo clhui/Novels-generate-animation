@@ -380,13 +380,11 @@
             background: #e0e0e0;
         }
         
-        footer {
-            text-align: center;
-            padding: 2rem;
-            color: #666;
-            font-size: 0.9rem;
-        }
     </style>
+    <!-- ComfyUI进度监听库 -->
+    <script src="/js/comfyui-progress-listener.js"></script>
+    <!-- ComfyUI监控面板脚本 -->
+    <script src="/js/comfyui-monitor-panel.js"></script>
 </head>
 <body>
     <div class="container">
@@ -677,6 +675,104 @@
                     document.body.removeChild(alertDiv);
                 }, 300);
             }, 3000);
+        }
+
+        // 显示生成进度（右下角带加载动画）
+        let generationProgressElement = null;
+        function showGenerationProgress(message) {
+            // 移除旧的进度容器（如果存在）
+            if (generationProgressElement) {
+                generationProgressElement.remove();
+            }
+            
+            // 创建进度显示容器
+            const container = document.createElement('div');
+            container.id = 'generationProgress';
+            container.style.cssText = `
+                position: fixed;
+                bottom: 20px;
+                right: 20px;
+                padding: 15px 20px;
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                color: white;
+                border-radius: 8px;
+                font-size: 14px;
+                z-index: 9999;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                animation: slideUpIn 0.3s ease-out;
+            `;
+            
+            // 添加加载动画 spinner
+            const spinner = document.createElement('div');
+            spinner.style.cssText = `
+                width: 20px;
+                height: 20px;
+                border: 2px solid rgba(255,255,255,0.3);
+                border-top: 2px solid white;
+                border-radius: 50%;
+                animation: spin 1s linear infinite;
+                flex-shrink: 0;
+            `;
+            
+            // 添加消息文本
+            const messageSpan = document.createElement('span');
+            messageSpan.textContent = message;
+            
+            container.appendChild(spinner);
+            container.appendChild(messageSpan);
+            document.body.appendChild(container);
+            
+            // 保存引用以便后续关闭
+            generationProgressElement = container;
+            
+            // 添加必要的 CSS 动画
+            if (!document.getElementById('generationProgressStyles')) {
+                const style = document.createElement('style');
+                style.id = 'generationProgressStyles';
+                style.textContent = `
+                    @keyframes slideUpIn {
+                        from {
+                            transform: translateY(100px);
+                            opacity: 0;
+                        }
+                        to {
+                            transform: translateY(0);
+                            opacity: 1;
+                        }
+                    }
+                    @keyframes slideUpOut {
+                        from {
+                            transform: translateY(0);
+                            opacity: 1;
+                        }
+                        to {
+                            transform: translateY(100px);
+                            opacity: 0;
+                        }
+                    }
+                    @keyframes spin {
+                        0% { transform: rotate(0deg); }
+                        100% { transform: rotate(360deg); }
+                    }
+                `;
+                document.head.appendChild(style);
+            }
+        }
+        
+        // 关闭progress显示
+        function hideGenerationProgress() {
+            if (generationProgressElement) {
+                generationProgressElement.style.animation = 'slideUpOut 0.3s ease-out';
+                setTimeout(() => {
+                    if (generationProgressElement && generationProgressElement.parentNode) {
+                        generationProgressElement.remove();
+                    }
+                    generationProgressElement = null;
+                }, 300);
+            }
         }
 
         // 页面加载时获取作品和素材信息
@@ -1443,8 +1539,8 @@
             
             closeGenerateModal();
             
-            // 显示生成过程
-            showAlert(`正在生成${mediaType === 'audio' ? '音频' : '图片'}，请稍候...`, 'info');
+            // 显示带有加载动画的进度提示（右下角）
+            showGenerationProgress(`正在生成${mediaType === 'audio' ? '音频' : '图片'}，请稍候...`);
             
             // 调用后端 API生成媒体
             const requestBody = {
@@ -1473,6 +1569,7 @@
                 
                 if (data.success) {
                     console.log(`\n✅ ${mediaType === 'audio' ? '音频' : '图片'}生成成功`);
+                    hideGenerationProgress();
                     showAlert(`✅ ${mediaType === 'audio' ? '音频' : '图片'}生成成功！`, 'success');
                     loadAssets(); // 刷新素材列表，上传新生成的文件路径
                 } else {
@@ -1481,6 +1578,7 @@
             })
             .catch(error => {
                 console.error('\n❌ 生成失败:', error);
+                hideGenerationProgress();
                 showAlert(`❌ ${mediaType === 'audio' ? '音频' : '图片'}生成失败: ${error.message}`, 'error');
                 console.log('\n========== 生成完成 =========\n');
                 loadAssets(); // 无论成功不成功需要刷新页面

@@ -89,6 +89,11 @@ class Text2SoundScenario extends ScenarioAdapter {
       type: 'text2sound'
     };
 
+    // 种子可选，仅在提供时添加
+    if (input.seed !== undefined && input.seed !== null) {
+      apiInput.seed = parseInt(input.seed);
+    }
+
     return apiInput;
   }
 
@@ -157,6 +162,15 @@ class Text2SoundScenario extends ScenarioAdapter {
           default: 'ambient',
           required: false,
           helpText: '音效的主要类别'
+        },
+        {
+          name: 'seed',
+          label: '随机种子',
+          type: 'number',
+          required: false,
+          min: 0,
+          max: 4294967295,
+          placeholder: '为了重新生成的音效，输入相同的种子值（不填字段时为随机）'
         }
       ]
     };

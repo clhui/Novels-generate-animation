@@ -90,21 +90,24 @@
 
         .tabs {
             display: flex;
-            gap: 10px;
-            margin-bottom: 30px;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 20px;
             border-bottom: 2px solid #e5e7eb;
+            padding-bottom: 0;
         }
 
         .tab-btn {
-            padding: 12px 24px;
+            padding: 10px 16px;
             background: none;
             border: none;
             border-bottom: 3px solid transparent;
             cursor: pointer;
-            font-size: 15px;
+            font-size: 14px;
             font-weight: 500;
             color: #6b7280;
             transition: all 0.3s ease;
+            white-space: nowrap;
         }
 
         .tab-btn.active {
@@ -493,6 +496,9 @@
                     <button class="tab-btn" onclick="switchView('all', 'text2voice')">文生语音</button>
                     <button class="tab-btn" onclick="switchView('all', 'text2music')">文生音乐</button>
                     <button class="tab-btn" onclick="switchView('all', 'text2sound')">文生音效</button>
+                    <button class="tab-btn" onclick="switchView('all', 'text2video')">文生视频</button>
+                    <button class="tab-btn" onclick="switchView('all', 'image2video')">图生视频</button>
+                    <button class="tab-btn" onclick="switchView('all', 'lip2video')">对口型</button>
                 </div>
                 <div id="workflowGrid" class="workflow-grid">
                     <!-- 工作流卡片将动态加载 -->
@@ -600,6 +606,9 @@
                         <option value="text2voice">文生语音</option>
                         <option value="text2music">文生音乐</option>
                         <option value="text2sound">文生音效</option>
+                        <option value="text2video">文生视频</option>
+                        <option value="image2video">图生视频</option>
+                        <option value="lip2video">对口型</option>
                     </select>
                 </div>
                 <div class="form-group">
@@ -761,7 +770,10 @@
                 'image2image': '🗯️ 图生图',
                 'text2voice': '🎙️ 文生语音',
                 'text2music': '🎵 文生音乐',
-                'text2sound': '🔊 文生音效'
+                'text2sound': '🔊 文生音效',
+                'text2video': '🎬 文生视频',
+                'image2video': '🎥 图生视频',
+                'lip2video': '🗣️ 对口型'
             };
             return labels[apiType] || apiType;
         }
@@ -1359,13 +1371,55 @@
                 document.getElementById('configGuideBackdrop').classList.add('show');
                 
                 // 初始化编辑模式的表单
-                sidebarWorkflowData = data.content || data.workflow?.content;
-                // 保存原始的完整工作流JSON
-                sidebarOriginalWorkflowData = sidebarWorkflowData;
-                if (typeof sidebarWorkflowData === 'string') {
-                    sidebarWorkflowData = JSON.parse(sidebarWorkflowData);
-                    sidebarOriginalWorkflowData = sidebarWorkflowData;
+                let workflowContent = data.content || data.workflow?.content;
+                if (typeof workflowContent === 'string') {
+                    workflowContent = JSON.parse(workflowContent);
                 }
+                
+                // 保存原始的完整工作流JSON
+                sidebarOriginalWorkflowData = JSON.parse(JSON.stringify(workflowContent));
+                
+                // 处理格式转换：与文件上传保持一致
+                // 如果是标准格式（nodes数组），转换为对象格式
+                let workflowData = {};
+                
+                if (workflowContent.nodes && Array.isArray(workflowContent.nodes)) {
+                    // 标准ComfyUI格式：转换nodes数组为对象格式
+                    workflowContent.nodes.forEach(node => {
+                        workflowData[node.id] = {
+                            id: node.id,
+                            type: node.type,
+                            title: node.title || '',
+                            class_type: node.type,
+                            inputs: node.inputs || []
+                        };
+                    });
+                    console.log('✅ 编辑模式：将nodes数组转换为对象格式，节点数：' + workflowContent.nodes.length);
+                } else if (typeof workflowContent === 'object') {
+                    // 已经是对象格式，检查是否需要字段补全
+                    const isNodeMapping = Object.values(workflowContent).some(item => 
+                        item && typeof item === 'object' && (item.class_type || item.type)
+                    );
+                    
+                    if (isNodeMapping) {
+                        // 是节点映射格式，进行字段补全
+                        Object.entries(workflowContent).forEach(([nodeId, nodeData]) => {
+                            workflowData[nodeId] = {
+                                id: nodeId,
+                                type: nodeData.class_type || nodeData.type || 'unknown',
+                                title: nodeData._meta?.title || nodeData.title || '',
+                                class_type: nodeData.class_type || nodeData.type,
+                                inputs: nodeData.inputs || []
+                            };
+                        });
+                        console.log('✅ 编辑模式：节点映射格式已规范化，节点数：' + Object.keys(workflowData).length);
+                    } else {
+                        console.warn('⚠️ 编辑模式：无法识别的工作流格式');
+                        workflowData = workflowContent;
+                    }
+                }
+                
+                sidebarNodeMap = workflowData;
                 
                 // 预填充已有的配置信息
                 sidebarSelectedScenario = data.scenarioType || '';
@@ -1490,7 +1544,7 @@
 
         // ============ 配置向导侧边栏函数 ============
         // 全局状态
-        let sidebarWorkflowData = null;  // 转换后的格式，用于界面操作
+        let sidebarNodeMap = null;  // 转换后的格式，用于界面操作
         let sidebarOriginalWorkflowData = null;  // 保存原始完整的工作流JSON
         let sidebarSelectedScenario = null;
         let sidebarScenarioParams = null;
@@ -1521,7 +1575,7 @@
 
         // 重置表单
         function sidebarResetForm() {
-            sidebarWorkflowData = null;
+            sidebarNodeMap = null;
             sidebarOriginalWorkflowData = null;  // 也需要重置sidebarOriginalWorkflowData
             sidebarSelectedScenario = null;
             sidebarScenarioParams = null;
@@ -1591,6 +1645,7 @@
                         <option value="text2music">🎵 文生音乐</option>
                         <option value="text2sound">🔊 文生音效</option>
                         <option value="voice2voice">🎙️ 语音克隆</option>
+                        <option value="lip2video">🗣️ 对口型</option>
                     </select>
                     
                     <div id="sidebarScenarioInfo" style="display: none; background: #e3f2fd; border-left: 4px solid #2196F3; padding: 10px; border-radius: 5px; margin-top: 10px; font-size: 0.85rem; color: #1565c0;">
@@ -1641,9 +1696,9 @@
                 
                 // 处理格式：ComfyUI标准格式或老格式
                 if (data.nodes && Array.isArray(data.nodes)) {
-                    sidebarWorkflowData = {};
+                    sidebarNodeMap = {};
                     data.nodes.forEach(node => {
-                        sidebarWorkflowData[node.id] = {
+                        sidebarNodeMap[node.id] = {
                             id: node.id,
                             type: node.type,
                             title: node.title || '',
@@ -1652,12 +1707,12 @@
                         };
                     });
                 } else {
-                    sidebarWorkflowData = data;
+                    sidebarNodeMap = data;
                 }
                 
                 sidebarSelectedFile = file;
                 document.getElementById('sidebarFileName').textContent = file.name;
-                document.getElementById('sidebarNodeCount').textContent = Object.keys(sidebarWorkflowData).length;
+                document.getElementById('sidebarNodeCount').textContent = Object.keys(sidebarNodeMap).length;
                 document.getElementById('sidebarFileInfo').style.display = 'block';
                 document.getElementById('sidebarWorkflowNameGroup').style.display = 'block';
                 document.getElementById('sidebarStep1ConfirmBtn').style.display = 'block';
@@ -1797,13 +1852,51 @@
                 
                 const historyData = await historyResponse.json();
                 
-                if (!historyData.success || !historyData.histories || historyData.histories.length === 0) {
+                // 处理ComfyUI原始格式 (对象格式: { promptId: historyData, ... })
+                const histories = Object.entries(historyData).map(([promptId, data]) => {
+                    // 从history数据中提取时间戳
+                    let timestamp = new Date().toISOString();
+                    
+                    // 尝试从prompt[0]提取时间戳（Unix秒级时间戳）
+                    if (Array.isArray(data.prompt) && data.prompt.length > 0 && typeof data.prompt[0] === 'number') {
+                        const unixTimestamp = data.prompt[0];
+                        if (unixTimestamp > 1000000000 && unixTimestamp < 9999999999) {
+                            timestamp = new Date(unixTimestamp * 1000).toISOString();
+                        }
+                    }
+                    
+                    // 尝试从status.messages中查找execution_start事件
+                    if (!timestamp && data.status?.messages && Array.isArray(data.status.messages)) {
+                        for (const message of data.status.messages) {
+                            if (Array.isArray(message) && message.length >= 2) {
+                                const [eventType, eventData] = message;
+                                if (eventType === 'execution_start' && eventData?.timestamp) {
+                                    let ts = eventData.timestamp;
+                                    if (ts > 9999999999) {
+                                        timestamp = new Date(ts).toISOString();
+                                    } else {
+                                        timestamp = new Date(ts * 1000).toISOString();
+                                    }
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    
+                    return {
+                        promptId: promptId,
+                        timestamp: timestamp,
+                        hasWorkflow: !!data.prompt
+                    };
+                }).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+                
+                if (histories.length === 0) {
                     sidebarShowStatus('sidebarStep1Status', '⚠️ 未找到任何历史记录', 'error');
                     return;
                 }
                 
                 // 显示历史记录选择器（UI界面）
-                sidebarShowHistorySelector(historyData.histories);
+                sidebarShowHistorySelector(histories);
                 
             } catch (error) {
                 console.error('导入失败:', error);
@@ -1922,22 +2015,104 @@
                     })
                 });
                 
-                const result = await response.json();
+                const historyDataResponse = await response.json();
                 
-                if (!result.success) {
-                    throw new Error(result.message || '加载失败');
+                // 处理ComfyUI原始格式: { promptId: { prompt: [...], outputs: ..., status: ... } }
+                if (!historyDataResponse[promptId]) {
+                    throw new Error('不妨处理的数据格式');
                 }
                 
-                // 处理工作流数据
+                const historyData = historyDataResponse[promptId];
+                
+                // 提取所有可能的工作流数据来源
+                let workflow = null;
+                let nodeCount = 0;
+                
+                // 优先级 1: 从prompt[3].extra_pnginfo.workflow 提取（标准ComfyUI格式）
+                if (Array.isArray(historyData.prompt) && historyData.prompt.length >= 4) {
+                    const extraData = historyData.prompt[3];
+                    if (extraData && extraData.extra_pnginfo && extraData.extra_pnginfo.workflow) {
+                        workflow = extraData.extra_pnginfo.workflow;
+                        console.log('✅ 从prompt[3].extra_pnginfo.workflow 提取到工作流');
+                    }
+                }
+                
+                // 优先级 2: 从prompt[2]中提取节点映射
+                if (!workflow && Array.isArray(historyData.prompt) && historyData.prompt.length >= 3) {
+                    const promptWorkflow = historyData.prompt[2];
+                    if (promptWorkflow && typeof promptWorkflow === 'object') {
+                        workflow = promptWorkflow;
+                        console.log('✅ 从prompt[2]提取到工作流节点映射');
+                    }
+                }
+                
+                // 提取节点数量
+                if (workflow) {
+                    if (workflow.nodes && Array.isArray(workflow.nodes)) {
+                        nodeCount = workflow.nodes.length;
+                    } else if (typeof workflow === 'object') {
+                        nodeCount = Object.keys(workflow).length;
+                    }
+                }
+                
+                if (!workflow) {
+                    throw new Error('不能提取工作流数据');
+                }
+                
                 // 保存原始的完整工作流JSON
-                sidebarOriginalWorkflowData = result.workflow;
-                // 也不转换，直接使用原始数据
-                sidebarWorkflowData = result.workflow;
+                sidebarOriginalWorkflowData = JSON.parse(JSON.stringify(workflow));
+                
+                // 处理格式转换：与文件上传保持一致
+                // 如果是标准格式（nodes数组），转换为对象格式
+                let workflowData = {};
+                nodeCount = 0;
+                
+                if (workflow.nodes && Array.isArray(workflow.nodes)) {
+                    // 标准ComfyUI格式：转换nodes数组为对象格式
+                    workflow.nodes.forEach(node => {
+                        workflowData[node.id] = {
+                            id: node.id,
+                            type: node.type,
+                            title: node.title || '',
+                            class_type: node.type,
+                            inputs: node.inputs || []
+                        };
+                    });
+                    nodeCount = workflow.nodes.length;
+                    console.log('✅ 将nodes数组转换为对象格式，节点数：' + nodeCount);
+                } else if (typeof workflow === 'object') {
+                    // 已经是对象格式，检查是否需要字段补全
+                    const isNodeMapping = Object.values(workflow).some(item => 
+                        item && typeof item === 'object' && (item.class_type || item.type)
+                    );
+                    
+                    if (isNodeMapping) {
+                        // 是节点映射格式，进行字段补全
+                        Object.entries(workflow).forEach(([nodeId, nodeData]) => {
+                            workflowData[nodeId] = {
+                                id: nodeId,
+                                type: nodeData.class_type || nodeData.type || 'unknown',
+                                title: nodeData._meta?.title || nodeData.title || '',
+                                class_type: nodeData.class_type || nodeData.type,
+                                inputs: nodeData.inputs || []
+                            };
+                        });
+                        nodeCount = Object.keys(workflowData).length;
+                        console.log('✅ 节点映射格式已规范化，节点数：' + nodeCount);
+                    } else {
+                        // 无法识别的格式
+                        throw new Error('无法识别的工作流格式');
+                    }
+                } else {
+                    throw new Error('工作流数据格式错误');
+                }
+                
+                sidebarNodeMap = workflowData;
                 sidebarSelectedFile = { name: `history_${promptId.substring(0, 8)}.json` };
                 
                 // 更新UI
                 document.getElementById('sidebarFileName').textContent = `历史记录: ${promptId.substring(0, 12)}`;
-                document.getElementById('sidebarNodeCount').textContent = result.nodeCount || 0;
+                document.getElementById('sidebarNodeCount').textContent = nodeCount;
                 document.getElementById('sidebarFileInfo').style.display = 'block';
                 document.getElementById('sidebarWorkflowNameGroup').style.display = 'block';
                 document.getElementById('sidebarStep1ConfirmBtn').style.display = 'block';
@@ -1953,7 +2128,7 @@
 
         // 上传工作流到Step 2
         function sidebarUploadWorkflow() {
-            if (!sidebarWorkflowData) {
+            if (!sidebarNodeMap) {
                 sidebarShowStatus('sidebarStep1Status', '❌ 请先选择工作流文件', 'error');
                 return;
             }
@@ -1976,66 +2151,100 @@
 
         // ========== 场景参数规则定义 ==========
         const scenarioParamRules = {
+            'text2text': {
+                name: '文生文',
+                required: ['text'],
+                optional: ['seed'],
+                defaults: []
+            },
             'text2image': {
                 name: '文生图',
                 required: ['prompt', 'negative_prompt'],
-                optional: ['sampler', 'image_output', 'checkpoint_loader'],
+                optional: ['style', 'width', 'height', 'sampler', 'checkpoint_loader', 'image_output', 'seed'],
                 defaults: ['defaultModelFile', 'defaultSteps', 'defaultCfg', 'defaultSampler']
             },
             'image2image': {
-                name: '图生图',
+                name: '图变图',
                 required: ['prompt', 'negative_prompt', 'image_input'],
-                optional: ['sampler', 'image_output', 'checkpoint_loader', 'strength'],
+                optional: ['strength', 'sampler', 'checkpoint_loader', 'image_output', 'seed'],
                 defaults: ['defaultModelFile', 'defaultSteps', 'defaultCfg', 'defaultSampler', 'defaultStrength']
             },
             'text2video': {
                 name: '文生视频',
                 required: ['prompt', 'negative_prompt'],
-                optional: ['sampler', 'video_output', 'checkpoint_loader', 'frames'],
-                defaults: ['defaultModelFile', 'defaultSteps', 'defaultCfg', 'defaultSampler', 'defaultFrames']
+                optional: ['duration', 'fps', 'resolution', 'sampler', 'checkpoint_loader', 'seed'],
+                defaults: ['defaultModelFile', 'defaultSteps', 'defaultCfg', 'defaultSampler']
             },
             'image2video': {
-                name: '图生视频',
+                name: '图变视频',
                 required: ['prompt', 'negative_prompt', 'image_input'],
-                optional: ['sampler', 'video_output', 'checkpoint_loader', 'frames'],
-                defaults: ['defaultModelFile', 'defaultSteps', 'defaultCfg', 'defaultSampler', 'defaultFrames']
+                optional: ['duration', 'fps', 'resolution', 'strength', 'sampler', 'checkpoint_loader', 'seed'],
+                defaults: ['defaultModelFile', 'defaultSteps', 'defaultCfg', 'defaultSampler', 'defaultStrength']
             },
             'text2voice': {
                 name: '文生语音',
-                required: ['text_input'],
-                optional: ['voice_preset', 'audio_output'],
+                required: ['text'],
+                optional: ['voice', 'speed', 'language', 'seed'],
                 defaults: ['defaultVoicePreset', 'defaultVoiceSpeed']
             },
             'text2music': {
                 name: '文生音乐',
-                required: ['audio_prompt'],
-                optional: ['duration', 'audio_output'],
+                required: ['prompt'],
+                optional: ['duration', 'genre', 'mood', 'hasLyrics', 'hasSinging', 'language', 'seed'],
                 defaults: ['defaultDuration', 'defaultTemperature']
             },
             'text2sound': {
                 name: '文生音效',
-                required: ['audio_prompt'],
-                optional: ['duration', 'audio_output'],
+                required: ['prompt'],
+                optional: ['duration', 'intensity', 'genre', 'seed'],
                 defaults: ['defaultDuration', 'defaultTemperature']
+            },
+            'voice_clone': {
+                name: '语音克隆',
+                required: ['audioUrl', 'text'],
+                optional: ['similarity', 'speed', 'language', 'seed'],
+                defaults: []
+            },
+            'lip2video': {
+                name: '对口型',
+                required: ['image', 'audio'],
+                optional: ['prompt', 'duration', 'strength', 'fps', 'dynamic_scale', 'inference_steps', 'resolution', 'sampler', 'steps', 'seed'],
+                defaults: ['defaultModelFile', 'defaultSteps', 'defaultCfg', 'defaultSampler']
             }
         };
         
         // 参数标签映射
         const parameterLabels = {
+            'text': '文本内容',
             'prompt': '正向提示词',
             'negative_prompt': '反向提示词',
-            'image_input': '图像输入',
+            'image_input': '输入图像',
             'sampler': '采样器',
-            'image_output': '图像输出',
-            'video_output': '视频输出',
+            'image_output': '输出配置',
             'checkpoint_loader': '模型加载器',
             'strength': '强度',
-            'frames': '帧数',
-            'text_input': '文本输入',
-            'voice_preset': '声音预设',
-            'audio_prompt': '音频提示词',
-            'audio_output': '音频输出',
-            'duration': '时长',
+            'duration': '时长（秒）',
+            'fps': '帧率',
+            'resolution': '分辨率',
+            'style': '图片风格',
+            'width': '图片宽度',
+            'height': '图片高度',
+            'voice': '语音',
+            'speed': '语速',
+            'language': '语言',
+            'genre': '音乐类型',
+            'mood': '音乐气氛',
+            'hasLyrics': '包含歌词',
+            'hasSinging': '包含唱歌',
+            'intensity': '强度',
+            'audioUrl': '样例音频',
+            'similarity': '相似度',
+            'seed': '随机种子',
+            'image': '人物图像',
+            'audio': '音频文件',
+            'dynamic_scale': '动态缩放',
+            'inference_steps': '推理步数',
+            'steps': '采样步数',
             'defaultModelFile': '默认模型文件',
             'defaultSteps': '默认采样步数',
             'defaultCfg': '默认CFG值',
@@ -2098,6 +2307,18 @@
         function sidebarLoadParamMappingUI() {
             const container = document.getElementById('sidebarParamMapping');
             container.innerHTML = '';
+
+            // 检查是否已上传工作流
+            if (!sidebarNodeMap || typeof sidebarNodeMap !== 'object' || Object.keys(sidebarNodeMap).length === 0) {
+                container.innerHTML = `
+                    <div style="padding: 20px; text-align: center; background: #fff3cd; border: 1px solid #ffc107; border-radius: 8px; color: #856404;">
+                        <p style="margin: 0 0 10px 0; font-size: 1.2rem;">⚠️</p>
+                        <p style="margin: 0; font-weight: 500;">请先上传工作流文件</p>
+                        <p style="margin: 10px 0 0 0; font-size: 0.85rem; color: #666;">需要在步骤 1 中上传工作流后才能配置参数映射</p>
+                    </div>
+                `;
+                return;
+            }
 
             // 使用本地规则定义的应需参数
             const rules = scenarioParamRules[sidebarSelectedScenario];
@@ -2182,23 +2403,28 @@
         // 填充节点选择器
         function sidebarPopulateNodeSelector(paramName, paramIndex, paramLabel) {
             const container = document.getElementById(`nodeSelector${paramName}`);
+            if (!container) {
+                console.warn(`节点选择器容器不存在: nodeSelector${paramName}`);
+                return;
+            }
             container.innerHTML = '';
 
-            if (Object.keys(sidebarWorkflowData).length === 0) {
-                container.innerHTML = '<p style="color: #999; font-size: 0.8rem;">工作流中没有节点</p>';
+            // 检查 sidebarNodeMap 是否存在且不为空
+            if (!sidebarNodeMap || typeof sidebarNodeMap !== 'object' || Object.keys(sidebarNodeMap).length === 0) {
+                container.innerHTML = '<p style="color: #f44336; font-size: 0.85rem; padding: 10px; background: #ffebee; border-radius: 4px; margin: 0;">⚠️ 请先上传工作流文件</p>';
                 return;
             }
 
             // 创建下拉框
             const select = document.createElement('select');
-            select.style.cssText = 'width: 100%; padding: 10px 12px; border: 1px solid #e5e7eb; border-radius: 6px; font-size: 0.85rem; background: white; cursor: pointer; color: #333; font-weight: 500; appearance: none; padding-right: 32px; background-image: linear-gradient(45deg, transparent 45%, #667eea 45%, #667eea 55%, transparent 55%), linear-gradient(135deg, transparent 45%, #667eea 45%, #667eea 55%, transparent 55%); background-position: right 10px center, right 10px center; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; transition: all 0.3s ease;';
+            select.style.cssText = 'width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 0.85rem; background: white; cursor: pointer;';
             select.innerHTML = '<option value="" style="color: #999;">⬇️ 选择一个节点...</option>';
 
             // 检查编辑模式下是否已有保存的映射
             const savedMapping = sidebarNodeMapping[paramName];
             const savedNodeId = savedMapping ? savedMapping.nodeId : null;
 
-            Object.entries(sidebarWorkflowData).forEach(([nodeId, nodeData]) => {
+            Object.entries(sidebarNodeMap).forEach(([nodeId, nodeData]) => {
                 const nodeTitle = nodeData.title || '';
                 const nodeType = nodeData.type || '';
                 const displayText = nodeTitle ? `#${nodeId} - ${nodeTitle} [${nodeType}]` : `#${nodeId} [${nodeType}]`;
@@ -2211,14 +2437,13 @@
             });
 
             // 如果在编辑模式且有保存的映射，自动选中该节点
-            if (savedNodeId && sidebarWorkflowData[savedNodeId]) {
+            if (savedNodeId && sidebarNodeMap[savedNodeId]) {
                 select.value = savedNodeId;
-                select.style.borderColor = '#667eea';
-                select.style.boxShadow = '0 0 0 3px rgba(102, 126, 234, 0.1)';
+                select.style.borderColor = '#4CAF50';
                 
                 // 触发 onchange 以加载字段选择器
                 setTimeout(() => {
-                    const nodeData = sidebarWorkflowData[savedNodeId];
+                    const nodeData = sidebarNodeMap[savedNodeId];
                     sidebarPopulateFieldSelector(paramName, paramName, paramLabel, savedNodeId, nodeData);
                 }, 50);
             }
@@ -2229,25 +2454,42 @@
                 
                 const selectedNodeId = event.target.value;
                 const selectedOption = event.target.options[event.target.selectedIndex];
-                const nodeData = sidebarWorkflowData[selectedNodeId];
+                const nodeData = sidebarNodeMap[selectedNodeId];
                 
                 // 变更下拉框附近的样式，突出选中状态
-                select.style.borderColor = '#667eea';
-                select.style.boxShadow = '0 0 0 3px rgba(102, 126, 234, 0.1)';
+                select.style.borderColor = '#4CAF50';
+                
+                // 清除字段选择器的旧内容
+                const fieldContainer = document.getElementById(`fieldSelector${paramName}`);
+                const fieldPlaceholder = document.getElementById(`fieldPlaceholder${paramName}`);
+                if (fieldContainer) {
+                    fieldContainer.innerHTML = '';
+                    fieldContainer.style.display = 'none';
+                }
+                if (fieldPlaceholder) {
+                    fieldPlaceholder.style.display = 'block';
+                }
+                
+                // 清除当前参数在nodeMapping中的旧数据，这样会清除旧的字段选择
+                delete sidebarNodeMapping[paramName];
                 
                 // 加载字段选择器
                 sidebarPopulateFieldSelector(paramName, paramName, paramLabel, selectedNodeId, nodeData);
+                
+                // 更新配置摘要（移除了该参数的映射）
+                sidebarUpdateConfigSummary();
             };
             
-            // 涻上鼠标hover效果
+            // 添加鼠标hover效果
             select.onmouseover = () => {
-                select.style.borderColor = '#d1d5db';
-                select.style.backgroundColor = '#fafbfc';
+                if (!select.value) {
+                    select.style.borderColor = '#999';
+                }
             };
             select.onmouseout = () => {
-                if (select.value) return;
-                select.style.borderColor = '#e5e7eb';
-                select.style.backgroundColor = 'white';
+                if (!select.value) {
+                    select.style.borderColor = '#ddd';
+                }
             };
 
             container.appendChild(select);
@@ -2270,7 +2512,7 @@
                 if (data.success && data.inputNames && data.inputNames.length > 0) {
                     // 创建字段下拉框
                     const fieldSelect = document.createElement('select');
-                    fieldSelect.style.cssText = 'width: 100%; padding: 10px 12px; border: 1px solid #e5e7eb; border-radius: 6px; font-size: 0.85rem; background: white; cursor: pointer; color: #333; font-weight: 500; appearance: none; padding-right: 32px; background-image: linear-gradient(45deg, transparent 45%, #667eea 45%, #667eea 55%, transparent 55%), linear-gradient(135deg, transparent 45%, #667eea 45%, #667eea 55%, transparent 55%); background-position: right 10px center, right 10px center; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; transition: all 0.3s ease;';
+                    fieldSelect.style.cssText = 'width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 0.85rem; background: white; cursor: pointer;';
                     fieldSelect.innerHTML = '<option value="" style="color: #999;">⬇️ 选择一个字段...</option>';
                     
                     // 检查编辑模式下是否已有保存的字段
@@ -2290,10 +2532,23 @@
                     });
                     
                     // 如果在编辑模式且有保存的字段，自动选中
-                    if (savedFieldName) {
+                    if (savedFieldName && data.inputNames.includes(savedFieldName)) {
                         fieldSelect.value = savedFieldName;
-                        fieldSelect.style.borderColor = '#667eea';
-                        fieldSelect.style.boxShadow = '0 0 0 3px rgba(102, 126, 234, 0.1)';
+                        fieldSelect.style.borderColor = '#4CAF50';
+                        
+                        // 自动触发onchange以更新映射
+                        const savedFieldType = data.inputs[savedFieldName]?.type || 'unknown';
+                        sidebarNodeMapping[paramName] = {
+                            nodeId: nodeId,
+                            fieldName: savedFieldName,
+                            classType: nodeType,
+                            paramLabel: paramLabel,
+                            fieldType: savedFieldType,
+                            originalNodeData: sidebarOriginalWorkflowData ? 
+                                (sidebarOriginalWorkflowData.nodes ? 
+                                    sidebarOriginalWorkflowData.nodes.find(n => n.id == nodeId) : 
+                                    sidebarOriginalWorkflowData[nodeId]) : null
+                        };
                     }
                     
                     // 监听字段选择
@@ -2305,8 +2560,19 @@
                         const fieldType = selectedOption.dataset.fieldType;
                         
                         // 突出选中样式
-                        fieldSelect.style.borderColor = '#667eea';
-                        fieldSelect.style.boxShadow = '0 0 0 3px rgba(102, 126, 234, 0.1)';
+                        fieldSelect.style.borderColor = '#4CAF50';
+                        
+                        // 从原始工作流中获取实际的节点数据
+                        let originalNodeData = null;
+                        if (sidebarOriginalWorkflowData) {
+                            if (sidebarOriginalWorkflowData.nodes && Array.isArray(sidebarOriginalWorkflowData.nodes)) {
+                                // 标准格式：nodes数组
+                                originalNodeData = sidebarOriginalWorkflowData.nodes.find(n => n.id == nodeId);
+                            } else if (typeof sidebarOriginalWorkflowData === 'object') {
+                                // 对象格式：直接查找
+                                originalNodeData = sidebarOriginalWorkflowData[nodeId];
+                            }
+                        }
                         
                         // 保存选择
                         sidebarNodeMapping[paramName] = {
@@ -2314,21 +2580,23 @@
                             fieldName: selectedFieldName,
                             classType: nodeType,
                             paramLabel: paramLabel,
-                            fieldType: fieldType
+                            fieldType: fieldType,
+                            originalNodeData: originalNodeData // 保存原始节点数据引用
                         };
                         
                         sidebarUpdateConfigSummary();
                     };
                     
-                    // 涻上鼠标hover效果
+                    // 添加鼠标hover效果
                     fieldSelect.onmouseover = () => {
-                        fieldSelect.style.borderColor = '#d1d5db';
-                        fieldSelect.style.backgroundColor = '#fafbfc';
+                        if (!fieldSelect.value) {
+                            fieldSelect.style.borderColor = '#999';
+                        }
                     };
                     fieldSelect.onmouseout = () => {
-                        if (fieldSelect.value) return;
-                        fieldSelect.style.borderColor = '#e5e7eb';
-                        fieldSelect.style.backgroundColor = 'white';
+                        if (!fieldSelect.value) {
+                            fieldSelect.style.borderColor = '#ddd';
+                        }
                     };
                     
                     container.appendChild(fieldSelect);
@@ -2387,13 +2655,26 @@
                 return;
             }
             
+            // 从原始工作流中获取实际的节点数据
+            let originalNodeData = null;
+            if (sidebarOriginalWorkflowData) {
+                if (sidebarOriginalWorkflowData.nodes && Array.isArray(sidebarOriginalWorkflowData.nodes)) {
+                    // 标准格式：nodes数组
+                    originalNodeData = sidebarOriginalWorkflowData.nodes.find(n => n.id == nodeId);
+                } else if (typeof sidebarOriginalWorkflowData === 'object') {
+                    // 对象格式：直接查找
+                    originalNodeData = sidebarOriginalWorkflowData[nodeId];
+                }
+            }
+            
             sidebarNodeMapping[paramName] = {
                 nodeId: nodeId,
                 fieldName: fieldName,
                 classType: nodeType,
                 paramLabel: paramLabel,
                 fieldType: 'UNKNOWN',
-                manual: true // 标记为手动输入
+                manual: true, // 标记为手动输入
+                originalNodeData: originalNodeData // 保存原始节点数据引用
             };
             
             sidebarUpdateConfigSummary();
@@ -2402,7 +2683,13 @@
         // 更新配置摘要
         function sidebarUpdateConfigSummary() {
             const summaryDiv = document.getElementById('sidebarConfigSummary');
-            const mappedCount = Object.keys(sidebarNodeMapping).length;
+            
+            // 筛选完整的映射（既有nodeId又有fieldName）
+            const completeMappings = Object.entries(sidebarNodeMapping).filter(([paramName, mapping]) => 
+                mapping && mapping.nodeId && mapping.fieldName
+            );
+            
+            const mappedCount = completeMappings.length;
             
             if (mappedCount === 0) {
                 const step4 = document.getElementById('sidebarStep4');
@@ -2413,7 +2700,10 @@
 
             // 检查应需参数是否都已配置
             const rules = scenarioParamRules[sidebarSelectedScenario];
-            const missingRequired = rules ? rules.required.filter(param => !sidebarNodeMapping[param]) : [];
+            const missingRequired = rules ? rules.required.filter(param => {
+                const mapping = sidebarNodeMapping[param];
+                return !mapping || !mapping.nodeId || !mapping.fieldName;
+            }) : [];
             
             // 标记步骤 3 为完成（保留可见）
             const step3 = document.getElementById('sidebarStep3');
@@ -2428,14 +2718,14 @@
 
             let html = `<div style="font-weight: 600; color: #667eea; margin-bottom: 10px; font-size: 0.85rem;">✅ 已配置 ${mappedCount} 个参数</div>`;
             
-            // 显示權需的参数信息
+            // 显示應需的参数信息
             if (missingRequired.length > 0) {
                 html += `<div style="padding: 10px; background: #fef3c7; border-left: 3px solid #f59e0b; border-radius: 4px; margin-bottom: 10px; font-size: 0.8rem; color: #92400e;">
-                    <strong>⚠️ 權需参数未完成:</strong> ${missingRequired.map(p => parameterLabels[p] || p).join(', ')}
+                    <strong>⚠️ 应需参数未完成:</strong> ${missingRequired.map(p => parameterLabels[p] || p).join(', ')}
                 </div>`;
             }
 
-            Object.entries(sidebarNodeMapping).forEach(([paramName, mapping], idx) => {
+            completeMappings.forEach(([paramName, mapping], idx) => {
                 const isRequired = rules && rules.required.includes(paramName);
                 const isManual = mapping.manual ? ' (<span style="color: #f59e0b; font-size: 0.75rem;">手动</span>)' : '';
                 html += `
@@ -2453,7 +2743,7 @@
         }
 
         async function saveSidebarConfiguration() {
-            if (!sidebarWorkflowData || !sidebarSelectedScenario) {
+            if (!sidebarNodeMap || !sidebarSelectedScenario) {
                 alert('请完成所有步骤');
                 return;
             }
@@ -2490,7 +2780,7 @@
             console.log('获取到的工作流名称:', customName);
             
             // 使用原始的完整工作流JSON（如果有的话），否则使用转换后的格式
-            const workflowToSave = sidebarOriginalWorkflowData || sidebarWorkflowData;
+            const workflowToSave = sidebarOriginalWorkflowData || sidebarNodeMap;
             
             const config = {
                 workflowName: customName,
@@ -2505,7 +2795,7 @@
                 if (window.editingWorkflowId) {
                     // 编辑模式：更新现有的工作流
                     // 使用原始的完整工作流JSON（如果有的话），否则使用转换后的格式
-                    const workflowToSave = sidebarOriginalWorkflowData || sidebarWorkflowData;
+                    const workflowToSave = sidebarOriginalWorkflowData || sidebarNodeMap;
                     const updatePayload = {
                         name: customName,
                         description: window.editingWorkflowData.description || '',
@@ -3007,9 +3297,15 @@
                                         const submitResult = await submitResponse.json();
 
                                         if (submitResult.success) {
+                                            // 启动进度监听
+                                            if (submitResult.taskId) {
+                                                console.log('🔄 开始监听任务进度:', submitResult.taskId);
+                                                window.comfyUITaskDialog.monitorProgress(submitResult.taskId);
+                                            }
+                                            
                                             window.comfyUITaskDialog.showResult(
                                                 true,
-                                                '任务提交成功！任务ID: ' + submitResult.taskId
+                                                '🚀 任务已提交，正在处理...任务ID: ' + submitResult.taskId
                                             );
                                             console.log('任务输出:', submitResult.outputs);
                                         } else {

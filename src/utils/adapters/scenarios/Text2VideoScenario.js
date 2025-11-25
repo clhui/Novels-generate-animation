@@ -23,7 +23,8 @@ class Text2VideoScenario extends ScenarioAdapter {
       duration = 5,
       fps = 24,
       resolution = '720p',
-      negativePrompt = 'low quality, blurry, shaking'
+      negativePrompt = 'low quality, blurry, shaking',
+      seed
     } = input;
 
     // 验证参数
@@ -35,7 +36,7 @@ class Text2VideoScenario extends ScenarioAdapter {
       throw new Error('帧率必须在12-60之间');
     }
 
-    return {
+    const transformed = {
       prompt: prompt,
       duration: duration,
       fps: fps,
@@ -43,6 +44,13 @@ class Text2VideoScenario extends ScenarioAdapter {
       negativePrompt: negativePrompt,
       type: 'text2video'
     };
+
+    // 种子可选，仅在提供时添加
+    if (seed !== undefined && seed !== null) {
+      transformed.seed = parseInt(seed);
+    }
+
+    return transformed;
   }
 
   /**
@@ -135,6 +143,15 @@ class Text2VideoScenario extends ScenarioAdapter {
           type: 'textarea',
           required: false,
           placeholder: '描述你不想看到的元素'
+        },
+        {
+          name: 'seed',
+          label: '随机种子',
+          type: 'number',
+          required: false,
+          min: 0,
+          max: 4294967295,
+          placeholder: '为了重新生成的视频，输入相同的种子值（不填字段时为随机）'
         }
       ]
     };

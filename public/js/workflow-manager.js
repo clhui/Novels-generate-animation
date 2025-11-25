@@ -423,7 +423,11 @@ class WorkflowManager {
       'text2image': '📸 文生图',
       'text2voice': '🎤 文生语音',
       'text2music': '🎵 文生音乐',
-      'text2sound': '🔊 文生音效'
+      'text2sound': '🔊 文生音效',
+      'text2video': '🎬 文生视频',
+      'image2video': '🎥 图生视频',
+      'image2image': '🖼️ 图生图',
+      'lip2video': '🗣️ 对口型'
     };
     return labels[category] || category;
   }

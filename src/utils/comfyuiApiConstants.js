@@ -348,8 +348,8 @@ class ComfyUIApiConstants {
     try {
       const response = await axios.get(url, { timeout: 5000 });
       if (response.data && Object.keys(response.data).length > 0) {
-        console.log(`✅ 节点定义获取成功`);
-        console.log(`   详情: ${JSON.stringify(response.data).substring(0, 100)}...`);
+        // console.log(`✅ 节点定义获取成功`);
+        // console.log(`   详情: ${JSON.stringify(response.data).substring(0, 100)}...`);
         return response.data;
       } else {
         console.error(`❌ 节点定义为empty`);

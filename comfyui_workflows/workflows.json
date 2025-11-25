@@ -102,5 +102,58 @@
       "9": "ControlNet应用 - 应用条件约束",
       "11": "加载参考图像 - 提供控制条件"
     }
+  },
+  {
+    "id": "text2video_svd",
+    "name": "文生视频 SVD",
+    "category": "text2video",
+    "description": "使用 Stable Video Diffusion (SVD) 模型进行文本生成视频，支持多种风格和动作描述。可生成 768x432 分辨率、25 帧的视频",
+    "filename": "text2video.json",
+    "createdAt": "2025-12-07T00:00:00.000Z",
+    "updatedAt": "2025-12-07T00:00:00.000Z",
+    "tags": ["video-generation", "svd", "text-to-video"],
+    "requirements": ["SVD_xt.safetensors 模型", "VHS 视频处理扩展"],
+    "supportedNodeIds": ["2", "5", "7"],
+    "nodeDescriptions": {
+      "2": "正向提示词 - 描述要生成的视频内容",
+      "5": "KSampler 采样 - 控制生成参数（步数、CFG、采样器等）",
+      "7": "视频输出 - 配置帧率和输出格式"
+    }
+  },
+  {
+    "id": "image2video_svd",
+    "name": "图生视频 SVD",
+    "category": "image2video",
+    "description": "使用 Stable Video Diffusion (SVD) 模型将静态图像转换为动态视频。支持自定义提示词来控制视频内容和效果",
+    "filename": "image2video.json",
+    "createdAt": "2025-12-07T00:00:00.000Z",
+    "updatedAt": "2025-12-07T00:00:00.000Z",
+    "tags": ["video-generation", "svd", "image-to-video"],
+    "requirements": ["SVD_xt.safetensors 模型", "VHS 视频处理扩展", "参考图像"],
+    "supportedNodeIds": ["2", "4", "7", "9"],
+    "nodeDescriptions": {
+      "2": "运动提示词 - 描述要添加的动作（可选）",
+      "4": "参考图像 - 加载要转换的静态图像",
+      "7": "KSampler 采样 - 控制生成参数",
+      "9": "视频输出 - 配置帧率和输出格式"
+    }
+  },
+  {
+    "id": "lip2video_default",
+    "name": "对口型视频生成",
+    "category": "lip2video",
+    "description": "根据音频和人物图像生成对口型视频，实现嘴型与语音同步。适用于虚拟人物配音、视频配音等场景",
+    "filename": "lip2video.json",
+    "createdAt": "2025-12-21T00:00:00.000Z",
+    "updatedAt": "2025-12-21T00:00:00.000Z",
+    "tags": ["lip-sync", "audio-driven", "video-generation"],
+    "requirements": ["对口型模型", "人物图像", "音频文件"],
+    "supportedNodeIds": ["2", "4", "6", "8"],
+    "nodeDescriptions": {
+      "2": "提示词 - 描述视频风格和效果",
+      "4": "人物图像 - 加载人物照片",
+      "6": "音频输入 - 加载语音文件",
+      "8": "对口型生成 - 合成嘴型同步视频"
+    }
   }
 ]

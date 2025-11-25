@@ -85,7 +85,8 @@ class VoiceCloneScenario extends ScenarioAdapter {
       language = 'zh-CN',
       speed = 1.0,
       pitch = 1.0,
-      volume = 1.0
+      volume = 1.0,
+      seed
     } = input;
 
     // 验证输入
@@ -94,7 +95,7 @@ class VoiceCloneScenario extends ScenarioAdapter {
       throw new Error(`输入验证失败: ${validation.errors.join(', ')}`);
     }
 
-    return {
+    const transformed = {
       audioUrl: audioUrl,
       text: text,
       similarity: similarity,
@@ -104,6 +105,13 @@ class VoiceCloneScenario extends ScenarioAdapter {
       volume: volume,
       type: 'voice2voice'
     };
+
+    // 种子可选，仅在提供时添加
+    if (seed !== undefined && seed !== null) {
+      transformed.seed = parseInt(seed);
+    }
+
+    return transformed;
   }
 
   /**
@@ -199,8 +207,7 @@ class VoiceCloneScenario extends ScenarioAdapter {
           type: 'select',
           required: false,
           options: this.languageOptions,
-          default: 'zh-CN',
-          description: '选择文本和输出音频的语言'
+          default: 'zh-CN'
         },
         {
           name: 'speed',
@@ -234,6 +241,15 @@ class VoiceCloneScenario extends ScenarioAdapter {
           step: 0.1,
           default: 1.0,
           description: '调整音量大小'
+        },
+        {
+          name: 'seed',
+          label: '随机种子',
+          type: 'number',
+          required: false,
+          min: 0,
+          max: 4294967295,
+          placeholder: '为了重新生成的语音，输入相同的种子值（不填字段时为随机）'
         }
       ]
     };

@@ -22,7 +22,8 @@ class Image2VideoScenario extends ScenarioAdapter {
       imageUrl,
       prompt = '生成一个自然的动画效果',
       duration = 5,
-      motionStrength = 0.7
+      motionStrength = 0.7,
+      seed
     } = input;
 
     // 验证图片URL
@@ -34,13 +35,20 @@ class Image2VideoScenario extends ScenarioAdapter {
       throw new Error('视频时长必须在1-60秒之间');
     }
 
-    return {
+    const transformed = {
       imageUrl: imageUrl,
       prompt: prompt,
       duration: duration,
       motionStrength: motionStrength,
       type: 'image2video'
     };
+
+    // 种子可选，仅在提供时添加
+    if (seed !== undefined && seed !== null) {
+      transformed.seed = parseInt(seed);
+    }
+
+    return transformed;
   }
 
   /**
@@ -130,6 +138,15 @@ class Image2VideoScenario extends ScenarioAdapter {
           step: 0.1,
           default: 0.7,
           description: '值越大运动效果越明显'
+        },
+        {
+          name: 'seed',
+          label: '随机种子',
+          type: 'number',
+          required: false,
+          min: 0,
+          max: 4294967295,
+          placeholder: '为了重新生成的视频，输入相同的种子值（不填字段时为随机）'
         }
       ]
     };

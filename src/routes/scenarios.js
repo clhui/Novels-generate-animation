@@ -8,6 +8,7 @@
 const express = require('express');
 const router = express.Router();
 const { getInitializedFactory } = require('../utils/adapters/scenarios/ScenarioFactory');
+const { getParamRules, getParameterLabels, getAllScenarios } = require('../config/scenarioParams');
 
 /**
  * 初始化场景工厂的中间件
@@ -33,6 +34,33 @@ const ensureFactoryInitialized = async (req, res, next) => {
 };
 
 router.use(ensureFactoryInitialized);
+
+/**
+ * 获取场景参数统一配置
+ * GET /api/scenario-params-config
+ * 
+ * 返回所有场景的参数定义，前后端共用
+ */
+router.get('/config/params', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    res.json({
+      success: true,
+      paramRules: getParamRules(),
+      parameterLabels: getParameterLabels(),
+      scenarios: getAllScenarios(),
+      message: '场景参数配置已获取，前后端保持一致'
+    });
+  } catch (error) {
+    console.error('获取参数配置失败:', error);
+    res.status(500).json({
+      success: false,
+      message: '获取参数配置失败',
+      error: error.message
+    });
+  }
+});
 
 /**
  * 获取所有可用的场景适配器列表

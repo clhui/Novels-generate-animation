@@ -7,6 +7,88 @@ const router = express.Router();
 const { CustomWorkflowDAO } = require('../db/customWorkflowDAO');
 const WorkflowManager = require('../utils/WorkflowManager');
 
+/**
+ * 标准化工作流格式
+ * 将任何格式的工作流转换为标准的ComfyUI格式
+ * 最终格式：{ id, revision, last_node_id, last_link_id, nodes, links }
+ */
+function normalizeWorkflowFormat(workflow) {
+  // 如果已经是标准格式，直接返回
+  if (workflow && typeof workflow === 'object' && workflow.nodes && Array.isArray(workflow.nodes)) {
+    console.log('✅ 工作流已是标准格式（nodes数组）');
+    return {
+      id: workflow.id || `workflow_${Date.now()}`,
+      revision: workflow.revision || 0,
+      last_node_id: workflow.last_node_id || 0,
+      last_link_id: workflow.last_link_id || 0,
+      nodes: workflow.nodes || [],
+      links: workflow.links || []
+    };
+  }
+
+  // 如果是对象格式（节点ID映射到节点数据）
+  if (workflow && typeof workflow === 'object' && !Array.isArray(workflow)) {
+    const isNodeMapping = Object.values(workflow).some(item => 
+      item && typeof item === 'object' && (item.class_type || item.type)
+    );
+
+    if (isNodeMapping) {
+      console.log('✅ 工作流是对象格式（节点映射），正在转换为数组格式...');
+      
+      // 转换为标准格式
+      const nodes = [];
+      let maxNodeId = 0;
+      let maxLinkId = 0;
+
+      Object.entries(workflow).forEach(([nodeId, nodeData]) => {
+        if (nodeData && typeof nodeData === 'object') {
+          const numId = parseInt(nodeId);
+          if (!isNaN(numId)) {
+            maxNodeId = Math.max(maxNodeId, numId);
+          }
+
+          // 从links中找到最大的linkId
+          if (nodeData.links && Array.isArray(nodeData.links)) {
+            nodeData.links.forEach(link => {
+              if (Array.isArray(link) && link[1] !== undefined) {
+                maxLinkId = Math.max(maxLinkId, link[1]);
+              }
+            });
+          }
+
+          nodes.push({
+            id: nodeId,
+            type: nodeData.class_type || nodeData.type || 'unknown',
+            title: nodeData._meta?.title || nodeData.title || '',
+            class_type: nodeData.class_type || nodeData.type,
+            inputs: nodeData.inputs || []
+          });
+        }
+      });
+
+      return {
+        id: `workflow_${Date.now()}`,
+        revision: 0,
+        last_node_id: maxNodeId,
+        last_link_id: maxLinkId,
+        nodes: nodes,
+        links: []
+      };
+    }
+  }
+
+  // 降级处理：返回基础格式
+  console.warn('⚠️ 无法识别工作流格式，使用默认格式');
+  return {
+    id: `workflow_${Date.now()}`,
+    revision: 0,
+    last_node_id: 0,
+    last_link_id: 0,
+    nodes: [],
+    links: []
+  };
+}
+
 // 获取所有自定义工作流
 router.get('/', (req, res) => {
     res.set('Content-Type', 'application/json; charset=utf-8');
@@ -80,14 +162,19 @@ router.post('/', (req, res) => {
             return res.status(400).json({ error: 'JSON 格式错误' });
         }
 
+        // 标准化工作流格式
+        const normalizedContent = normalizeWorkflowFormat(parsedContent);
+        console.log(`✅ 工作流已标准化为: { id, revision, last_node_id, last_link_id, nodes[], links[] }`);
+        console.log(`   节点数: ${normalizedContent.nodes.length}`);
+
         // 保存到数据库
         const workflow = CustomWorkflowDAO.create({
             name: name.trim(),
             category: category.trim(),
             apiType: category.trim(),
             description: description || '',
-            content: parsedContent,
-            nodeCount: Object.keys(parsedContent).length,
+            content: normalizedContent,  // 保存标准化后的工作流
+            nodeCount: normalizedContent.nodes.length,
             tags: tags || [],
             author: author || 'anonymous',
             version: version || '1.0.0'
@@ -132,14 +219,22 @@ router.put('/:id', (req, res) => {
             }
         }
         
+        // 标准化工作流格式
+        let normalizedContent = workflow.content;  // 默认使用旧的标准化内容
+        if (parsedContent !== undefined) {
+            normalizedContent = normalizeWorkflowFormat(parsedContent);
+            console.log(`✅ 工作流已标准化为: { id, revision, last_node_id, last_link_id, nodes[], links[] }`);
+            console.log(`   节点数: ${normalizedContent.nodes.length}`);
+        }
+        
         // 更新数据库
         const updated = CustomWorkflowDAO.update(workflow.id, {
             name: name !== undefined ? name : workflow.name,
             description: description !== undefined ? description : workflow.description,
             category: workflow.category,
             apiType: workflow.apiType,
-            content: parsedContent !== undefined ? parsedContent : workflow.content,
-            nodeCount: parsedContent ? Object.keys(parsedContent).length : workflow.nodeCount,
+            content: normalizedContent,
+            nodeCount: normalizedContent.nodes?.length || Object.keys(normalizedContent).length,
             version: workflow.version,
             tags: workflow.tags,
             author: workflow.author,

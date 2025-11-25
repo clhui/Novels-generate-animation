@@ -88,7 +88,8 @@ class Text2MusicScenario extends ScenarioAdapter {
       hasLyrics = false,
       lyrics = '',
       hasSinging = false,
-      language = 'zh-CN'
+      language = 'zh-CN',
+      seed
     } = input;
 
     // 验证输入
@@ -97,7 +98,7 @@ class Text2MusicScenario extends ScenarioAdapter {
       throw new Error(`输入验证失败: ${validation.errors.join(', ')}`);
     }
 
-    return {
+    const transformed = {
       prompt: prompt,
       duration: duration,
       genre: genre,
@@ -109,6 +110,13 @@ class Text2MusicScenario extends ScenarioAdapter {
       language: language,
       type: 'text2music'
     };
+
+    // 种子可选，仅在提供时添加
+    if (seed !== undefined && seed !== null) {
+      transformed.seed = parseInt(seed);
+    }
+
+    return transformed;
   }
 
   /**
@@ -249,6 +257,15 @@ class Text2MusicScenario extends ScenarioAdapter {
           options: this.languageOptions,
           default: 'zh-CN',
           description: '当包含人声或歌词时，指定演唱语言'
+        },
+        {
+          name: 'seed',
+          label: '随机种子',
+          type: 'number',
+          required: false,
+          min: 0,
+          max: 4294967295,
+          placeholder: '为了重新生成的音乐，输入相同的种子值（不填字段时为随机）'
         }
       ]
     };

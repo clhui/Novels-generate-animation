@@ -171,7 +171,7 @@ class ApiSelector {
    * @returns {object} 包含所有步骤和API选项的配置
    */
   static getWorkflowConfigs() {
-    const apiTypes = ['text2text', 'text2image', 'text2video', 'image2video'];
+    const apiTypes = ['text2text', 'text2image', 'text2video', 'image2video', 'lip2video'];
     const workflow = {};
     
     apiTypes.forEach(apiType => {

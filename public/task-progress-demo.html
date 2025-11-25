@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ComfyUI 任务进度监听演示</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+      overflow: hidden;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 30px 20px;
+      text-align: center;
+    }
+
+    .header h1 {
+      font-size: 28px;
+      margin-bottom: 10px;
+    }
+
+    .header p {
+      font-size: 14px;
+      opacity: 0.9;
+    }
+
+    .content {
+      padding: 30px;
+    }
+
+    .section {
+      margin-bottom: 30px;
+    }
+
+    .section-title {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 15px;
+      color: #333;
+      padding-bottom: 10px;
+      border-bottom: 2px solid #f0f0f0;
+    }
+
+    .input-group {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 15px;
+      flex-wrap: wrap;
+    }
+
+    input[type="text"],
+    input[type="number"] {
+      flex: 1;
+      min-width: 150px;
+      padding: 10px 15px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 14px;
+      transition: border-color 0.3s;
+    }
+
+    input[type="text"]:focus,
+    input[type="number"]:focus {
+      outline: none;
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+
+    button {
+      padding: 10px 25px;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+    }
+
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+
+    .btn-secondary {
+      background: #f0f0f0;
+      color: #333;
+      border: 1px solid #ddd;
+    }
+
+    .btn-secondary:hover {
+      background: #e8e8e8;
+    }
+
+    .btn-danger {
+      background: #ff6b6b;
+      color: white;
+    }
+
+    .btn-danger:hover {
+      background: #ff5252;
+    }
+
+    .task-list {
+      display: grid;
+      gap: 15px;
+    }
+
+    .task-card {
+      background: #f9f9f9;
+      border: 1px solid #eee;
+      border-radius: 8px;
+      padding: 15px;
+      transition: all 0.3s;
+    }
+
+    .task-card:hover {
+      border-color: #667eea;
+      box-shadow: 0 2px 8px rgba(102, 126, 234, 0.15);
+    }
+
+    .task-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .task-id {
+      font-family: 'Monaco', 'Courier New', monospace;
+      font-size: 12px;
+      color: #999;
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .task-status {
+      padding: 4px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-left: 10px;
+    }
+
+    .status-queued {
+      background: #fff3cd;
+      color: #856404;
+    }
+
+    .status-executing {
+      background: #d1ecf1;
+      color: #0c5460;
+    }
+
+    .status-completed {
+      background: #d4edda;
+      color: #155724;
+    }
+
+    .status-error {
+      background: #f8d7da;
+      color: #721c24;
+    }
+
+    .progress-bar {
+      margin-bottom: 10px;
+    }
+
+    .progress-info {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+      font-size: 13px;
+      color: #666;
+    }
+
+    .progress-fill {
+      height: 6px;
+      background: #e0e0e0;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .progress-value {
+      height: 100%;
+      background: linear-gradient(90deg, #667eea, #764ba2);
+      border-radius: 3px;
+      transition: width 0.3s ease;
+    }
+
+    .task-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .task-actions button {
+      flex: 1;
+      padding: 8px 12px;
+      font-size: 12px;
+    }
+
+    .log-container {
+      background: #f5f5f5;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      padding: 15px;
+      font-family: 'Monaco', 'Courier New', monospace;
+      font-size: 12px;
+      max-height: 300px;
+      overflow-y: auto;
+      color: #333;
+    }
+
+    .log-entry {
+      padding: 5px 0;
+      border-bottom: 1px solid #eee;
+      line-height: 1.4;
+    }
+
+    .log-entry:last-child {
+      border-bottom: none;
+    }
+
+    .log-time {
+      color: #999;
+      margin-right: 10px;
+    }
+
+    .log-info {
+      color: #667eea;
+    }
+
+    .log-success {
+      color: #27ae60;
+    }
+
+    .log-warn {
+      color: #f39c12;
+    }
+
+    .log-error {
+      color: #e74c3c;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 15px;
+      margin-top: 20px;
+    }
+
+    .stat-card {
+      background: #f9f9f9;
+      border: 1px solid #eee;
+      border-radius: 8px;
+      padding: 15px;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: #999;
+      margin-bottom: 8px;
+    }
+
+    .stat-value {
+      font-size: 24px;
+      font-weight: 600;
+      color: #667eea;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: #999;
+    }
+
+    .empty-state-icon {
+      font-size: 48px;
+      margin-bottom: 15px;
+    }
+
+    .api-info {
+      background: #f0f8ff;
+      border-left: 4px solid #667eea;
+      padding: 15px;
+      border-radius: 4px;
+      font-size: 13px;
+      margin-bottom: 20px;
+    }
+
+    .api-info p {
+      margin: 5px 0;
+    }
+
+    .code {
+      background: #f5f5f5;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-family: monospace;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>⚙️ ComfyUI 任务进度监听</h1>
+      <p>实时监听 ComfyUI 任务执行进度，支持批量任务管理</p>
+    </div>
+
+    <div class="content">
+      <!-- API 信息 -->
+      <div class="api-info">
+        <p><strong>📡 API 端点</strong></p>
+        <p>获取进度: <span class="code">GET /api/comfyui/task/progress/:taskId?comfyuiUrl=xxx</span></p>
+        <p>轮询间隔: 默认 5 秒，可自定义</p>
+      </div>
+
+      <!-- 控制面板 -->
+      <div class="section">
+        <div class="section-title">🎛️ 控制面板</div>
+        <div class="input-group">
+          <input type="text" id="taskIdInput" placeholder="输入任务 ID (可从 ComfyUI 日志中获取)" />
+          <input type="text" id="comfyuiUrlInput" placeholder="ComfyUI 服务地址" value="http://127.0.0.1:8188" />
+          <button class="btn-primary" onclick="startMonitoring()">📊 开始监听</button>
+          <button class="btn-secondary" onclick="clearAll()">🧹 清空所有</button>
+        </div>
+      </div>
+
+      <!-- 统计信息 -->
+      <div class="stats">
+        <div class="stat-card">
+          <div class="stat-label">监听中</div>
+          <div class="stat-value" id="monitoringCount">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">已完成</div>
+          <div class="stat-value" id="completedCount">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">出错</div>
+          <div class="stat-value" id="errorCount">0</div>
+        </div>
+      </div>
+
+      <!-- 任务列表 -->
+      <div class="section">
+        <div class="section-title">📋 任务列表</div>
+        <div id="taskListContainer" class="task-list">
+          <div class="empty-state">
+            <div class="empty-state-icon">📭</div>
+            <p>暂无任务，请输入任务 ID 开始监听</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 日志 -->
+      <div class="section">
+        <div class="section-title">📝 运行日志</div>
+        <div class="log-container" id="logContainer">
+          <div class="log-entry">
+            <span class="log-time">[00:00:00]</span>
+            <span class="log-info">✨ 任务进度监听系统已初始化</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/task-progress-monitor.js"></script>
+  <script>
+    let monitor = null;
+
+    // 初始化监听系统
+    function initMonitor() {
+      monitor = new TaskProgressMonitor({
+        pollInterval: 5000,
+        onProgressUpdate: handleProgressUpdate,
+        onStatusChange: handleStatusChange,
+        onComplete: handleComplete,
+        onError: handleError
+      });
+      addLog('✨ 任务进度监听系统已初始化', 'info');
+    }
+
+    // 开始监听
+    function startMonitoring() {
+      const taskId = document.getElementById('taskIdInput').value.trim();
+      const comfyuiUrl = document.getElementById('comfyuiUrlInput').value.trim();
+
+      if (!taskId) {
+        alert('请输入任务 ID');
+        return;
+      }
+
+      if (!comfyuiUrl) {
+        alert('请输入 ComfyUI 服务地址');
+        return;
+      }
+
+      monitor.monitorTask(taskId, comfyuiUrl);
+      addLog(`🎯 开始监听任务: ${taskId}`, 'info');
+      
+      // 清空输入框
+      document.getElementById('taskIdInput').value = '';
+      updateUI();
+    }
+
+    // 处理进度更新
+    function handleProgressUpdate(data) {
+      console.log('进度更新:', data);
+      addLog(`📊 任务 ${data.taskId.substring(0, 12)}... 进度: ${data.progress}%`, 'info');
+      updateUI();
+      renderTasks();
+    }
+
+    // 处理状态变化
+    function handleStatusChange(data) {
+      console.log('状态变化:', data);
+      addLog(`📍 任务 ${data.taskId.substring(0, 12)}... 状态: ${data.statusText}`, 'warn');
+      updateUI();
+      renderTasks();
+    }
+
+    // 处理完成
+    function handleComplete(data) {
+      console.log('任务完成:', data);
+      addLog(`✅ 任务 ${data.taskId.substring(0, 12)}... 已完成，耗时 ${data.durationStr}`, 'success');
+      updateUI();
+      renderTasks();
+    }
+
+    // 处理错误
+    function handleError(data) {
+      console.error('任务错误:', data);
+      addLog(`❌ 任务 ${data.taskId.substring(0, 12)}... 错误: ${data.error}`, 'error');
+      updateUI();
+      renderTasks();
+    }
+
+    // 添加日志
+    function addLog(message, type = 'info') {
+      const logContainer = document.getElementById('logContainer');
+      const time = new Date().toLocaleTimeString('zh-CN');
+      const entry = document.createElement('div');
+      entry.className = `log-entry log-${type}`;
+      entry.innerHTML = `<span class="log-time">[${time}]</span> ${message}`;
+      logContainer.appendChild(entry);
+      logContainer.scrollTop = logContainer.scrollHeight;
+    }
+
+    // 更新 UI 统计信息
+    function updateUI() {
+      if (!monitor) return;
+
+      const tasks = monitor.getAllTasks();
+      let monitoringCount = 0;
+      let completedCount = 0;
+      let errorCount = 0;
+
+      for (const task of tasks.values()) {
+        if (task.status === 'completed') {
+          completedCount++;
+        } else if (task.status === 'error') {
+          errorCount++;
+        } else {
+          monitoringCount++;
+        }
+      }
+
+      document.getElementById('monitoringCount').textContent = monitoringCount;
+      document.getElementById('completedCount').textContent = completedCount;
+      document.getElementById('errorCount').textContent = errorCount;
+    }
+
+    // 渲染任务列表
+    function renderTasks() {
+      if (!monitor) return;
+
+      const tasks = monitor.getAllTasks();
+      const container = document.getElementById('taskListContainer');
+
+      if (tasks.size === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-state-icon">📭</div>
+            <p>暂无任务，请输入任务 ID 开始监听</p>
+          </div>
+        `;
+        return;
+      }
+
+      let html = '';
+      for (const task of tasks.values()) {
+        const statusText = {
+          'queued': '📋 队列中',
+          'executing': '⚙️ 执行中',
+          'completed': '✅ 已完成',
+          'error': '❌ 出错',
+          'unknown': '❓ 未知'
+        }[task.status] || task.status;
+
+        const statusClass = `status-${task.status}`;
+        const duration = task.lastUpdateTime - task.startTime;
+        const durationStr = (duration / 1000).toFixed(1);
+
+        html += `
+          <div class="task-card">
+            <div class="task-header">
+              <span class="task-id">ID: ${task.taskId}</span>
+              <span class="task-status ${statusClass}">${statusText}</span>
+            </div>
+            <div class="progress-bar">
+              <div class="progress-info">
+                <span>进度</span>
+                <span>${task.progress}%</span>
+              </div>
+              <div class="progress-fill">
+                <div class="progress-value" style="width: ${task.progress}%"></div>
+              </div>
+            </div>
+            <div style="font-size: 12px; color: #999; margin-bottom: 10px;">
+              耗时: ${durationStr}s | 更新: ${new Date(task.lastUpdateTime).toLocaleTimeString('zh-CN')}
+            </div>
+            <div class="task-actions">
+              <button class="btn-secondary" onclick="refreshTask('${task.taskId}')">🔄 刷新</button>
+              <button class="btn-danger" onclick="stopMonitoringTask('${task.taskId}')">⏹️ 停止</button>
+            </div>
+          </div>
+        `;
+      }
+
+      container.innerHTML = html;
+    }
+
+    // 刷新单个任务
+    function refreshTask(taskId) {
+      if (monitor) {
+        monitor.queryProgress(taskId);
+        addLog(`🔄 刷新任务进度: ${taskId.substring(0, 12)}...`, 'info');
+      }
+    }
+
+    // 停止监听单个任务
+    function stopMonitoringTask(taskId) {
+      if (monitor) {
+        monitor.stopMonitoring(taskId);
+        addLog(`⏹️ 停止监听任务: ${taskId.substring(0, 12)}...`, 'warn');
+        updateUI();
+        renderTasks();
+      }
+    }
+
+    // 清空所有任务
+    function clearAll() {
+      if (monitor) {
+        monitor.clearAll();
+        addLog('🧹 已清空所有任务监听', 'warn');
+        updateUI();
+        renderTasks();
+      }
+    }
+
+    // 页面加载时初始化
+    window.addEventListener('DOMContentLoaded', () => {
+      initMonitor();
+    });
+  </script>
+</body>
+</html>

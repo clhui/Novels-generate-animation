@@ -97,6 +97,45 @@ router.post('/task/submit', async (req, res) => {
 });
 
 /**
+ * GET /api/comfyui/task/progress/:taskId
+ * 获取 ComfyUI 任务执行进度
+ */
+router.get('/task/progress/:taskId', async (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+
+  try {
+    const { taskId } = req.params;
+    const { comfyuiUrl } = req.query;
+
+    if (!comfyuiUrl) {
+      return res.status(400).json({
+        success: false,
+        message: '缺少 comfyuiUrl 参数'
+      });
+    }
+
+    console.log(`\n========== 获取任务进度 =========`);
+    console.log('任务ID:', taskId);
+    console.log('ComfyUI 端点:', comfyuiUrl);
+
+    // 获取任务进度
+    const progress = await ComfyUITaskService.getTaskProgress(comfyuiUrl, taskId);
+
+    res.json({
+      success: true,
+      message: '任务进度查询成功',
+      data: progress
+    });
+  } catch (error) {
+    console.error('❌ 获取任务进度失败:', error.message);
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+});
+
+/**
  * GET /api/comfyui/task/result/:taskId
  * 查询任务执行结果
  */
