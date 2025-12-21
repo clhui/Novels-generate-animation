@@ -487,6 +487,7 @@ function updateModelNames() {
 async function toggleConfigSections() {
     const modelType = document.getElementById('modelType').value;
     const apiType = document.getElementById('apiType').value;
+    const configId = document.getElementById('configId').value; // 判断是否是编辑模式
     
     // ComfyUI和云端API的区域切换
     const cloudSection = document.getElementById('cloudConfigSection');
@@ -511,15 +512,21 @@ async function toggleConfigSections() {
             modelNameSelect.removeAttribute('required');
         }
         
-        // 刷新工作流列表 - 等待加载完成
-        if (typeof refreshSavedWorkflowConfigs === 'function') {
-            try {
-                console.log('⏳ 等待工作流列表加载...');
-                await refreshSavedWorkflowConfigs();
-                console.log('✅ 工作流列表加载完成');
-            } catch (error) {
-                console.error('❌ 工作流加载失败:', error);
+        // 注意：只有在新增配置时才加载工作流序列
+        // 编辑配置时的工作流加载已经在 editConfig 中处理
+        if (!configId) { // 不是编辑模式，是新增配置
+            // 刷新工作流列表 - 等待加载完成
+            if (typeof refreshSavedWorkflowConfigs === 'function') {
+                try {
+                    console.log('⏳ 等待工作流列表加载...');
+                    await refreshSavedWorkflowConfigs();
+                    console.log('✅ 工作流列表加载完成');
+                } catch (error) {
+                    console.error('❌ 工作流加载失败:', error);
+                }
             }
+        } else {
+            console.log('💫 编辑模式 - 工作流列表已在 editConfig 中加载');
         }
     } else {
         console.log('☁️ 云端API模式 - 显示云端API配置，隐藏工作流配置');
