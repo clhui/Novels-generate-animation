@@ -16,17 +16,24 @@ class ComfyUIConfigManager {
 
   /**
    * 初始化管理器
+   * 注意：即使 ComfyUI 离线也不会抛错，这样可以继续编辑工作流配置
    */
   async initialize(endpoint = 'http://127.0.0.1:8188') {
     this.manager = new ComfyUIManager(endpoint);
     
-    // 验证服务连接
-    const health = await this.manager.healthCheck();
-    if (!health.success) {
-      throw new Error(`无法连接到 ComfyUI: ${health.message}`);
+    // 验证服务连接（非关键操作，不中断初始化）
+    try {
+      const health = await this.manager.healthCheck();
+      if (health.success) {
+        console.log('✅ ComfyUI 管理器初始化成功');
+      } else {
+        console.warn('⚠️ 无法连接到 ComfyUI 服务，某些功能将不可用: ' + health.message);
+        console.warn('⚠️ 但仍可编辑已保存的工作流配置');
+      }
+    } catch (error) {
+      console.warn('⚠️ ComfyUI 连接检查失败，将在后续请求时重试: ' + error.message);
     }
 
-    console.log('✅ ComfyUI 管理器初始化成功');
     return this;
   }
 

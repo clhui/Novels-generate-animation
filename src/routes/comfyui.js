@@ -494,6 +494,16 @@ router.get('/node-info/:nodeType', async (req, res) => {
     const { nodeType } = req.params;
     const manager = await initializeComfyUI();
 
+    // 检查 ComfyUI 是否在线
+    const health = await manager.manager.healthCheck();
+    if (!health.success) {
+      console.warn('⚠️ ComfyUI 离线，无法获取节点信息');
+      return res.status(503).json({
+        success: false,
+        message: 'ComfyUI 服务离线，无法获取节点信息。但已保存的工作流配置仍可编辑。'
+      });
+    }
+
     // 直接调用 ComfyUI 的 /api/object_info 获取单个节点信息
     const response = await axios.get(`${manager.manager.baseUrl}/api/object_info/${encodeURIComponent(nodeType)}`, {
       timeout: 10000
@@ -558,6 +568,15 @@ router.get('/node-info/:nodeType', async (req, res) => {
     });
   } catch (error) {
     console.error(`❌ 获取节点信息失败:`, error.message);
+    
+    // 区别对待连接错误和其他错误
+    if (error.code === 'ECONNREFUSED' || error.message.includes('ECONNREFUSED')) {
+      return res.status(503).json({
+        success: false,
+        message: 'ComfyUI 服务离线。但您仍可编辑已保存的工作流配置。'
+      });
+    }
+    
     res.status(500).json({
       success: false,
       message: error.message
@@ -574,6 +593,16 @@ router.get('/node-info', async (req, res) => {
 
   try {
     const manager = await initializeComfyUI();
+
+    // 检查 ComfyUI 是否在线
+    const health = await manager.manager.healthCheck();
+    if (!health.success) {
+      console.warn('⚠️ ComfyUI 离线，无法获取所有节点信息');
+      return res.status(503).json({
+        success: false,
+        message: 'ComfyUI 服务离线，无法获取节点信息。但已保存的工作流配置仍可编辑。'
+      });
+    }
 
     // 调用 ComfyUI 的 /api/object_info 获取所有节点信息
     const response = await axios.get(`${manager.manager.baseUrl}/api/object_info`, {
@@ -595,6 +624,15 @@ router.get('/node-info', async (req, res) => {
     });
   } catch (error) {
     console.error(`❌ 获取所有节点信息失败:`, error.message);
+    
+    // 区别对待连接错误
+    if (error.code === 'ECONNREFUSED' || error.message.includes('ECONNREFUSED')) {
+      return res.status(503).json({
+        success: false,
+        message: 'ComfyUI 服务离线。但您仍可编辑已保存的工作流配置。'
+      });
+    }
+    
     res.status(500).json({
       success: false,
       message: error.message
@@ -604,24 +642,35 @@ router.get('/node-info', async (req, res) => {
 
 /**
  * GET /api/comfyui/health
- * 健康检查
+ * 健康检查 - 独立的连接检查，不依赖初始化的 manager
  */
 router.get('/health', async (req, res) => {
   res.set('Content-Type', 'application/json; charset=utf-8');
 
   try {
-    const manager = await initializeComfyUI();
-    const health = await manager.manager.healthCheck();
+    // 创建临时的 ComfyUIManager 仅用于健康检查
+    const ComfyUIManager = require('../utils/comfyUIManager');
+    const tempManager = new ComfyUIManager('http://127.0.0.1:8188');
+    const health = await tempManager.healthCheck();
 
-    res.json({
-      success: health.success,
-      message: health.message,
-      status: health.status
-    });
+    if (health.success) {
+      res.json({
+        success: true,
+        message: health.message,
+        status: 200
+      });
+    } else {
+      res.status(503).json({
+        success: false,
+        message: health.message,
+        status: 503
+      });
+    }
   } catch (error) {
-    res.status(500).json({
+    res.status(503).json({
       success: false,
-      message: error.message
+      message: 'ComfyUI 服务离线: ' + error.message,
+      status: 503
     });
   }
 });
