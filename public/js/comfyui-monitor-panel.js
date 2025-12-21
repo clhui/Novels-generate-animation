@@ -1027,10 +1027,12 @@ class ComfyUIMonitorPanel extends EventTarget {
             // 需要等待 ComfyUIProgressListener 加载
             const checkAndConnect = () => {
                 if (typeof ComfyUIProgressListener === 'undefined') {
-                    this.log('正在等待 ComfyUIProgressListener 加载...', 'info');
+                    this.log('⏳ 正在等待 ComfyUIProgressListener 加载...', 'info');
                     setTimeout(checkAndConnect, 100);
                     return;
                 }
+                
+                this.log('✅ ComfyUIProgressListener 已加载，开始创建实例...', 'info');
                 
                 // 使用新的 ComfyUIProgressListener
                 this.backendWS = new ComfyUIProgressListener({
@@ -1038,6 +1040,8 @@ class ComfyUIMonitorPanel extends EventTarget {
                     autoReconnect: true,
                     maxReconnectAttempts: 5
                 });
+                
+                this.log('🎯 ComfyUIProgressListener 实例已创建，URL: ' + wsUrl, 'info');
                 
                 let connectionTimeout = null;
                 let connectionSuccess = false;
@@ -1204,7 +1208,7 @@ class ComfyUIMonitorPanel extends EventTarget {
                 // 设置超时回退到直连
                 connectionTimeout = setTimeout(() => {
                     if (!connectionSuccess) {
-                        this.log('后台进度监听服务连接超时，尝试直连ComfyUI...', 'warning');
+                        this.log('❌ 后台进度监听服务连接超时(5秒),尝试直连ComfyUI...', 'warning');
                         this.isConnecting = false; // 超时时重置isConnecting
                         if (this.backendWS) {
                             this.backendWS.disconnect();
@@ -1214,7 +1218,9 @@ class ComfyUIMonitorPanel extends EventTarget {
                 }, 5000);
                 
                 // 连接到 WebSocket
+                this.log('🔌 即将调用 backendWS.connect() 方法打开 WebSocket...', 'info');
                 this.backendWS.connect();
+                this.log('✔️ connect() 方法已调用,WebSocket 应该开始连接...', 'info');
             };
             
             checkAndConnect();

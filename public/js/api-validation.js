@@ -299,6 +299,17 @@ async function validateApiConfig(formData) {
     validateBtn.disabled = true;
     validateBtn.textContent = '🔄 验证中...';
 
+    // 立即连接 WebSocket（在验证流程最开始）
+    if (formData.modelType === 'ComfyUI') {
+        console.log('🔌 验证开始 - 触发 WebSocket 连接...');
+        if (window.comfyUIMonitorPanel) {
+            console.log('✔️ comfyUIMonitorPanel 已存在，调用 connect()...');
+            window.comfyUIMonitorPanel.connect();
+        } else {
+            console.warn('⚠️ comfyUIMonitorPanel 尚未初始化');
+        }
+    }
+
     try {
         // 调用后端验证API
         const controller = new AbortController();
@@ -364,12 +375,38 @@ async function validateApiConfig(formData) {
                                 window.comfyUITaskDialog.showProcessingToast(null);
 
                                 // 自动触发连接功能
-                                if (window.monitorPanel) {
-                                    console.log('🔗 自动触发连接功能');
-                                    window.monitorPanel.connect();
+                                if (window.comfyUIMonitorPanel) {
+                                    console.log('🔌 即将调用 comfyUIMonitorPanel.connect() 打开 WebSocket...');
+                                    window.comfyUIMonitorPanel.connect();
+                                    
+                                    // 等待 WebSocket 连接成功或超时(5秒)
+                                    console.log('⏳ 正在等待 WebSocket 连接就绪...');
+                                    await new Promise((resolve) => {
+                                        let waitCount = 0;
+                                        const checkConnection = setInterval(() => {
+                                            if (window.comfyUIMonitorPanel && window.comfyUIMonitorPanel.isConnected) {
+                                                console.log('✅ WebSocket 已连接');
+                                                clearInterval(checkConnection);
+                                                resolve();
+                                            } else if (waitCount >= 50) { // 5秒(50 * 100ms)
+                                                console.warn('⚠️ WebSocket 连接超时,但继续执行验证');
+                                                clearInterval(checkConnection);
+                                                resolve();
+                                            }
+                                            waitCount++;
+                                        }, 100);
+                                    });
+                                } else {
+                                    console.warn('❌ comfyUIMonitorPanel 未找到,跳过 WebSocket 连接');
                                 }
                                 
                                 // 调用后台接口
+                                console.log('📤 发送验证请求：');
+                                console.log('  端点:', formData.endpoint);
+                                console.log('  场景类型:', formData.apiType);
+                                console.log('  工作流配置:', workflowId);
+                                console.log('  接收到的参数:', params);
+                                
                                 const submitResponse = await fetch('/api/validate-config', {
                                     method: 'POST',
                                     headers: { 'Content-Type': 'application/json' },
@@ -478,9 +515,13 @@ async function validateApiConfig(formData) {
             
             // ComfyUI验证成功后自动触发连接功能
             if (formData.modelType === 'ComfyUI') {
-                console.log('🔗 ComfyUI验证成功，自动触发连接功能');
+                console.log('✅ ComfyUI验证成功,自动触发连接功能');
                 if (window.monitorPanel) {
+                    console.log('🔌 即将调用 monitorPanel.connect() 打开 WebSocket...');
                     window.monitorPanel.connect();
+                    console.log('✔️ WebSocket 连接已触发');
+                } else {
+                    console.warn('⚠️ monitorPanel 未找到,无法建立 WebSocket 连接');
                 }
             }
             

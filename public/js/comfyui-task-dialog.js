@@ -637,9 +637,12 @@ class ComfyUITaskDialog {
     
     // 只显示标题，不显示taskId
     toast.innerHTML = `
-      <div style="display: flex; align-items: center; gap: 10px;">
-        <div style="width: 16px; height: 16px; border: 2px solid rgba(25,118,210,0.3); border-top: 2px solid #1976d2; border-radius: 50%; animation: spin 1s linear infinite; flex-shrink: 0;"></div>
-        <span style="color: #1976d2; font-size: 13px; font-weight: 500;">⏳ 任务处理中</span>
+      <div style="display: flex; align-items: center; gap: 10px; flex-direction: column; text-align: center;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <div style="width: 16px; height: 16px; border: 2px solid rgba(25,118,210,0.3); border-top: 2px solid #1976d2; border-radius: 50%; animation: spin 1s linear infinite; flex-shrink: 0;"></div>
+          <span style="color: #1976d2; font-size: 13px; font-weight: 500;">⏳ 任务处理中</span>
+        </div>
+        <span style="color: #666; font-size: 12px; font-weight: 400; line-height: 1.4;">请不要退出界面，耐心等待...</span>
       </div>
     `;
     

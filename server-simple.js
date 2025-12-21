@@ -1198,10 +1198,12 @@ app.post('/api/validate-config', async (req, res) => {
     
     console.log('\n========== 验证API配置 =========');
     console.log('API类型:', apiType);
-    console.log('模型类型:', modelType);
-    console.log('模型名称:', modelName);
+    console.log('模形类型:', modelType);
+    console.log('模形名称:', modelName);
     if (params) {
       console.log('📋 包含参数数据（用于真实任务执行）');
+      console.log('  参数键名:', Object.keys(params).join(', '));
+      console.log('  参数值:', JSON.stringify(params, null, 2));
     }
     
     // ComfyUI 不需要 endpoint 和 apiKey，其他 API 需要
