@@ -1,4 +1,4 @@
-﻿﻿<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
@@ -3751,28 +3751,6 @@
                 `;
             }
             
-            
-            // 显示提取的视频
-            if (extracted.videoUrl) {
-                console.log('🎬 检测到视频URL:', extracted.videoUrl);
-                contentHtml += `
-                    <div class="result-section">
-                        <div class="result-section-title">🎬 生成的视频</div>
-                        <div style="margin-bottom: 1rem;">
-                            <video controls style="width: 100%; max-height: 400px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
-                                <source src="${extracted.videoUrl}" type="video/mp4">
-                                你的浏览器不支持 video 元素
-                            </video>
-                        </div>
-                        <div class="result-image-url">
-                            <strong>URL:</strong> ${extracted.videoUrl}
-                        </div>
-                        <div style="margin-top: 8px; padding: 8px; background: #fff3cd; border-radius: 4px; font-size: 12px; color: #856404;">
-                            <strong>⚠️ 提示:</strong> 视频链接有效期24小时，建议及时下载或保存
-                        </div>
-                    </div>
-                `;
-            }
             // 显示提取的音频
             if (extracted.audioUrl) {
                 console.log('🎵 检测到音频URL:', extracted.audioUrl);
@@ -3931,6 +3909,7 @@
                     </div>
                 `;
             }
+            
             
             
             // 显示提取的视频
