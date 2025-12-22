@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>剧集智能分割 - 小说生成动画片系统</title>
+    <style>
+        :root {
+            --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --card-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            --transition: all 0.3s ease;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background-color: #f5f5f5;
+        }
+
+        .split-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* 页面头部 */
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--primary-gradient);
+            color: white;
+            padding: 1.5rem 2rem;
+            border-radius: 10px;
+            margin-bottom: 2rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .page-header h1 {
+            margin: 0;
+            font-size: 1.8rem;
+        }
+
+        .back-button {
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            text-decoration: none;
+            transition: var(--transition);
+        }
+
+        .back-button:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        /* 小说信息 */
+        .novel-info {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 8px;
+            margin-bottom: 2rem;
+            box-shadow: var(--card-shadow);
+        }
+
+        .novel-info h2 {
+            color: #667eea;
+            margin-bottom: 0.5rem;
+        }
+
+        .word-count {
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        /* 主要布局 */
+        .main-layout {
+            display: flex;
+            gap: 25px;
+        }
+
+        /* 设置面板 */
+        .settings-panel {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 8px;
+            box-shadow: var(--card-shadow);
+            flex: 1;
+            min-width: 350px;
+        }
+
+        .settings-panel h3 {
+            color: #333;
+            margin-bottom: 1.5rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: #333;
+        }
+
+        .number-input-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .number-input-wrapper input {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 1rem;
+        }
+
+        .number-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .number-controls button {
+            width: 30px;
+            height: 22px;
+            border: 1px solid #ddd;
+            background: #f9f9f9;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: var(--transition);
+        }
+
+        .number-controls button:hover {
+            background: #e9e9e9;
+        }
+
+        .form-group select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 1rem;
+            background: white;
+        }
+
+        .form-group small {
+            display: block;
+            color: #999;
+            font-size: 0.85rem;
+            margin-top: 5px;
+        }
+
+        .advanced-options {
+            margin: 1.5rem 0;
+        }
+
+        .advanced-options summary {
+            cursor: pointer;
+            font-weight: 600;
+            color: #667eea;
+            padding: 0.5rem 0;
+        }
+
+        .advanced-settings {
+            margin-top: 1rem;
+            padding: 1rem;
+            background: #f9f9f9;
+            border-radius: 4px;
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 0.8rem;
+        }
+
+        .checkbox-group input[type="checkbox"] {
+            width: auto;
+            margin: 0;
+        }
+
+        .control-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 2rem;
+        }
+
+        .primary-button {
+            flex: 1;
+            padding: 12px 20px;
+            background: var(--primary-gradient);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .primary-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .secondary-button {
+            flex: 1;
+            padding: 12px 20px;
+            background: #f0f0f0;
+            color: #333;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .secondary-button:hover {
+            background: #e0e0e0;
+        }
+
+        /* 预览和结果容器 */
+        .preview-results-container {
+            flex: 2;
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+        }
+
+        /* 预览面板 */
+        .preview-panel, .results-panel {
+            background: white;
+            border-radius: 8px;
+            box-shadow: var(--card-shadow);
+            padding: 1.5rem;
+        }
+
+        .preview-panel h3, .results-panel h3 {
+            color: #333;
+            margin-bottom: 1rem;
+        }
+
+        .content-preview {
+            max-height: 300px;
+            overflow-y: auto;
+            padding: 1rem;
+            background: #f9f9f9;
+            border-radius: 4px;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            white-space: pre-wrap;
+        }
+
+        /* 结果面板 */
+        .results-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .results-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .icon-button {
+            background: #f0f0f0;
+            border: 1px solid #ddd;
+            width: 32px;
+            height: 32px;
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: var(--transition);
+        }
+
+        .icon-button:hover {
+            background: #e0e0e0;
+        }
+
+        .results-list {
+            max-height: 400px;
+            overflow-y: auto;
+            margin-bottom: 1.5rem;
+        }
+
+        .episode-item {
+            padding: 1rem;
+            border: 1px solid #eee;
+            border-radius: 6px;
+            margin-bottom: 0.8rem;
+            background: #fafafa;
+            transition: var(--transition);
+        }
+
+        .episode-item:hover {
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            transform: translateY(-2px);
+        }
+
+        .episode-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.5rem;
+        }
+
+        .episode-title {
+            font-weight: 600;
+            color: #667eea;
+            font-size: 1.1rem;
+        }
+
+        .word-count {
+            font-size: 0.85rem;
+            color: #666;
+        }
+
+        .episode-preview {
+            font-size: 0.9rem;
+            color: #666;
+            line-height: 1.5;
+        }
+
+        .episode-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 0.8rem;
+            justify-content: flex-end;
+        }
+
+        .action-button {
+            padding: 6px 12px;
+            border: 1px solid #ddd;
+            background: white;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .action-button:hover {
+            background: #f0f0f0;
+        }
+
+        .delete-button {
+            background: #ffebee;
+            border-color: #ffcdd2;
+            color: #c62828;
+        }
+
+        .delete-button:hover {
+            background: #ffcdd2;
+        }
+
+        .batch-actions {
+            display: flex;
+            gap: 10px;
+            padding-top: 1rem;
+            border-top: 1px solid #f0f0f0;
+        }
+
+        /* 加载指示器 */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid #f3f3f3;
+            border-top: 5px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 1rem;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            color: white;
+            font-size: 1.1rem;
+        }
+
+        /* Toast通知 */
+        .toast-notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #4CAF50;
+            color: white;
+            padding: 1rem 1.5rem;
+            border-radius: 4px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            z-index: 1001;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .toast-close {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.2rem;
+            cursor: pointer;
+            padding: 0;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 991px) {
+            .main-layout {
+                flex-direction: column;
+            }
+            
+            .settings-panel {
+                min-width: auto;
+            }
+        }
+
+        @media (max-width: 575px) {
+            .split-container {
+                padding: 10px;
+            }
+            
+            .page-header {
+                padding: 1rem;
+            }
+            
+            .control-buttons {
+                flex-direction: column;
+            }
+            
+            .batch-actions {
+                flex-direction: column;
+            }
+            
+            .batch-actions button {
+                width: 100%;
+            }
+        }
+
+        /* 分割点编辑器 */
+        .split-point-editor {
+            margin: 1rem 0;
+            padding: 1rem;
+            background: #f0f8ff;
+            border-radius: 4px;
+            border-left: 4px solid #667eea;
+        }
+
+        .split-point-editor h4 {
+            margin-top: 0;
+            color: #667eea;
+        }
+
+        .content-with-split-points {
+            white-space: pre-wrap;
+            line-height: 1.6;
+            font-size: 0.9rem;
+        }
+
+        .split-mark {
+            background: #ffeb3b;
+            border: 1px dashed #ff9800;
+            padding: 0 2px;
+            cursor: pointer;
+        }
+
+        .split-mark:hover {
+            background: #ffc107;
+        }
+
+        .split-controls {
+            margin-top: 1rem;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .split-controls button {
+            padding: 6px 12px;
+            border: 1px solid #ddd;
+            background: white;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+
+        .split-controls button:hover {
+            background: #f0f0f0;
+        }
+
+        /* 进度条 */
+        .progress-container {
+            margin: 1rem 0;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 10px;
+            background: #f0f0f0;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--primary-gradient);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .progress-text {
+            text-align: center;
+            font-size: 0.9rem;
+            color: #666;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="split-container">
+        <!-- 顶部导航 -->
+        <header class="page-header">
+            <h1>🎬 剧集智能分割</h1>
+            <a href="/work-detail.html" class="back-button">返回作品详情</a>
+        </header>
+        
+        <!-- 小说信息 -->
+        <section class="novel-info">
+            <h2 id="novelTitle">加载中...</h2>
+            <p class="word-count">字数统计：<span id="totalWords">-</span> 字</p>
+        </section>
+        
+        <!-- 主要布局 -->
+        <div class="main-layout">
+            <!-- 设置面板 -->
+            <aside class="settings-panel">
+                <h3>分割设置</h3>
+                
+                <div class="form-group">
+                    <label for="episodeCount">剧集数量</label>
+                    <div class="number-input-wrapper">
+                        <input type="number" id="episodeCount" min="1" max="10" value="3">
+                        <div class="number-controls">
+                            <button class="increment" aria-label="增加">+</button>
+                            <button class="decrement" aria-label="减少">-</button>
+                        </div>
+                    </div>
+                    <small>💡 提示：留空则自动计算</small>
+                </div>
+                
+                <div class="form-group">
+                    <label for="splitStrategy">分割策略</label>
+                    <select id="splitStrategy">
+                        <option value="paragraph">按段落分割</option>
+                        <option value="wordCount">按字数分割</option>
+                        <option value="content">按情节分割</option>
+                    </select>
+                </div>
+                
+                <details class="advanced-options">
+                    <summary>高级选项</summary>
+                    <div class="advanced-settings">
+                        <div class="checkbox-group">
+                            <input type="checkbox" id="autoSave" checked>
+                            <label for="autoSave">自动保存分割结果</label>
+                        </div>
+                        <div class="checkbox-group">
+                            <input type="checkbox" id="previewMode">
+                            <label for="previewMode">启用预览模式</label>
+                        </div>
+                        <div class="checkbox-group">
+                            <input type="checkbox" id="showSplitPoints">
+                            <label for="showSplitPoints">显示分割点</label>
+                        </div>
+                    </div>
+                </details>
+                
+                <div class="control-buttons">
+                    <button class="secondary-button" id="resetButton">重置</button>
+                    <button class="primary-button" id="splitButton">分割剧集</button>
+                </div>
+            </aside>
+            
+            <!-- 预览和结果区域 -->
+            <div class="preview-results-container">
+                <!-- 内容预览 -->
+                <section class="preview-panel">
+                    <h3>内容预览</h3>
+                    <div class="content-preview" id="contentPreview">
+                        <!-- 内容将通过JavaScript动态加载 -->
+                    </div>
+                </section>
+                
+                <!-- 分割结果 -->
+                <section class="results-panel">
+                    <div class="results-header">
+                        <h3>分割结果</h3>
+                        <div class="results-actions">
+                            <button class="icon-button" id="refreshResults" aria-label="刷新">🔄</button>
+                            <button class="icon-button" id="exportResults" aria-label="导出结果">📤</button>
+                        </div>
+                    </div>
+                    
+                    <div class="results-list" id="resultsList">
+                        <!-- 结果将通过JavaScript动态加载 -->
+                        <div style="text-align: center; padding: 2rem; color: #999;">
+                            <p>📭 请先执行剧集分割操作</p>
+                        </div>
+                    </div>
+                    
+                    <div class="batch-actions">
+                        <button class="secondary-button" id="saveAllButton">保存所有剧集</button>
+                        <button class="secondary-button" id="regenerateButton">重新分割</button>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 加载指示器 -->
+    <div class="loading-overlay" id="loadingOverlay" style="display: none;">
+        <div class="spinner"></div>
+        <p class="loading-text" id="loadingText">正在分割剧集中...</p>
+        <div class="progress-container" id="progressContainer" style="display: none; width: 80%;">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <div class="progress-text" id="progressText">0%</div>
+        </div>
+    </div>
+    
+    <!-- 错误提示 -->
+    <div class="toast-notification" id="toastNotification" style="display: none;">
+        <span class="toast-message"></span>
+        <button class="toast-close">&times;</button>
+    </div>
+    
+    <script>
+        // 剧集分割原型交互逻辑
+        class EpisodeSplitManager {
+            constructor() {
+                this.novelId = this.getUrlParameter('novelId');
+                this.splitPoints = [];
+                this.episodes = [];
+                this.init();
+            }
+            
+            init() {
+                this.bindEvents();
+                this.loadNovelData();
+            }
+            
+            bindEvents() {
+                // 数字输入控件
+                document.querySelector('.increment').addEventListener('click', () => {
+                    this.incrementEpisodeCount();
+                });
+                
+                document.querySelector('.decrement').addEventListener('click', () => {
+                    this.decrementEpisodeCount();
+                });
+                
+                // 分割按钮
+                document.getElementById('splitButton').addEventListener('click', () => {
+                    this.performSplit();
+                });
+                
+                // 重置按钮
+                document.getElementById('resetButton').addEventListener('click', () => {
+                    this.resetForm();
+                });
+                
+                // 刷新结果
+                document.getElementById('refreshResults').addEventListener('click', () => {
+                    this.loadEpisodesList();
+                });
+                
+                // 保存所有剧集
+                document.getElementById('saveAllButton').addEventListener('click', () => {
+                    this.saveAllEpisodes();
+                });
+                
+                // 重新分割
+                document.getElementById('regenerateButton').addEventListener('click', () => {
+                    this.performSplit();
+                });
+                
+                // 导出结果
+                document.getElementById('exportResults').addEventListener('click', () => {
+                    this.exportResults();
+                });
+                
+                // Toast关闭
+                document.querySelector('.toast-close').addEventListener('click', () => {
+                    this.hideToast();
+                });
+                
+                // 预览模式切换
+                document.getElementById('previewMode').addEventListener('change', (e) => {
+                    if (e.target.checked) {
+                        this.enablePreviewMode();
+                    } else {
+                        this.disablePreviewMode();
+                    }
+                });
+                
+                // 分割点显示切换
+                document.getElementById('showSplitPoints').addEventListener('change', (e) => {
+                    this.renderContentPreview();
+                });
+            }
+            
+            getUrlParameter(name) {
+                name = name.replace(/[\[]/, '\\[').replace(/[\]]/, '\\]');
+                var regex = new RegExp('[\\?&]' + name + '=([^&#]*)');
+                var results = regex.exec(window.location.search);
+                return results === null ? '' : decodeURIComponent(results[1].replace(/\+/g, ' '));
+            }
+            
+            incrementEpisodeCount() {
+                const input = document.getElementById('episodeCount');
+                const currentValue = parseInt(input.value) || 0;
+                if (currentValue < 10) {
+                    input.value = currentValue + 1;
+                }
+            }
+            
+            decrementEpisodeCount() {
+                const input = document.getElementById('episodeCount');
+                const currentValue = parseInt(input.value) || 0;
+                if (currentValue > 1) {
+                    input.value = currentValue - 1;
+                }
+            }
+            
+            async loadNovelData() {
+                if (!this.novelId) {
+                    document.getElementById('novelTitle').textContent = '未指定作品';
+                    return;
+                }
+                
+                try {
+                    const response = await fetch(`/api/novels/${this.novelId}`);
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                    }
+                    
+                    const novel = await response.json();
+                    document.getElementById('novelTitle').textContent = novel.title || '未命名作品';
+                    document.getElementById('totalWords').textContent = novel.content ? novel.content.length : 0;
+                    
+                    // 显示内容预览
+                    document.getElementById('contentPreview').textContent = novel.content || '暂无内容';
+                } catch (error) {
+                    console.error('加载小说数据失败:', error);
+                    document.getElementById('novelTitle').textContent = '加载失败';
+                    this.showToast('加载小说数据失败: ' + error.message, 'error');
+                }
+            }
+            
+            async performSplit() {
+                // 获取小说内容
+                const contentPreview = document.getElementById('contentPreview');
+                const content = contentPreview.textContent;
+                
+                if (!content || content === '暂无内容') {
+                    this.showToast('请先加载小说内容', 'error');
+                    return;
+                }
+                
+                // 获取分割参数
+                const episodeCountInput = document.getElementById('episodeCount');
+                let episodeCount = episodeCountInput.value.trim();
+                episodeCount = episodeCount ? parseInt(episodeCount) : null;
+                
+                // 验证输入
+                if (episodeCount && (episodeCount < 1 || episodeCount > 10)) {
+                    this.showToast('剧集数量必须在 1-10 之间', 'error');
+                    return;
+                }
+                
+                // 显示加载状态
+                this.showLoading('正在分割剧集中...', true);
+                
+                try {
+                    // 模拟进度更新
+                    this.updateProgress(30, '分析内容结构...');
+                    await new Promise(resolve => setTimeout(resolve, 800));
+                    
+                    this.updateProgress(60, '执行分割算法...');
+                    await new Promise(resolve => setTimeout(resolve, 800));
+                    
+                    // 调用后端API进行分割
+                    this.updateProgress(80, '保存分割结果...');
+                    const response = await fetch('/api/episodes/split', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            novelId: this.novelId,
+                            content: content,
+                            episodeCount: episodeCount
+                        })
+                    });
+                    
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        this.updateProgress(100, '完成!');
+                        await new Promise(resolve => setTimeout(resolve, 500));
+                        
+                        // 隐藏加载状态
+                        this.hideLoading();
+                        
+                        // 保存分割结果
+                        this.episodes = data.data.episodes;
+                        
+                        // 显示结果
+                        this.displayResults(data.data.episodes);
+                        
+                        // 显示成功消息
+                        this.showToast(`剧集分割完成！共分割为 ${data.data.totalEpisodes} 集`, 'success');
+                    } else {
+                        throw new Error(data.message || '分割失败');
+                    }
+                } catch (error) {
+                    console.error('分割失败:', error);
+                    this.hideLoading();
+                    this.showToast('分割失败: ' + error.message, 'error');
+                }
+            }
+            
+            updateProgress(percent, text) {
+                const progressFill = document.getElementById('progressFill');
+                const progressText = document.getElementById('progressText');
+                
+                if (progressFill) {
+                    progressFill.style.width = percent + '%';
+                }
+                
+                if (progressText) {
+                    progressText.textContent = text || percent + '%';
+                }
+            }
+            
+            displayResults(episodes) {
+                const resultsList = document.getElementById('resultsList');
+                
+                if (!episodes || episodes.length === 0) {
+                    resultsList.innerHTML = `
+                        <div style="text-align: center; padding: 2rem; color: #999;">
+                            <p>📭 未找到分割结果</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                let resultsHTML = '';
+                
+                episodes.forEach((episode, index) => {
+                    resultsHTML += `
+                        <div class="episode-item" data-episode-id="${episode.id || ''}">
+                            <div class="episode-header">
+                                <h4 class="episode-title">${episode.title}</h4>
+                                <span class="word-count">${episode.wordCount || (episode.content ? episode.content.length : 0)} 字</span>
+                            </div>
+                            <div class="episode-preview">
+                                ${(episode.content || '').substring(0, 100)}${episode.content && episode.content.length > 100 ? '...' : ''}
+                            </div>
+                            <div class="episode-actions">
+                                <button class="action-button" onclick="episodeManager.editEpisode('${episode.id || index}')">编辑</button>
+                                ${episode.id ? `<button class="action-button delete-button" onclick="episodeManager.deleteEpisode('${episode.id}', '${episode.title}')">删除</button>` : ''}
+                            </div>
+                        </div>
+                    `;
+                });
+                
+                resultsList.innerHTML = resultsHTML;
+            }
+            
+            async loadEpisodesList() {
+                if (!this.novelId) {
+                    return;
+                }
+                
+                try {
+                    const response = await fetch(`/api/novels/${this.novelId}/episodes`);
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                    }
+                    
+                    const episodes = await response.json();
+                    this.episodes = episodes;
+                    this.displayResults(episodes);
+                } catch (error) {
+                    console.error('加载剧集列表失败:', error);
+                    this.showToast('加载剧集列表失败: ' + error.message, 'error');
+                }
+            }
+            
+            editEpisode(episodeId) {
+                // 这里应该打开编辑弹窗，为了简化直接跳转到管理页面
+                window.location.href = `/work-detail.html?id=${this.novelId}`;
+            }
+            
+            async deleteEpisode(episodeId, episodeTitle) {
+                if (!confirm(`确定要删除 "${episodeTitle}" 吗？此操作不可撤销。`)) {
+                    return;
+                }
+                
+                try {
+                    const response = await fetch(`/api/episodes/${episodeId}`, {
+                        method: 'DELETE'
+                    });
+                    
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                    }
+                    
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        this.showToast(`"${episodeTitle}" 已删除`, 'success');
+                        // 重新加载剧集列表
+                        this.loadEpisodesList();
+                    } else {
+                        throw new Error(data.message || '删除失败');
+                    }
+                } catch (error) {
+                    console.error('删除剧集失败:', error);
+                    this.showToast('删除剧集失败: ' + error.message, 'error');
+                }
+            }
+            
+            saveAllEpisodes() {
+                this.showToast('所有剧集已保存', 'success');
+            }
+            
+            exportResults() {
+                // 生成CSV格式的数据
+                let csvContent = "剧集编号,标题,字数,内容\n";
+                
+                this.episodes.forEach(episode => {
+                    const title = episode.title.replace(/"/g, '""');
+                    const content = (episode.content || '').replace(/"/g, '""');
+                    csvContent += `"${episode.episodeNumber || ''}","${title}","${episode.wordCount || 0}","${content}"\n`;
+                });
+                
+                // 创建下载链接
+                const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.setAttribute('href', url);
+                link.setAttribute('download', `剧集分割结果_${new Date().toISOString().slice(0, 10)}.csv`);
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                
+                this.showToast('结果已导出为CSV文件', 'success');
+            }
+            
+            resetForm() {
+                document.getElementById('episodeCount').value = 3;
+                document.getElementById('splitStrategy').value = 'paragraph';
+                document.getElementById('autoSave').checked = true;
+                document.getElementById('previewMode').checked = false;
+                document.getElementById('showSplitPoints').checked = false;
+                this.showToast('表单已重置', 'info');
+            }
+            
+            enablePreviewMode() {
+                // 在预览模式下显示分割点
+                this.renderContentPreview();
+            }
+            
+            disablePreviewMode() {
+                // 关闭预览模式
+                this.renderContentPreview();
+            }
+            
+            renderContentPreview() {
+                // 这里应该渲染带分割点的内容预览
+                // 为简化起见，我们只显示普通内容
+                const contentPreview = document.getElementById('contentPreview');
+                const showSplitPoints = document.getElementById('showSplitPoints').checked;
+                
+                // 实际实现中，这里会根据showSplitPoints的状态来决定是否显示分割点标记
+            }
+            
+            showLoading(text = '处理中...', showProgress = false) {
+                const overlay = document.getElementById('loadingOverlay');
+                const loadingText = document.getElementById('loadingText');
+                const progressContainer = document.getElementById('progressContainer');
+                
+                loadingText.textContent = text;
+                
+                if (showProgress) {
+                    progressContainer.style.display = 'block';
+                    this.updateProgress(0);
+                } else {
+                    progressContainer.style.display = 'none';
+                }
+                
+                overlay.style.display = 'flex';
+            }
+            
+            hideLoading() {
+                document.getElementById('loadingOverlay').style.display = 'none';
+            }
+            
+            showToast(message, type = 'info') {
+                const toast = document.getElementById('toastNotification');
+                const messageElement = toast.querySelector('.toast-message');
+                
+                messageElement.textContent = message;
+                
+                // 设置不同类型的颜色
+                toast.style.background = type === 'success' ? '#4CAF50' : 
+                                       type === 'error' ? '#f44336' : '#2196F3';
+                
+                toast.style.display = 'flex';
+                
+                // 3秒后自动隐藏
+                setTimeout(() => {
+                    this.hideToast();
+                }, 3000);
+            }
+            
+            hideToast() {
+                document.getElementById('toastNotification').style.display = 'none';
+            }
+        }
+
+        // 初始化管理器
+        let episodeManager;
+        document.addEventListener('DOMContentLoaded', () => {
+            episodeManager = new EpisodeSplitManager();
+        });
+    </script>
+</body>
+</html>

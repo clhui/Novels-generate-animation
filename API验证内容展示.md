@@ -395,7 +395,7 @@ http://localhost:3000
 
 ## 🔗 相关功能
 
-- **[API_CONFIG_IMPROVEMENTS.md](API_CONFIG_IMPROVEMENTS.md)** - 验证消息增强
+- **[API配置改进方案.md](API配置改进方案.md)** - 验证消息增强
 - **[QWEN_TTS_QUICK_START.md](QWEN_TTS_QUICK_START.md)** - Qwen TTS 快速开始
 - **[QWEN_TTS_CONFIG_SUMMARY.md](QWEN_TTS_CONFIG_SUMMARY.md)** - 配置完成总结
 

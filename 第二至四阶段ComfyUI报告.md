@@ -677,7 +677,7 @@ Phase 完成进度：
 - ✅ `PHASE_2_4_COMFYUI_REPORT.md` (本文件)
 - ✅ `PHASE_2_IMPLEMENTATION_REPORT.md` (前面 3 个适配器)
 - ✅ `PROJECT_PROGRESS.md` (项目进度)
-- ✅ `API_ADAPTER_DESIGN.md` (架构设计)
+- ✅ `API适配器架构设计.md` (架构设计)
 
 ---
 

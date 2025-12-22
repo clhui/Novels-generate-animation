@@ -276,10 +276,10 @@ server-simple.js           # ← 后端路由
 
 | 文档 | 页数 | 描述 |
 |------|------|------|
-| `API_ADAPTER_DESIGN.md` | 676 | 架构设计的完整说明 |
-| `API_ADAPTER_IMPLEMENTATION.md` | 725 | 完整的代码实现示例 |
-| `FRONTEND_ADAPTER_INTEGRATION.md` | 811 | 前端交互和表单渲染 |
-| `ADAPTER_QUICK_REFERENCE.md` | 609 | 快速参考和对比 |
+| `API适配器架构设计.md` | 676 | 架构设计的完整说明 |
+| `API适配器实现指南.md` | 725 | 完整的代码实现示例 |
+| `前端适配器集成指南.md` | 811 | 前端交互和表单渲染 |
+| `API适配器快速参考.md` | 609 | 快速参考和对比 |
 
 ---
 

@@ -625,9 +625,9 @@ if (field.type === 'advanced') {
 
 ## 相关文档
 
-- [API 适配器架构设计](./API_ADAPTER_DESIGN.md)
-- [后端实现指南](./API_ADAPTER_IMPLEMENTATION.md)
-- [适配器快速参考](./ADAPTER_QUICK_REFERENCE.md)
+- [API 适配器架构设计](./API适配器架构设计.md)
+- [后端实现指南](./API适配器实现指南.md)
+- [适配器快速参考](./API适配器快速参考.md)
 - [测试指南](./test/adapters/)
 
 ## 联系和支持

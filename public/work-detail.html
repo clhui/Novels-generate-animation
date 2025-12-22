@@ -591,8 +591,32 @@
 
         // 打开模块
         function openModule(moduleName) {
-            alert(`即将打开 ${moduleName} 模块`);
-            // 这里可以跳转到具体的模块页面
+            const workId = getUrlParameter('id');
+            switch(moduleName) {
+                case 'content':
+                    // 编辑内容 - 跳转到编辑器
+                    window.location.href = `/editor.html?id=${workId}`;
+                    break;
+                case 'assets':
+                    // 打开素材管理页面
+                    window.location.href = `/assets.html?workId=${workId}`;
+                    break;
+                case 'episodes':
+                    // 打开剧集分割页面
+                    window.location.href = `/episode-split.html?novelId=${workId}`;
+                    break;
+                case 'scenes':
+                    alert('打开分镜头制作模块');
+                    break;
+                case 'intermediate':
+                    alert('打开中间产物管理模块');
+                    break;
+                case 'animation':
+                    alert('打开动画合成模块');
+                    break;
+                default:
+                    alert(`打开 ${moduleName} 模块`);
+            }
         }
 
         // AI润色
@@ -757,8 +781,8 @@
 
         // 管理剧集
         function manageEpisodes() {
-            alert('正在管理剧集...');
-            // 这里可以跳转到剧集管理页面
+            const workId = getUrlParameter('id');
+            showManageEpisodesDialog(workId);
         }
 
         // 生成分镜头
@@ -780,7 +804,7 @@
                     window.location.href = `/assets.html?workId=${workId}`;
                     break;
                 case 'episodes':
-                    alert('打开剧集分割模块');
+                    showSplitEpisodesDialog(workId);
                     break;
                 case 'scenes':
                     alert('打开分镜头制作模块');
@@ -794,6 +818,646 @@
                 default:
                     alert(`打开 ${moduleType} 模块`);
             }
+        }
+
+        // 显示剧集分割弹窗
+        function showSplitEpisodesDialog(novelId) {
+            // 创建弹窗HTML
+            const dialogHTML = `
+                <div id="split-episodes-modal" style="
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    right: 0;
+                    bottom: 0;
+                    background: rgba(0, 0, 0, 0.5);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    z-index: 9999;
+                ">
+                    <div style="
+                        background: white;
+                        border-radius: 8px;
+                        padding: 30px;
+                        max-width: 500px;
+                        width: 90%;
+                        box-shadow: 0 5px 30px rgba(0, 0, 0, 0.3);
+                    ">
+                        <h2 style="margin-top: 0; color: #333; display: flex; align-items: center; gap: 10px;">
+                            <span>🎬</span>
+                            <span>分割剧集</span>
+                        </h2>
+                        <p style="color: #666; margin-bottom: 20px;">输入期望的剧集数，系统将智能分割内容</p>
+                        
+                        <div style="margin-bottom: 20px;">
+                            <label style="display: block; margin-bottom: 8px; color: #333; font-weight: 500;">
+                                剧集数量 (1-10):
+                            </label>
+                            <input type="number" id="episodeCountInput" min="1" max="10" value="3" style="
+                                width: 100%;
+                                padding: 10px;
+                                border: 1px solid #ddd;
+                                border-radius: 4px;
+                                font-size: 14px;
+                                box-sizing: border-box;
+                            ">
+                            <small style="color: #999; display: block; margin-top: 5px;">
+                                💡 提示：不输入数字时，系统将根据内容长度自动计算
+                            </small>
+                        </div>
+                        
+                        <div id="split-episodes-loading" style="display: none; text-align: center; margin: 20px 0;">
+                            <div style="
+                                display: inline-block;
+                                width: 30px;
+                                height: 30px;
+                                border: 3px solid #f3f3f3;
+                                border-top: 3px solid #1976d2;
+                                border-radius: 50%;
+                                animation: spin 1s linear infinite;
+                            "></div>
+                            <p style="color: #666; margin-top: 10px;">正在分割中...</p>
+                        </div>
+                        
+                        <div id="split-episodes-result" style="display: none; max-height: 300px; overflow-y: auto; margin: 20px 0; padding: 15px; background: #f5f5f5; border-radius: 4px;">
+                            <!-- 结果内容 -->
+                        </div>
+                        
+                        <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                            <button onclick="closeSplitEpisodesDialog()" style="
+                                padding: 10px 20px;
+                                border: 1px solid #ddd;
+                                background: white;
+                                color: #666;
+                                border-radius: 4px;
+                                cursor: pointer;
+                                font-weight: 500;
+                            ">取消</button>
+                            <button onclick="confirmSplitEpisodes('${novelId}')" style="
+                                padding: 10px 20px;
+                                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                                color: white;
+                                border: none;
+                                border-radius: 4px;
+                                cursor: pointer;
+                                font-weight: 500;
+                            ">分割</button>
+                        </div>
+                    </div>
+                </div>
+                <style>
+                    @keyframes spin {
+                        0% { transform: rotate(0deg); }
+                        100% { transform: rotate(360deg); }
+                    }
+                </style>
+            `;
+            
+            // 添加到页面
+            document.body.insertAdjacentHTML('beforeend', dialogHTML);
+        }
+
+        // 关闭剧集分割弹窗
+        function closeSplitEpisodesDialog() {
+            const modal = document.getElementById('split-episodes-modal');
+            if (modal) {
+                modal.remove();
+            }
+        }
+
+        // 确认分割剧集
+        function confirmSplitEpisodes(novelId) {
+            const episodeCountInput = document.getElementById('episodeCountInput');
+            let episodeCount = episodeCountInput.value.trim();
+            episodeCount = episodeCount ? parseInt(episodeCount) : null;
+            
+            // 验证输入
+            if (episodeCount && (episodeCount < 1 || episodeCount > 10)) {
+                alert('❌ 剧集数量必须在 1-10 之间');
+                return;
+            }
+            
+            // 获取小说内容
+            const workContent = document.getElementById('workContent');
+            if (!workContent || !workContent.textContent.trim()) {
+                alert('❌ 无法读取作品内容');
+                return;
+            }
+            
+            const content = workContent.textContent;
+            
+            // 显示加载状态
+            document.getElementById('split-episodes-loading').style.display = 'block';
+            document.getElementById('split-episodes-result').style.display = 'none';
+            
+            // 调用API
+            fetch('/api/episodes/split', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    novelId: novelId,
+                    content: content,
+                    episodeCount: episodeCount
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('split-episodes-loading').style.display = 'none';
+                
+                if (data.success) {
+                    // 显示结果
+                    const resultDiv = document.getElementById('split-episodes-result');
+                    let resultHTML = `<h3 style="margin-top: 0; color: #27ae60;">✅ ${data.message}</h3>`;
+                    resultHTML += `<p><strong>总剧集数:</strong> ${data.data.totalEpisodes}</p>`;
+                    resultHTML += '<div style="margin-top: 15px;"><strong>分割结果:</strong><ul style="margin-top: 10px;">';
+                    
+                    data.data.episodes.forEach((ep, index) => {
+                        resultHTML += `
+                            <li style="margin-bottom: 10px; padding: 10px; background: white; border-radius: 4px;">
+                                <strong>${ep.title}</strong>
+                                <br><small style="color: #666;">${ep.wordCount} 字 ${ep.id ? '(已保存)' : '(未保存)'}</small>
+                            </li>
+                        `;
+                    });
+                    
+                    resultHTML += '</ul></div>';
+                    resultDiv.innerHTML = resultHTML;
+                    resultDiv.style.display = 'block';
+                    
+                    // 3秒后自动关闭
+                    setTimeout(() => {
+                        closeSplitEpisodesDialog();
+                        alert(`✨ 成功分割为 ${data.data.totalEpisodes} 集！`);
+                    }, 2000);
+                } else {
+                    document.getElementById('split-episodes-loading').style.display = 'none';
+                    alert(`❌ 分割失败: ${data.message}`);
+                }
+            })
+            .catch(error => {
+                document.getElementById('split-episodes-loading').style.display = 'none';
+                console.error('分割错误:', error);
+                alert(`❌ 分割出错: ${error.message}`);
+            });
+        }
+
+        // 显示剧集管理弹窗
+        function showManageEpisodesDialog(novelId) {
+            // 显示加载状态
+            const dialogHTML = `
+                <div id="manage-episodes-modal" style="
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    right: 0;
+                    bottom: 0;
+                    background: rgba(0, 0, 0, 0.5);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    z-index: 9999;
+                    overflow-y: auto;
+                ">
+                    <div style="
+                        background: white;
+                        border-radius: 8px;
+                        padding: 30px;
+                        max-width: 800px;
+                        width: 95%;
+                        box-shadow: 0 5px 30px rgba(0, 0, 0, 0.3);
+                        margin: 20px auto;
+                    ">
+                        <h2 style="margin-top: 0; color: #333; display: flex; align-items: center; gap: 10px;">
+                            <span>🎬</span>
+                            <span>管理剧集</span>
+                        </h2>
+                        
+                        <div id="manage-episodes-loading" style="text-align: center; padding: 40px;">
+                            <div style="
+                                display: inline-block;
+                                width: 40px;
+                                height: 40px;
+                                border: 4px solid #f3f3f3;
+                                border-top: 4px solid #1976d2;
+                                border-radius: 50%;
+                                animation: spin 1s linear infinite;
+                            "></div>
+                            <p style="color: #666; margin-top: 15px;">正在加载剧集列表...</p>
+                        </div>
+                        
+                        <div id="manage-episodes-content" style="display: none;">
+                            <!-- 剧集列表将在这里显示 -->
+                        </div>
+                        
+                        <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
+                            <button onclick="closeManageEpisodesDialog()" style="
+                                padding: 10px 20px;
+                                border: 1px solid #ddd;
+                                background: white;
+                                color: #666;
+                                border-radius: 4px;
+                                cursor: pointer;
+                                font-weight: 500;
+                            ">关闭</button>
+                        </div>
+                    </div>
+                </div>
+                <style>
+                    @keyframes spin {
+                        0% { transform: rotate(0deg); }
+                        100% { transform: rotate(360deg); }
+                    }
+                </style>
+            `;
+            
+            // 添加到页面
+            document.body.insertAdjacentHTML('beforeend', dialogHTML);
+            
+            // 加载剧集列表
+            loadEpisodesList(novelId);
+        }
+
+        // 关闭剧集管理弹窗
+        function closeManageEpisodesDialog() {
+            const modal = document.getElementById('manage-episodes-modal');
+            if (modal) {
+                modal.remove();
+            }
+        }
+
+        // 加载剧集列表
+        function loadEpisodesList(novelId) {
+            fetch(`/api/novels/${novelId}/episodes`)
+            .then(response => response.json())
+            .then(episodes => {
+                const contentDiv = document.getElementById('manage-episodes-content');
+                const loadingDiv = document.getElementById('manage-episodes-loading');
+                
+                if (!episodes || episodes.length === 0) {
+                    contentDiv.innerHTML = `
+                        <div style="padding: 40px; text-align: center; color: #999;">
+                            <p>📭 暂无剧集，请先进行剧集分割</p>
+                        </div>
+                    `;
+                } else {
+                    let episodesHTML = `<div style="margin: 20px 0;">`;
+                    
+                    episodes.forEach((episode) => {
+                        episodesHTML += `
+                            <div style="
+                                border: 1px solid #ddd;
+                                border-radius: 6px;
+                                padding: 15px;
+                                margin-bottom: 15px;
+                                background: #fafafa;
+                                transition: all 0.3s ease;
+                            " onmouseover="this.style.boxShadow='0 2px 8px rgba(0,0,0,0.1)'" onmouseout="this.style.boxShadow='none'">
+                                <div style="display: flex; justify-content: space-between; align-items: start; gap: 15px;">
+                                    <div style="flex: 1;">
+                                        <h3 style="margin: 0 0 8px 0; color: #333; font-size: 16px;">
+                                            📺 ${episode.title}
+                                        </h3>
+                                        <div style="color: #666; font-size: 13px; line-height: 1.6;">
+                                            <p style="margin: 5px 0;"><strong>剧集编号:</strong> ${episode.episode_number || episode.episodeNumber}</p>
+                                            <p style="margin: 5px 0;"><strong>字数:</strong> ${episode.content ? episode.content.length : 0} 字</p>
+                                            <p style="margin: 5px 0;"><strong>状态:</strong> ${episode.status || '草稿'}</p>
+                                            <p style="margin: 5px 0; color: #999; font-size: 12px;">
+                                                创建时间: ${episode.created_at ? new Date(episode.created_at).toLocaleString() : '未知'}
+                                            </p>
+                                        </div>
+                                        <div style="margin-top: 10px; color: #666; font-size: 12px; line-height: 1.5; max-height: 60px; overflow: hidden; text-overflow: ellipsis;">
+                                            <strong>内容预览:</strong><br>
+                                            ${(episode.content || '').substring(0, 80)}${episode.content && episode.content.length > 80 ? '...' : ''}
+                                        </div>
+                                    </div>
+                                    <div style="display: flex; flex-direction: column; gap: 8px;">
+                                        <button onclick="editEpisode('${episode.id}', '${novelId}')" style="
+                                            padding: 8px 16px;
+                                            background: #1976d2;
+                                            color: white;
+                                            border: none;
+                                            border-radius: 4px;
+                                            cursor: pointer;
+                                            font-size: 12px;
+                                            font-weight: 500;
+                                            white-space: nowrap;
+                                        ">编辑</button>
+                                        <button onclick="deleteEpisode('${episode.id}', '${episode.title}')" style="
+                                            padding: 8px 16px;
+                                            background: #f44336;
+                                            color: white;
+                                            border: none;
+                                            border-radius: 4px;
+                                            cursor: pointer;
+                                            font-size: 12px;
+                                            font-weight: 500;
+                                            white-space: nowrap;
+                                        ">删除</button>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    
+                    episodesHTML += '</div>';
+                    contentDiv.innerHTML = episodesHTML;
+                }
+                
+                loadingDiv.style.display = 'none';
+                contentDiv.style.display = 'block';
+            })
+            .catch(error => {
+                console.error('加载剧集失败:', error);
+                document.getElementById('manage-episodes-loading').style.display = 'none';
+                document.getElementById('manage-episodes-content').innerHTML = `
+                    <div style="padding: 40px; text-align: center; color: #e74c3c;">
+                        <p>❌ 加载剧集失败: ${error.message}</p>
+                    </div>
+                `;
+                document.getElementById('manage-episodes-content').style.display = 'block';
+            });
+        }
+
+        // 编辑剧集
+        function editEpisode(episodeId, novelId) {
+            // 显示编辑弹窗
+            showEditEpisodeDialog(episodeId, novelId);
+        }
+
+        // 显示编辑剧集弹窗
+        function showEditEpisodeDialog(episodeId, novelId) {
+            // 创建弹窗HTML
+            const dialogHTML = `
+                <div id="edit-episode-modal" style="
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    right: 0;
+                    bottom: 0;
+                    background: rgba(0, 0, 0, 0.5);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    z-index: 10000;
+                    overflow-y: auto;
+                ">
+                    <div style="
+                        background: white;
+                        border-radius: 8px;
+                        padding: 30px;
+                        max-width: 800px;
+                        width: 95%;
+                        box-shadow: 0 5px 30px rgba(0, 0, 0, 0.3);
+                        margin: 20px auto;
+                    ">
+                        <h2 style="margin-top: 0; color: #333; display: flex; align-items: center; gap: 10px;">
+                            <span>✏️</span>
+                            <span>编辑剧集</span>
+                        </h2>
+                        
+                        <div id="edit-episode-loading" style="text-align: center; padding: 40px;">
+                            <div style="
+                                display: inline-block;
+                                width: 40px;
+                                height: 40px;
+                                border: 4px solid #f3f3f3;
+                                border-top: 4px solid #1976d2;
+                                border-radius: 50%;
+                                animation: spin 1s linear infinite;
+                            "></div>
+                            <p style="color: #666; margin-top: 15px;">正在加载剧集信息...</p>
+                        </div>
+                        
+                        <div id="edit-episode-content" style="display: none;">
+                            <!-- 编辑表单将在这里显示 -->
+                        </div>
+                        
+                        <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
+                            <button onclick="closeEditEpisodeDialog()" style="
+                                padding: 10px 20px;
+                                border: 1px solid #ddd;
+                                background: white;
+                                color: #666;
+                                border-radius: 4px;
+                                cursor: pointer;
+                                font-weight: 500;
+                            ">取消</button>
+                            <button onclick="saveEpisodeChanges('${episodeId}', '${novelId}')" style="
+                                padding: 10px 20px;
+                                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                                color: white;
+                                border: none;
+                                border-radius: 4px;
+                                cursor: pointer;
+                                font-weight: 500;
+                            ">保存</button>
+                        </div>
+                    </div>
+                </div>
+                <style>
+                    @keyframes spin {
+                        0% { transform: rotate(0deg); }
+                        100% { transform: rotate(360deg); }
+                    }
+                </style>
+            `;
+            
+            // 添加到页面
+            document.body.insertAdjacentHTML('beforeend', dialogHTML);
+            
+            // 加载剧集信息
+            loadEpisodeForEditing(episodeId);
+        }
+
+        // 关闭编辑剧集弹窗
+        function closeEditEpisodeDialog() {
+            const modal = document.getElementById('edit-episode-modal');
+            if (modal) {
+                modal.remove();
+            }
+        }
+
+        // 加载剧集信息用于编辑
+        function loadEpisodeForEditing(episodeId) {
+            fetch(`/api/episodes/${episodeId}`)
+            .then(response => response.json())
+            .then(data => {
+                const contentDiv = document.getElementById('edit-episode-content');
+                const loadingDiv = document.getElementById('edit-episode-loading');
+                
+                if (data.success && data.data) {
+                    const episode = data.data;
+                    
+                    const editFormHTML = `
+                        <div style="margin-bottom: 20px;">
+                            <label style="display: block; margin-bottom: 8px; color: #333; font-weight: 500;">
+                                剧集标题:
+                            </label>
+                            <input type="text" id="editEpisodeTitle" value="${episode.title}" style="
+                                width: 100%;
+                                padding: 10px;
+                                border: 1px solid #ddd;
+                                border-radius: 4px;
+                                font-size: 14px;
+                                box-sizing: border-box;
+                            ">
+                        </div>
+                        
+                        <div style="margin-bottom: 20px;">
+                            <label style="display: block; margin-bottom: 8px; color: #333; font-weight: 500;">
+                                剧集内容:
+                            </label>
+                            <textarea id="editEpisodeContent" style="
+                                width: 100%;
+                                height: 300px;
+                                padding: 10px;
+                                border: 1px solid #ddd;
+                                border-radius: 4px;
+                                font-size: 14px;
+                                font-family: monospace;
+                                resize: vertical;
+                                box-sizing: border-box;
+                            ">${episode.content || ''}</textarea>
+                        </div>
+                        
+                        <div style="margin-bottom: 20px;">
+                            <label style="display: block; margin-bottom: 8px; color: #333; font-weight: 500;">
+                                状态:
+                            </label>
+                            <select id="editEpisodeStatus" style="
+                                width: 100%;
+                                padding: 10px;
+                                border: 1px solid #ddd;
+                                border-radius: 4px;
+                                font-size: 14px;
+                                box-sizing: border-box;
+                            ">
+                                <option value="draft" ${episode.status === 'draft' ? 'selected' : ''}>草稿</option>
+                                <option value="completed" ${episode.status === 'completed' ? 'selected' : ''}>已完成</option>
+                                <option value="published" ${episode.status === 'published' ? 'selected' : ''}>已发布</option>
+                            </select>
+                        </div>
+                        
+                        <div style="background: #f5f5f5; padding: 15px; border-radius: 4px; font-size: 12px; color: #666;">
+                            <p style="margin: 0 0 5px 0;"><strong>剧集信息:</strong></p>
+                            <p style="margin: 2px 0;">ID: ${episode.id}</p>
+                            <p style="margin: 2px 0;">剧集编号: ${episode.episode_number || episode.episodeNumber}</p>
+                            <p style="margin: 2px 0;">字数: ${(episode.content || '').length} 字</p>
+                            <p style="margin: 2px 0;">创建时间: ${episode.created_at ? new Date(episode.created_at).toLocaleString() : '未知'}</p>
+                        </div>
+                    `;
+                    
+                    contentDiv.innerHTML = editFormHTML;
+                    loadingDiv.style.display = 'none';
+                    contentDiv.style.display = 'block';
+                } else {
+                    loadingDiv.style.display = 'none';
+                    contentDiv.innerHTML = `
+                        <div style="padding: 40px; text-align: center; color: #e74c3c;">
+                            <p>❌ 加载剧集失败: ${data.message || '未知错误'}</p>
+                        </div>
+                    `;
+                    contentDiv.style.display = 'block';
+                }
+            })
+            .catch(error => {
+                console.error('加载剧集失败:', error);
+                document.getElementById('edit-episode-loading').style.display = 'none';
+                document.getElementById('edit-episode-content').innerHTML = `
+                    <div style="padding: 40px; text-align: center; color: #e74c3c;">
+                        <p>❌ 加载剧集失败: ${error.message}</p>
+                    </div>
+                `;
+                document.getElementById('edit-episode-content').style.display = 'block';
+            });
+        }
+
+        // 保存剧集更改
+        function saveEpisodeChanges(episodeId, novelId) {
+            const title = document.getElementById('editEpisodeTitle').value.trim();
+            const content = document.getElementById('editEpisodeContent').value.trim();
+            const status = document.getElementById('editEpisodeStatus').value;
+            
+            // 验证输入
+            if (!title) {
+                alert('❌ 请输入剧集标题');
+                return;
+            }
+            
+            if (!content) {
+                alert('❌ 请输入剧集内容');
+                return;
+            }
+            
+            // 显示保存状态
+            const saveButton = document.querySelector('#edit-episode-modal button:last-child');
+            const originalText = saveButton.textContent;
+            saveButton.textContent = '保存中...';
+            saveButton.disabled = true;
+            
+            // 发送更新请求
+            fetch(`/api/episodes/${episodeId}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    title: title,
+                    content: content,
+                    status: status
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                saveButton.textContent = originalText;
+                saveButton.disabled = false;
+                
+                if (data.success) {
+                    alert('✅ 剧集已更新');
+                    closeEditEpisodeDialog();
+                    // 刷新管理界面
+                    closeManageEpisodesDialog();
+                    setTimeout(() => manageEpisodes(), 300);
+                } else {
+                    alert(`❌ 更新失败: ${data.message}`);
+                }
+            })
+            .catch(error => {
+                saveButton.textContent = originalText;
+                saveButton.disabled = false;
+                console.error('保存错误:', error);
+                alert(`❌ 保存出错: ${error.message}`);
+            });
+        }
+
+        // 删除剧集
+        function deleteEpisode(episodeId, episodeTitle) {
+            if (!confirm(`确定要删除 "${episodeTitle}" 吗？此操作不可撤销。`)) {
+                return;
+            }
+            
+            fetch(`/api/episodes/${episodeId}`, {
+                method: 'DELETE'
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success || data.message === '剧集已删除成功') {
+                    alert(`✅ ${episodeTitle} 已删除`);
+                    // 刷新列表
+                    const novelId = getUrlParameter('id');
+                    closeManageEpisodesDialog();
+                    setTimeout(() => manageEpisodes(), 300);
+                } else {
+                    alert(`❌ 删除失败: ${data.message}`);
+                }
+            })
+            .catch(error => {
+                console.error('删除错误:', error);
+                alert(`❌ 删除出错: ${error.message}`);
+            });
         }
 
         // 导出产物

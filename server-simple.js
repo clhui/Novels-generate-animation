@@ -1142,6 +1142,100 @@ app.post('/api/extract-assets/:novelId', async (req, res) => {
 });
 
 // ==================== 剧集相关API ====================
+// 智能分割剧集
+app.post('/api/episodes/split', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    console.log('\n========== 开始剧集分割 =========');
+    const { novelId, content, episodeCount } = req.body;
+    
+    // 验证参数
+    if (!novelId || !content) {
+      console.error('缺少必要参数: novelId 或 content');
+      return res.status(400).json({
+        success: false,
+        message: '缺少必要参数：novelId 或 content'
+      });
+    }
+    
+    console.log(`📚 小说ID: ${novelId}`);
+    console.log(`📝 内容长度: ${content.length} 字`);
+    console.log(`🎬 期望剧集数: ${episodeCount || '自动'}`);
+    
+    // 如果没有指定剧集数量，根据内容长度自动确定
+    let count = episodeCount || Math.max(1, Math.min(10, Math.floor(content.length / 2000)));
+    console.log(`✅ 实际分割数: ${count}`);
+    
+    // 按段落分割内容
+    const paragraphs = content.split('\n\n').filter(p => p.trim().length > 0);
+    console.log(`📄 段落数: ${paragraphs.length}`);
+    
+    const episodes = [];
+    
+    // 计算每个剧集应包含的段落数
+    const paragraphsPerEpisode = Math.ceil(paragraphs.length / count);
+    
+    for (let i = 0; i < count; i++) {
+      const startIdx = i * paragraphsPerEpisode;
+      const endIdx = Math.min(startIdx + paragraphsPerEpisode, paragraphs.length);
+      
+      if (startIdx < paragraphs.length) {
+        const episodeContent = paragraphs.slice(startIdx, endIdx).join('\n\n');
+        
+        const episode = {
+          episodeNumber: i + 1,
+          title: `第${i + 1}集`,
+          content: episodeContent,
+          wordCount: episodeContent.length
+        };
+        
+        // 保存到数据库
+        try {
+          const savedEpisode = EpisodeDAO.create({
+            novelId: novelId,
+            episodeNumber: i + 1,
+            title: `第${i + 1}集`,
+            content: episodeContent,
+            status: 'draft'
+          });
+          
+          episode.id = savedEpisode.id;
+          console.log(`  ✅ 剧集 ${i + 1} 已保存 (${episodeContent.length} 字)`);
+        } catch (dbError) {
+          console.error(`  ⚠️ 保存剧集 ${i + 1} 失败:`, dbError.message);
+          episode.id = null;
+          episode.saved = false;
+        }
+        
+        episodes.push(episode);
+      }
+    }
+    
+    console.log(`========== 分割完成，共 ${episodes.length} 集 =========\n`);
+    
+    res.json({
+      success: true,
+      message: `成功分割为 ${episodes.length} 集`,
+      data: {
+        novelId: novelId,
+        totalEpisodes: episodes.length,
+        episodes: episodes
+      }
+    });
+  } catch (error) {
+    console.error('❌ 剧集分割失败:', error.message);
+    console.error('完整错误:', error);
+    console.log('========== 分割失败 =========\n');
+    
+    res.status(500).json({
+      success: false,
+      message: '剧集分割失败: ' + error.message
+    });
+  }
+});
+
+// 获取小说的剧集列表
 app.get('/api/novels/:novelId/episodes', (req, res) => {
   try {
     res.set('Content-Type', 'application/json; charset=utf-8');
@@ -1150,6 +1244,76 @@ app.get('/api/novels/:novelId/episodes', (req, res) => {
   } catch (error) {
     console.error('Error fetching episodes:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
+  }
+});
+
+// 删除剧集
+app.delete('/api/episodes/:id', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const success = EpisodeDAO.delete(req.params.id);
+    if (success) {
+      res.json({ success: true, message: '剧集已删除成功' });
+    } else {
+      res.status(404).json({ success: false, message: '剧集不存在' });
+    }
+  } catch (error) {
+    console.error('Error deleting episode:', error);
+    res.status(500).json({ success: false, message: 'Server error', error: error.message });
+  }
+});
+
+// 获取单个剧集
+app.get('/api/episodes/:id', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const episode = EpisodeDAO.findById(req.params.id);
+    if (episode) {
+      res.json({ success: true, data: episode });
+    } else {
+      res.status(404).json({ success: false, message: '剧集不存在' });
+    }
+  } catch (error) {
+    console.error('Error fetching episode:', error);
+    res.status(500).json({ success: false, message: 'Server error', error: error.message });
+  }
+});
+
+// 更新剧集
+app.put('/api/episodes/:id', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const { title, content, status } = req.body;
+    
+    // 验证参数
+    if (!title || !content) {
+      return res.status(400).json({ success: false, message: '缺少必要参数：title 或 content' });
+    }
+    
+    console.log('\n========== 更新剧集 =========');
+    console.log(`剧集ID: ${req.params.id}`);
+    console.log(`标题: ${title}`);
+    console.log(`内容长度: ${content.length} 字`);
+    console.log(`状态: ${status || '草稿'}`);
+    
+    // 更新数据库
+    const episode = EpisodeDAO.update(req.params.id, {
+      title: title,
+      content: content,
+      status: status || 'draft'
+    });
+    
+    if (episode) {
+      console.log('✅ 剧集更新成功');
+      console.log('========== 更新完成 =========\n');
+      res.json({ success: true, message: '剧集已更新', data: episode });
+    } else {
+      console.log('❌ 剧集不存在');
+      res.status(404).json({ success: false, message: '剧集不存在' });
+    }
+  } catch (error) {
+    console.error('Error updating episode:', error);
+    res.status(500).json({ success: false, message: 'Server error', error: error.message });
   }
 });
 
@@ -1680,6 +1844,10 @@ app.get('/works.html', (req, res) => {
 
 app.get('/work-detail.html', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'work-detail.html'));
+});
+
+app.get('/episode-split.html', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'episode-split.html'));
 });
 
 app.get('/editor.html', (req, res) => {
