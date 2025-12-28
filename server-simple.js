@@ -10,7 +10,6 @@ const dataDir = path.join(__dirname, 'data');
 if (!fs.existsSync(dataDir)) {
   fs.mkdirSync(dataDir, { recursive: true });
 }
-
 // 引入数据库DAO
 const { NovelDAO, AssetDAO, EpisodeDAO, SceneDAO, IntermediateProductDAO } = require('./src/db/dao');
 const { ApiConfigDAO } = require('./src/db/apiConfig');
