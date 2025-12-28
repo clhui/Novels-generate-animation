@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>服装详情 - 小说生成动画片</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .back-button {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: white;
+            text-decoration: none;
+            margin-bottom: 30px;
+            padding: 12px 20px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            border: none;
+            font-size: 1rem;
+        }
+
+        .back-button:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateX(-5px);
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+
+        @media (max-width: 1024px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .image-card {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+        }
+
+        .image-section {
+            position: relative;
+            height: 500px;
+            background: #f5f5f5;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .image-section img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .no-image {
+            font-size: 4rem;
+            color: #ccc;
+        }
+
+        .image-tabs {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            padding: 20px;
+            background: white;
+            border-top: 1px solid #f0f0f0;
+        }
+
+        .image-tab {
+            aspect-ratio: 3/4;
+            background: #f0f0f0;
+            border: 2px solid transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .image-tab:hover {
+            border-color: #667eea;
+            transform: scale(1.05);
+        }
+
+        .image-tab.active {
+            border-color: #667eea;
+            box-shadow: 0 0 10px rgba(102, 126, 234, 0.3);
+        }
+
+        .image-tab img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .info-card {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .info-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+        }
+
+        .costume-name {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+
+        .costume-character {
+            opacity: 0.9;
+            font-size: 1.1rem;
+        }
+
+        .info-body {
+            padding: 30px;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .section {
+            margin-bottom: 30px;
+        }
+
+        .section:last-child {
+            margin-bottom: 0;
+        }
+
+        .section-title {
+            font-size: 1.1rem;
+            color: #667eea;
+            margin-bottom: 15px;
+            font-weight: 600;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .description-text {
+            color: #555;
+            line-height: 1.8;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .details-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+
+        .detail-item {
+            background: #f9f9f9;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 3px solid #667eea;
+        }
+
+        .detail-label {
+            font-size: 0.85rem;
+            color: #999;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }
+
+        .detail-value {
+            font-weight: 600;
+            color: #333;
+            font-size: 1rem;
+        }
+
+        .tags-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .tag {
+            background: #e8eaf6;
+            color: #667eea;
+            padding: 6px 15px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+
+        .prompt-box {
+            background: #f0f4ff;
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px dashed #667eea;
+            border-left: 4px solid #667eea;
+        }
+
+        .prompt-text {
+            color: #555;
+            line-height: 1.8;
+            white-space: pre-wrap;
+            word-break: break-word;
+            font-size: 0.95rem;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 25px;
+            padding-top: 25px;
+            border-top: 1px solid #f0f0f0;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            flex: 1;
+            min-width: 150px;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+            flex: 1;
+            min-width: 150px;
+        }
+
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+
+        .btn-success {
+            background: #4caf50;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #45a049;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(76, 175, 80, 0.4);
+        }
+
+        .loading {
+            text-align: center;
+            padding: 60px 20px;
+            color: white;
+        }
+
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top: 4px solid white;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error {
+            background: white;
+            color: #d32f2f;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+        }
+
+        .message {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 25px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
+            z-index: 1000;
+            display: none;
+        }
+
+        .message.show {
+            display: block;
+            animation: slideIn 0.3s ease;
+        }
+
+        .message.success {
+            border-left: 4px solid #4caf50;
+        }
+
+        .message.error {
+            border-left: 4px solid #d32f2f;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .editing-area {
+            display: none;
+        }
+
+        .editing-area.active {
+            display: block;
+        }
+
+        .textarea-edit {
+            width: 100%;
+            min-height: 100px;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-size: 0.95rem;
+            resize: vertical;
+            margin-top: 10px;
+        }
+
+        .edit-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .btn-sm {
+            padding: 8px 15px;
+            font-size: 0.85rem;
+        }
+
+        .empty-text {
+            color: #999;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <button class="back-button" onclick="goBack()">
+            ← 返回列表
+        </button>
+
+        <div id="loadingContainer" class="loading">
+            <div class="spinner"></div>
+            <p>加载服装信息中...</p>
+        </div>
+
+        <div id="errorContainer" style="display: none;">
+            <div class="error">
+                <p id="errorMessage"></p>
+            </div>
+        </div>
+
+        <div id="contentContainer" style="display: none;">
+            <div class="main-grid" id="mainContent"></div>
+        </div>
+    </div>
+
+    <div id="successMessage" class="message success"></div>
+    <div id="errorMessageBox" class="message error"></div>
+
+    <script src="js/dialog-utils.js"></script>
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const projectId = urlParams.get('projectId');
+        const costumeId = urlParams.get('id');
+        const novelId = urlParams.get('novelId');
+
+        let currentCostume = null;
+        let currentCharacterName = '';
+
+        async function init() {
+            try {
+                if (!costumeId && !novelId) {
+                    throw new Error('缺少必要参数');
+                }
+
+                await loadCostumeData();
+                renderCostumeDetail();
+            } catch (error) {
+                console.error('初始化失败:', error);
+                showError('加载失败: ' + error.message);
+            }
+        }
+
+        async function loadCostumeData() {
+            try {
+                let costume = null;
+
+                // 先尝试从 localStorage 获取服装数据
+                const storageKey = `costume_${costumeId}`;
+                const stored = localStorage.getItem(storageKey);
+                
+                if (stored) {
+                    costume = JSON.parse(stored);
+                    console.log('从 localStorage 加载了服装数据:', costume);
+                } else if (costumeId) {
+                    // 从服务器加载具体服装
+                    const response = await fetch(`/api/assets?id=${costumeId}`);
+                    if (!response.ok) throw new Error('加载服装失败');
+                    
+                    const data = await response.json();
+                    costume = data.asset || data.data || data;
+                    console.log('从服务器加载了服装:', costume);
+                }
+
+                if (!costume) {
+                    console.error('找不到服装. costumeId:', costumeId);
+                    throw new Error('找不到该服装');
+                }
+
+                currentCostume = costume;
+                
+                // 如果有角色名称，保存下来
+                if (costume.character_name) {
+                    currentCharacterName = costume.character_name;
+                } else if (costume.characterName) {
+                    currentCharacterName = costume.characterName;
+                }
+            } catch (error) {
+                throw error;
+            }
+        }
+
+        function renderCostumeDetail() {
+            if (!currentCostume) {
+                document.getElementById('errorContainer').style.display = 'block';
+                document.getElementById('errorMessage').textContent = '找不到服装信息';
+                document.getElementById('loadingContainer').style.display = 'none';
+                return;
+            }
+
+            const costume = currentCostume;
+            const images = costume.images || [];
+            const occasions = costume.occasions || costume.metadata?.occasions || [];
+            const colorScheme = costume.colorScheme || costume.metadata?.colorScheme || '';
+
+            // 构建图片卡片
+            const imageCardHTML = `
+                <div class="image-card">
+                    <div class="image-section">
+                        ${costume.front_image ? `<img id="mainImage" src="${costume.front_image}" alt="${costume.name}">` : 
+                          images.length > 0 ? `<img id="mainImage" src="${images[0]}" alt="${costume.name}">` :
+                          '<div class="no-image">👔</div>'}
+                    </div>
+                    <div class="image-tabs">
+                        ${costume.front_image ? `<div class="image-tab active" onclick="switchImage('${costume.front_image}', 0)" title="正面">
+                            <img src="${costume.front_image}" alt="正面">
+                        </div>` : ''}
+                        ${costume.side_image ? `<div class="image-tab" onclick="switchImage('${costume.side_image}', 1)" title="侧面">
+                            <img src="${costume.side_image}" alt="侧面">
+                        </div>` : ''}
+                        ${costume.back_image ? `<div class="image-tab" onclick="switchImage('${costume.back_image}', 2)" title="背面">
+                            <img src="${costume.back_image}" alt="背面">
+                        </div>` : ''}
+                        ${images.map((img, idx) => `<div class="image-tab" onclick="switchImage('${img}', ${idx + 3})" title="参考图 ${idx + 1}">
+                            <img src="${img}" alt="参考图 ${idx + 1}">
+                        </div>`).join('')}
+                    </div>
+                </div>
+            `;
+
+            // 构建信息卡片
+            const infoCardHTML = `
+                <div class="info-card">
+                    <div class="info-header">
+                        <div class="costume-name">${costume.name}</div>
+                        ${currentCharacterName ? `<div class="costume-character">👤 ${currentCharacterName}</div>` : ''}
+                    </div>
+                    <div class="info-body">
+                        <div class="section">
+                            <div class="section-title">📝 服装描述</div>
+                            <div class="description-text">${costume.description || '<span class="empty-text">暂无描述</span>'}</div>
+                        </div>
+
+                        ${costume.prompt ? `
+                        <div class="section">
+                            <div class="section-title">✨ 设计提示词</div>
+                            <div class="prompt-box">
+                                <div class="prompt-text">${costume.prompt}</div>
+                                <button class="btn btn-sm btn-secondary" style="margin-top: 15px;" onclick="toggleEditPrompt()">编辑提示词</button>
+                                <div class="editing-area" id="editingArea">
+                                    <textarea class="textarea-edit" id="promptTextarea">${costume.prompt}</textarea>
+                                    <div class="edit-buttons">
+                                        <button class="btn btn-sm btn-primary" onclick="savePrompt()">保存</button>
+                                        <button class="btn btn-sm btn-secondary" onclick="cancelEditPrompt()">取消</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        ` : `
+                        <div class="section">
+                            <div class="section-title">✨ 设计提示词</div>
+                            <p class="empty-text">还未添加设计提示词</p>
+                            <button class="btn btn-sm btn-primary" style="margin-top: 10px;" onclick="startEditPrompt()">添加提示词</button>
+                            <div class="editing-area" id="editingArea">
+                                <textarea class="textarea-edit" id="promptTextarea" placeholder="输入设计提示词..."></textarea>
+                                <div class="edit-buttons">
+                                    <button class="btn btn-sm btn-primary" onclick="savePrompt()">保存</button>
+                                    <button class="btn btn-sm btn-secondary" onclick="cancelEditPrompt()">取消</button>
+                                </div>
+                            </div>
+                        </div>
+                        `}
+
+                        <div class="section">
+                            <div class="section-title">📊 服装属性</div>
+                            <div class="details-grid">
+                                ${costume.style ? `<div class="detail-item">
+                                    <div class="detail-label">风格</div>
+                                    <div class="detail-value">${costume.style}</div>
+                                </div>` : ''}
+                                ${costume.fit ? `<div class="detail-item">
+                                    <div class="detail-label">版型</div>
+                                    <div class="detail-value">${costume.fit}</div>
+                                </div>` : ''}
+                                ${colorScheme ? `<div class="detail-item">
+                                    <div class="detail-label">色彩</div>
+                                    <div class="detail-value">${colorScheme}</div>
+                                </div>` : ''}
+                                ${costume.material ? `<div class="detail-item">
+                                    <div class="detail-label">材质</div>
+                                    <div class="detail-value">${costume.material}</div>
+                                </div>` : ''}
+                            </div>
+                        </div>
+
+                        ${occasions.length > 0 ? `
+                        <div class="section">
+                            <div class="section-title">🎭 适用场合</div>
+                            <div class="tags-container">
+                                ${occasions.map(occ => `<span class="tag">${occ}</span>`).join('')}
+                            </div>
+                        </div>
+                        ` : ''}
+
+                        <div class="action-buttons">
+                            <button class="btn btn-primary" onclick="editCostume()">✏️ 编辑</button>
+                            <button class="btn btn-secondary" onclick="goBack()">返回列表</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('mainContent').innerHTML = imageCardHTML + infoCardHTML;
+            document.getElementById('loadingContainer').style.display = 'none';
+            document.getElementById('contentContainer').style.display = 'block';
+        }
+
+        function switchImage(imageSrc, tabIndex) {
+            document.getElementById('mainImage').src = imageSrc;
+            
+            // 更新活跃标签
+            document.querySelectorAll('.image-tab').forEach((tab, idx) => {
+                tab.classList.toggle('active', idx === tabIndex);
+            });
+        }
+
+        function toggleEditPrompt() {
+            const area = document.getElementById('editingArea');
+            area.classList.toggle('active');
+        }
+
+        function startEditPrompt() {
+            const area = document.getElementById('editingArea');
+            area.classList.add('active');
+        }
+
+        function cancelEditPrompt() {
+            const area = document.getElementById('editingArea');
+            area.classList.remove('active');
+        }
+
+        async function savePrompt() {
+            const textarea = document.getElementById('promptTextarea');
+            const newPrompt = textarea.value.trim();
+
+            if (!newPrompt) {
+                showError('提示词不能为空');
+                return;
+            }
+
+            try {
+                currentCostume.prompt = newPrompt;
+                
+                // 调用 API 保存
+                if (currentCostume.id) {
+                    const response = await fetch(`/api/assets/${currentCostume.id}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ prompt: newPrompt })
+                    });
+
+                    if (!response.ok) throw new Error('保存失败');
+                }
+
+                renderCostumeDetail();
+                showSuccess('提示词已保存');
+            } catch (error) {
+                console.error('保存失败:', error);
+                showError('保存提示词失败: ' + error.message);
+            }
+        }
+
+        function editCostume() {
+            const newDescription = prompt('编辑服装描述:', currentCostume.description);
+            
+            if (newDescription !== null && newDescription !== currentCostume.description) {
+                currentCostume.description = newDescription;
+                renderCostumeDetail();
+                showSuccess('服装信息已更新');
+            }
+        }
+
+        function goBack() {
+            if (projectId) {
+                window.location.href = `project-asset-extraction.html?id=${projectId}`;
+            } else if (novelId) {
+                window.location.href = `project-asset-extraction.html?novelId=${novelId}`;
+            } else {
+                window.history.back();
+            }
+        }
+
+        function showSuccess(message) {
+            const el = document.getElementById('successMessage');
+            el.textContent = message;
+            el.classList.add('show');
+            
+            setTimeout(() => {
+                el.classList.remove('show');
+            }, 3000);
+        }
+
+        function showError(message) {
+            const el = document.getElementById('errorMessageBox');
+            el.textContent = message;
+            el.classList.add('show');
+            
+            setTimeout(() => {
+                el.classList.remove('show');
+            }, 3000);
+        }
+
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>

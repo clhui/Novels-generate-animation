@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>第三步：剧本与分镜头</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #f5f7fa;
+            color: #333;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+
+        /* 侧边栏 */
+        .sidebar {
+            width: 280px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px 20px;
+            overflow-y: auto;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .sidebar h2 {
+            font-size: 18px;
+            margin-bottom: 30px;
+            font-weight: 600;
+            border-bottom: 2px solid rgba(255, 255, 255, 0.2);
+            padding-bottom: 15px;
+        }
+
+        .step-info {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        .step-info-label {
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .progress-section {
+            margin-top: 30px;
+        }
+
+        .progress-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 0;
+            font-size: 12px;
+            margin-bottom: 8px;
+        }
+
+        .progress-icon {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .progress-icon.completed {
+            background: #4caf50;
+        }
+
+        .progress-icon.current {
+            background: #ff9800;
+        }
+
+        .progress-icon.pending {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        /* 主内容区 */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .header {
+            background: white;
+            padding: 20px 40px;
+            border-bottom: 1px solid #e0e0e0;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+
+        .header-title {
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .header-desc {
+            font-size: 14px;
+            color: #666;
+        }
+
+        /* 内容区 */
+        .content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 40px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+            display: none;
+        }
+
+        .card.active {
+            display: block;
+        }
+
+        .card-title {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #333;
+            border-left: 4px solid #667eea;
+            padding-left: 15px;
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+        }
+
+        .form-label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #333;
+            font-size: 14px;
+        }
+
+        .form-label.required::after {
+            content: ' *';
+            color: #f44336;
+        }
+
+        textarea, input[type="text"], input[type="number"], select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            font-family: inherit;
+            transition: border-color 0.3s;
+        }
+
+        textarea:focus, input[type="text"]:focus, input[type="number"]:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 120px;
+        }
+
+        /* 标签导航 */
+        .tab-navigation {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #e0e0e0;
+            overflow-x: auto;
+            padding-bottom: 0;
+        }
+
+        .tab-btn {
+            padding: 12px 24px;
+            background: none;
+            border: none;
+            border-bottom: 3px solid transparent;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            color: #666;
+            transition: all 0.3s;
+            white-space: nowrap;
+        }
+
+        .tab-btn:hover {
+            color: #667eea;
+        }
+
+        .tab-btn.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+        }
+
+        /* 按钮组 */
+        .button-group {
+            display: flex;
+            gap: 12px;
+            margin-top: 30px;
+            justify-content: flex-end;
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+
+        .btn-success {
+            background: #4caf50;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #45a049;
+        }
+
+        /* 列表样式 */
+        .item-list {
+            background: #f9f9f9;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .item-list-content {
+            flex: 1;
+        }
+
+        .item-list-title {
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .item-list-desc {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .item-list-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .item-list-actions button {
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+
+        /* 进度显示 */
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 5px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            width: 0%;
+            transition: width 0.3s;
+        }
+
+        /* 状态指示 */
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .status-badge.draft {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status-badge.completed {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column;
+            }
+
+            .sidebar {
+                width: 100%;
+                height: auto;
+                padding: 20px;
+            }
+
+            .content {
+                padding: 20px;
+            }
+
+            .card {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 侧边栏 -->
+        <div class="sidebar">
+            <h2>📺 第三步</h2>
+            <div class="step-info">
+                <div class="step-info-label">剧本与分镜头</div>
+                <p>根据改编策略，编写完整的动画剧本和分镜头设计，为视觉呈现和动画制作奠定基础。</p>
+            </div>
+
+            <div class="progress-section">
+                <div style="font-size: 12px; margin-bottom: 12px; font-weight: 600;">进度追踪</div>
+                <div class="progress-item">
+                    <div class="progress-icon completed">✓</div>
+                    <span>第一步：小说分析</span>
+                </div>
+                <div class="progress-item">
+                    <div class="progress-icon completed">✓</div>
+                    <span>第二步：改编策略</span>
+                </div>
+                <div class="progress-item">
+                    <div class="progress-icon current">3</div>
+                    <span>第三步：剧本与分镜头</span>
+                </div>
+                <div class="progress-item">
+                    <div class="progress-icon pending">4</div>
+                    <span>第四步：视觉设计</span>
+                </div>
+                <div class="progress-item">
+                    <div class="progress-icon pending">5</div>
+                    <span>第五步：动画生成</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 主内容区 -->
+        <div class="main-content">
+            <div class="header">
+                <div class="header-title">剧本与分镜头创作</div>
+                <div class="header-desc">将改编策略转化为可执行的剧本和视觉指导，为后续步骤做准备</div>
+            </div>
+
+            <div class="content">
+                <!-- 标签导航 -->
+                <div class="tab-navigation">
+                    <button class="tab-btn active" onclick="switchModule(1)" data-module="1">📝 剧本编写</button>
+                    <button class="tab-btn" onclick="switchModule(2)" data-module="2">🎬 分镜头设计</button>
+                    <button class="tab-btn" onclick="switchModule(3)" data-module="3">👥 对话与角色</button>
+                    <button class="tab-btn" onclick="switchModule(4)" data-module="4">⏱️ 时间与节奏</button>
+                    <button class="tab-btn" onclick="switchModule(5)" data-module="5">🎨 视觉参考</button>
+                </div>
+
+                <!-- 模块1：剧本编写 -->
+                <div class="card active" data-module="1">
+                    <div class="card-title">📝 剧本编写</div>
+
+                    <div class="form-group">
+                        <label class="form-label required">剧本大纲</label>
+                        <textarea id="scriptOutline" placeholder="描述剧本的整体结构、开场、高潮和结局..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label required">完整剧本内容</label>
+                        <textarea id="scriptContent" placeholder="详细编写完整的剧本，包括场景、对白、舞台指示等..." style="min-height: 300px;"></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">剧本注释</label>
+                        <textarea id="scriptNotes" placeholder="补充说明、特殊要求、导演建议等..."></textarea>
+                    </div>
+
+                    <div class="button-group">
+                        <button class="btn-secondary" onclick="clearModule(1)">清空</button>
+                        <button class="btn-primary" onclick="saveModule(1)">保存剧本</button>
+                    </div>
+                </div>
+
+                <!-- 模块2：分镜头设计 -->
+                <div class="card" data-module="2">
+                    <div class="card-title">🎬 分镜头设计</div>
+
+                    <div class="form-group">
+                        <label class="form-label">分镜头总数</label>
+                        <input type="number" id="sceneCount" value="1" min="1" max="1000">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label required">分镜头列表 (JSON格式)</label>
+                        <textarea id="storyboardData" placeholder='[{"sceneId": 1, "description": "...", "duration": 5, "cameraWork": "..."}, ...]' style="min-height: 250px;"></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">场景分解说明</label>
+                        <textarea id="sceneBreakdown" placeholder="对关键场景、转场、效果的详细说明..."></textarea>
+                    </div>
+
+                    <div class="button-group">
+                        <button class="btn-secondary" onclick="clearModule(2)">清空</button>
+                        <button class="btn-primary" onclick="saveModule(2)">保存分镜头</button>
+                    </div>
+                </div>
+
+                <!-- 模块3：对话与角色 -->
+                <div class="card" data-module="3">
+                    <div class="card-title">👥 对话与角色</div>
+
+                    <div class="form-group">
+                        <label class="form-label">主要角色对话指导</label>
+                        <textarea id="dialogueRequirements" placeholder="各个主要角色的说话方式、语调、语速建议..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">旁白/解说需求</label>
+                        <textarea id="narratorRequirements" placeholder="如有需要，描述旁白的风格、语调、出现时机..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">配音指导</label>
+                        <textarea id="voiceActingGuide" placeholder="角色配音的详细指导，包括情绪、语速、重点强调..."></textarea>
+                    </div>
+
+                    <div class="button-group">
+                        <button class="btn-secondary" onclick="clearModule(3)">清空</button>
+                        <button class="btn-primary" onclick="saveModule(3)">保存对话指导</button>
+                    </div>
+                </div>
+
+                <!-- 模块4：时间与节奏 -->
+                <div class="card" data-module="4">
+                    <div class="card-title">⏱️ 时间与节奏</div>
+
+                    <div class="form-group">
+                        <label class="form-label">总时长 (分钟)</label>
+                        <input type="number" id="totalDuration" value="20" min="1" max="500">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">节奏设计</label>
+                        <textarea id="pacingNotes" placeholder="描述整个作品的节奏安排，包括快速段落、缓慢段落、高潮点等..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">时间分配表 (JSON格式)</label>
+                        <textarea id="timingBreakdown" placeholder='{"act1": {"duration": 5, "content": "..."}, ...}' style="min-height: 200px;"></textarea>
+                    </div>
+
+                    <div class="button-group">
+                        <button class="btn-secondary" onclick="clearModule(4)">清空</button>
+                        <button class="btn-primary" onclick="saveModule(4)">保存时间节奏</button>
+                    </div>
+                </div>
+
+                <!-- 模块5：视觉参考 -->
+                <div class="card" data-module="5">
+                    <div class="card-title">🎨 视觉参考</div>
+
+                    <div class="form-group">
+                        <label class="form-label">美术风格参考</label>
+                        <textarea id="visualStyle" placeholder="描述整体视觉风格、色调、光影处理等参考方向..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">参考资源列表</label>
+                        <textarea id="referenceResources" placeholder='[{"type": "image/video", "description": "...", "url/path": "..."}, ...]' style="min-height: 200px;"></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">特殊效果需求</label>
+                        <textarea id="specialEffects" placeholder="描述需要的特效、过渡、动画效果等..."></textarea>
+                    </div>
+
+                    <div class="button-group">
+                        <button class="btn-secondary" onclick="clearModule(5)">清空</button>
+                        <button class="btn-primary" onclick="saveModule(5)">保存视觉参考</button>
+                    </div>
+                </div>
+
+                <!-- 全局操作 -->
+                <div style="margin-top: 40px; padding: 20px; background: #f9f9f9; border-radius: 8px;">
+                    <div style="font-weight: 600; margin-bottom: 15px;">全局操作</div>
+                    <div class="button-group">
+                        <button class="btn-secondary" onclick="validatePhase3()">🔍 验证</button>
+                        <button class="btn-success" onclick="completePhase3()">✓ 完成第三步</button>
+                    </div>
+                    <div id="validationResult" style="margin-top: 15px; padding: 15px; border-radius: 6px; display: none;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentNovelId = null;
+        let currentModuleData = {};
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            const params = new URLSearchParams(window.location.search);
+            currentNovelId = params.get('novelId') || 'default';
+            loadScriptStoryboard();
+        });
+
+        // 加载现有数据
+        async function loadScriptStoryboard() {
+            try {
+                const response = await fetch(`/api/novels/${currentNovelId}/script-storyboard`);
+                const result = await response.json();
+
+                if (result.success && result.data) {
+                    const data = result.data;
+                    // 填充表单（需要安全的JSON解析）
+                    if (data.script_content) {
+                        try {
+                            const scriptData = typeof data.script_content === 'string' ? JSON.parse(data.script_content) : data.script_content;
+                            document.getElementById('scriptOutline').value = scriptData.outline || '';
+                            document.getElementById('scriptContent').value = scriptData.content || '';
+                            document.getElementById('scriptNotes').value = scriptData.notes || '';
+                        } catch (e) {
+                            console.warn('解析脚本数据失败:', e);
+                        }
+                    }
+
+                    if (data.storyboard_data) {
+                        try {
+                            const storyboardData = typeof data.storyboard_data === 'string' ? JSON.parse(data.storyboard_data) : data.storyboard_data;
+                            document.getElementById('sceneCount').value = storyboardData.sceneCount || 1;
+                            document.getElementById('storyboardData').value = JSON.stringify(storyboardData.scenes || [], null, 2);
+                        } catch (e) {
+                            console.warn('解析分镜头数据失败:', e);
+                        }
+                    }
+
+                    if (data.pacing_notes) {
+                        document.getElementById('pacingNotes').value = data.pacing_notes;
+                    }
+                } else {
+                    // 创建新的脚本分镜头记录
+                    await createNewScriptStoryboard();
+                }
+            } catch (error) {
+                console.error('加载失败:', error);
+            }
+        }
+
+        // 创建新记录
+        async function createNewScriptStoryboard() {
+            try {
+                const response = await fetch(`/api/novels/${currentNovelId}/script-storyboard`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                const result = await response.json();
+                if (!result.success) {
+                    alert('创建失败：' + result.message);
+                }
+            } catch (error) {
+                console.error('创建失败:', error);
+            }
+        }
+
+        // 切换模块
+        function switchModule(moduleNum) {
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.querySelector(`[data-module="${moduleNum}"]`).classList.add('active');
+
+            document.querySelectorAll('.card[data-module]').forEach(card => {
+                card.classList.remove('active');
+            });
+            document.querySelector(`.card[data-module="${moduleNum}"]`).classList.add('active');
+        }
+
+        // 保存模块
+        async function saveModule(moduleNum) {
+            const saveData = {};
+
+            if (moduleNum === 1) {
+                saveData.script_content = {
+                    outline: document.getElementById('scriptOutline').value,
+                    content: document.getElementById('scriptContent').value,
+                    notes: document.getElementById('scriptNotes').value
+                };
+                
+                const response = await fetch(`/api/novels/${currentNovelId}/script-storyboard/script`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(saveData)
+                });
+                const result = await response.json();
+                if (result.success) {
+                    alert('✓ 剧本已保存');
+                } else {
+                    alert('保存失败');
+                }
+            } else if (moduleNum === 2) {
+                try {
+                    const storyboardDataStr = document.getElementById('storyboardData').value;
+                    const storyboardData = storyboardDataStr ? JSON.parse(storyboardDataStr) : [];
+                    
+                    const response = await fetch(`/api/novels/${currentNovelId}/script-storyboard/storyboard`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            storyboard_data: { sceneCount: parseInt(document.getElementById('sceneCount').value), scenes: storyboardData },
+                            scene_breakdown: document.getElementById('sceneBreakdown').value ? [{ description: document.getElementById('sceneBreakdown').value }] : []
+                        })
+                    });
+                    const result = await response.json();
+                    if (result.success) {
+                        alert('✓ 分镜头已保存');
+                    } else {
+                        alert('保存失败');
+                    }
+                } catch (e) {
+                    alert('分镜头数据格式错误，请检查JSON格式');
+                }
+            } else if (moduleNum === 3) {
+                saveData.dialogue_requirements = {
+                    characterGuide: document.getElementById('dialogueRequirements').value,
+                    narratorRequirements: document.getElementById('narratorRequirements').value,
+                    voiceActingGuide: document.getElementById('voiceActingGuide').value
+                };
+                
+                const response = await fetch(`/api/novels/${currentNovelId}/script-storyboard/script`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(saveData)
+                });
+                const result = await response.json();
+                if (result.success) {
+                    alert('✓ 对话指导已保存');
+                } else {
+                    alert('保存失败');
+                }
+            } else if (moduleNum === 4) {
+                saveData.pacing_notes = document.getElementById('pacingNotes').value;
+                
+                const response = await fetch(`/api/novels/${currentNovelId}/script-storyboard/script`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(saveData)
+                });
+                const result = await response.json();
+                if (result.success) {
+                    alert('✓ 时间节奏已保存');
+                } else {
+                    alert('保存失败');
+                }
+            }
+        }
+
+        // 清空模块
+        function clearModule(moduleNum) {
+            if (moduleNum === 1) {
+                document.getElementById('scriptOutline').value = '';
+                document.getElementById('scriptContent').value = '';
+                document.getElementById('scriptNotes').value = '';
+            } else if (moduleNum === 2) {
+                document.getElementById('sceneCount').value = '1';
+                document.getElementById('storyboardData').value = '';
+                document.getElementById('sceneBreakdown').value = '';
+            } else if (moduleNum === 3) {
+                document.getElementById('dialogueRequirements').value = '';
+                document.getElementById('narratorRequirements').value = '';
+                document.getElementById('voiceActingGuide').value = '';
+            } else if (moduleNum === 4) {
+                document.getElementById('totalDuration').value = '20';
+                document.getElementById('pacingNotes').value = '';
+                document.getElementById('timingBreakdown').value = '';
+            } else if (moduleNum === 5) {
+                document.getElementById('visualStyle').value = '';
+                document.getElementById('referenceResources').value = '';
+                document.getElementById('specialEffects').value = '';
+            }
+        }
+
+        // 验证第三步
+        async function validatePhase3() {
+            try {
+                const response = await fetch(`/api/novels/${currentNovelId}/script-storyboard/validate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                const result = await response.json();
+                
+                const resultDiv = document.getElementById('validationResult');
+                resultDiv.style.display = 'block';
+
+                if (result.data.isValid) {
+                    resultDiv.style.background = '#d4edda';
+                    resultDiv.style.color = '#155724';
+                    resultDiv.innerHTML = `
+                        <strong>✓ 验证通过</strong><br>
+                        脚本内容已准备: ${result.data.summary.scriptContentExists ? '✓' : '✗'}<br>
+                        分镜头数据已准备: ${result.data.summary.storyboardDataExists ? '✓' : '✗'}<br>
+                        场景数量: ${result.data.summary.sceneBreakdownCount} 个
+                    `;
+                } else {
+                    resultDiv.style.background = '#f8d7da';
+                    resultDiv.style.color = '#721c24';
+                    const issues = result.data.issues.join('<br>');
+                    resultDiv.innerHTML = `<strong>✗ 验证失败</strong><br>${issues}`;
+                }
+            } catch (error) {
+                console.error('验证失败:', error);
+                alert('验证出错');
+            }
+        }
+
+        // 完成第三步
+        async function completePhase3() {
+            if (!confirm('确定要完成第三步吗？请确保所有内容已填写完整。')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/novels/${currentNovelId}/script-storyboard/complete`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    alert('✓ 第三步已完成！即将跳转到第四步...');
+                    setTimeout(() => {
+                        window.location.href = `/project-visual-design.html?novelId=${currentNovelId}`;
+                    }, 1500);
+                } else {
+                    alert('完成失败：' + result.message);
+                }
+            } catch (error) {
+                console.error('完成失败:', error);
+                alert('完成出错');
+            }
+        }
+    </script>
+</body>
+</html>

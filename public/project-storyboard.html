@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>分镜头设计 - 小说生成动画片</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .workspace {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* 侧边步骤导航 */
+        .steps-sidebar {
+            width: 280px;
+            background: white;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            padding: 30px 20px;
+        }
+
+        .project-info {
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .project-title {
+            font-size: 1.3rem;
+            color: #333;
+            font-weight: 600;
+            margin-bottom: 10px;
+            word-break: break-word;
+        }
+
+        .back-link {
+            color: #667eea;
+            text-decoration: none;
+            font-size: 0.9rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .back-link:hover {
+            text-decoration: underline;
+        }
+
+        .steps-list {
+            list-style: none;
+        }
+
+        .step-item {
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-left: 4px solid transparent;
+        }
+
+        .step-item:hover {
+            background: #f8f9fa;
+        }
+
+        .step-item.active {
+            background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
+            border-left-color: #667eea;
+        }
+
+        .step-item.completed {
+            color: #28a745;
+        }
+
+        .step-number {
+            font-size: 0.85rem;
+            color: #999;
+            margin-bottom: 5px;
+        }
+
+        .step-name {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        /* 主内容区 */
+        .main-content {
+            flex: 1;
+            padding: 40px;
+            overflow-y: auto;
+        }
+
+        .content-container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .page-header {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .page-title {
+            font-size: 2rem;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .page-description {
+            color: #666;
+            font-size: 1rem;
+            line-height: 1.6;
+        }
+
+        /* 内容卡片 */
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 25px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .card-title {
+            font-size: 1.3rem;
+            color: #333;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        /* 分镜头列表 */
+        .storyboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 25px;
+        }
+
+        .storyboard-card {
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .storyboard-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+        }
+
+        .storyboard-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 20px;
+        }
+
+        .storyboard-number {
+            font-size: 0.9rem;
+            opacity: 0.9;
+            margin-bottom: 5px;
+        }
+
+        .storyboard-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+        }
+
+        .storyboard-content {
+            padding: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 0.95rem;
+            font-family: inherit;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .form-textarea {
+            width: 100%;
+            min-height: 100px;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            font-family: 'Courier New', monospace;
+            resize: vertical;
+        }
+
+        .form-textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        /* 按钮样式 */
+        .btn {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: white;
+            color: #667eea;
+            border: 2px solid #667eea;
+        }
+
+        .btn-secondary:hover {
+            background: #f0f4ff;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .btn-full {
+            width: 100%;
+        }
+
+        /* 加载状态 */
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #667eea;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* 错误提示 */
+        .error-message {
+            background: #fee;
+            color: #c33;
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid #c33;
+            display: none;
+        }
+
+        .error-message.show {
+            display: block;
+        }
+
+        /* 成功提示 */
+        .success-message {
+            background: #e8f5e9;
+            color: #2e7d32;
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid #4caf50;
+            display: none;
+        }
+
+        .success-message.show {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="workspace">
+        <!-- 侧边步骤导航 -->
+        <div class="steps-sidebar">
+            <div class="project-info">
+                <h2 class="project-title" id="projectTitle">加载中...</h2>
+                <a href="projects.html" class="back-link">← 返回项目列表</a>
+            </div>
+
+            <ul class="steps-list">
+                <li class="step-item completed" data-step="1">
+                    <div class="step-number">步骤 1</div>
+                    <div class="step-name">小说上传</div>
+                </li>
+                <li class="step-item completed" data-step="2">
+                    <div class="step-number">步骤 2</div>
+                    <div class="step-name">小说分析</div>
+                </li>
+                <li class="step-item completed" data-step="3">
+                    <div class="step-number">步骤 3</div>
+                    <div class="step-name">角色设计</div>
+                </li>
+                <li class="step-item completed" data-step="4">
+                    <div class="step-number">步骤 4</div>
+                    <div class="step-name">场景设计</div>
+                </li>
+                <li class="step-item active" data-step="5">
+                    <div class="step-number">步骤 5</div>
+                    <div class="step-name">分镜头设计</div>
+                </li>
+                <li class="step-item" data-step="6">
+                    <div class="step-number">步骤 6</div>
+                    <div class="step-name">动画生成</div>
+                </li>
+                <li class="step-item" data-step="7">
+                    <div class="step-number">步骤 7</div>
+                    <div class="step-name">配音与导出</div>
+                </li>
+            </ul>
+        </div>
+
+        <!-- 主内容区 -->
+        <div class="main-content">
+            <div class="content-container">
+                <!-- 页面标题 -->
+                <div class="page-header">
+                    <h1 class="page-title">🎬 分镜头设计</h1>
+                    <p class="page-description">
+                        将小说内容分解为具体的镜头（shot），每个镜头包含：镜头内容、摄影角度、角色动作、对白等信息。
+                    </p>
+                </div>
+
+                <!-- 错误提示 -->
+                <div class="error-message" id="errorMessage"></div>
+
+                <!-- 成功提示 -->
+                <div class="success-message" id="successMessage"></div>
+
+                <!-- 分镜头列表 -->
+                <div class="card">
+                    <h2 class="card-title">📹 分镜头列表</h2>
+                    <div class="storyboard-grid" id="storyboardList">
+                        <div class="loading">
+                            <div class="spinner"></div>
+                            <p>加载分镜头信息中...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 下一步按钮 -->
+                <div class="card">
+                    <div class="btn-group">
+                        <button class="btn btn-primary btn-full" onclick="nextStep()">
+                            下一步：动画生成 →
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 从URL获取项目ID
+        const urlParams = new URLSearchParams(window.location.search);
+        const projectId = urlParams.get('id');
+
+        if (!projectId) {
+            showError('未指定项目ID');
+            setTimeout(() => {
+                window.location.href = 'projects.html';
+            }, 2000);
+        }
+
+        let currentNovel = null;
+        let currentStoryboards = [];
+
+        // 页面加载时获取项目信息
+        async function loadProject() {
+            try {
+                const response = await fetch(`/api/novels/${projectId}`);
+                if (!response.ok) throw new Error('加载项目失败');
+                
+                currentNovel = await response.json();
+                
+                // 更新页面标题
+                document.getElementById('projectTitle').textContent = '《' + currentNovel.title + '》';
+                
+                // 加载分镜头列表
+                await loadStoryboards();
+                
+            } catch (error) {
+                console.error('加载项目失败:', error);
+                showError('加载项目失败: ' + error.message);
+            }
+        }
+
+        // 加载分镜头列表
+        async function loadStoryboards() {
+            try {
+                const response = await fetch(`/api/novels/${projectId}/storyboards`);
+                if (!response.ok) throw new Error('加载分镜头失败');
+                
+                const data = await response.json();
+                currentStoryboards = data.storyboards || [];
+                
+                // 如果没有分镜头，从分析结果生成默认分镜头
+                if (currentStoryboards.length === 0) {
+                    const analysisResponse = await fetch(`/api/novels/${projectId}/analysis`);
+                    const analysis = await analysisResponse.json();
+                    
+                    // 基于改编脚本生成分镜头
+                    if (analysis.adaptedScript) {
+                        const scriptLines = analysis.adaptedScript.split('\n').filter(line => line.trim());
+                        currentStoryboards = scriptLines.map((line, index) => ({
+                            id: index,
+                            shotNumber: index + 1,
+                            content: line,
+                            cameraAngle: '一般',
+                            characterActions: '',
+                            dialogue: '',
+                            soundDescription: ''
+                        })).slice(0, 10); // 最多生成10个镜头
+                    }
+                }
+                
+                renderStoryboards();
+                
+            } catch (error) {
+                console.error('加载分镜头失败:', error);
+                showError('加载分镜头失败: ' + error.message);
+            }
+        }
+
+        // 渲染分镜头卡片
+        function renderStoryboards() {
+            const storyboardList = document.getElementById('storyboardList');
+            
+            if (currentStoryboards.length === 0) {
+                storyboardList.innerHTML = '<p style="grid-column: 1/-1; text-align: center; padding: 40px; color: #999;">暂无分镜头数据，请先完成小说分析</p>';
+                return;
+            }
+            
+            storyboardList.innerHTML = currentStoryboards.map((shot, index) => `
+                <div class="storyboard-card">
+                    <div class="storyboard-header">
+                        <div class="storyboard-number">镜头 ${shot.shotNumber || index + 1}</div>
+                        <div class="storyboard-title">Shot ${shot.shotNumber || index + 1}</div>
+                    </div>
+                    <div class="storyboard-content">
+                        <div class="form-group">
+                            <label class="form-label">📝 镜头内容</label>
+                            <textarea class="form-textarea" id="content-${index}" placeholder="镜头的主要内容描述...">${shot.content || ''}</textarea>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label class="form-label">📸 摄影角度</label>
+                            <select class="form-input" id="camera-${index}">
+                                <option value="全景">全景</option>
+                                <option value="中景" ${shot.cameraAngle === '中景' ? 'selected' : ''}>中景</option>
+                                <option value="近景" ${shot.cameraAngle === '近景' ? 'selected' : ''}>近景</option>
+                                <option value="特写" ${shot.cameraAngle === '特写' ? 'selected' : ''}>特写</option>
+                                <option value="俯视" ${shot.cameraAngle === '俯视' ? 'selected' : ''}>俯视</option>
+                                <option value="仰视" ${shot.cameraAngle === '仰视' ? 'selected' : ''}>仰视</option>
+                                <option value="侧面" ${shot.cameraAngle === '侧面' ? 'selected' : ''}>侧面</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label class="form-label">🎭 角色动作</label>
+                            <input type="text" class="form-input" id="actions-${index}" placeholder="角色在这个镜头中的动作..." value="${shot.characterActions || ''}">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label class="form-label">🗣️ 对白/旁白</label>
+                            <textarea class="form-textarea" id="dialogue-${index}" placeholder="这个镜头的对白或旁白...">${shot.dialogue || ''}</textarea>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label class="form-label">🔊 音效描述</label>
+                            <input type="text" class="form-input" id="sound-${index}" placeholder="背景音、音效描述..." value="${shot.soundDescription || ''}">
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // 保存分镜头数据
+        async function saveStoryboards() {
+            try {
+                // 收集所有分镜头数据
+                currentStoryboards.forEach((shot, index) => {
+                    shot.content = document.getElementById(`content-${index}`)?.value || '';
+                    shot.cameraAngle = document.getElementById(`camera-${index}`)?.value || '全景';
+                    shot.characterActions = document.getElementById(`actions-${index}`)?.value || '';
+                    shot.dialogue = document.getElementById(`dialogue-${index}`)?.value || '';
+                    shot.soundDescription = document.getElementById(`sound-${index}`)?.value || '';
+                });
+                
+                const response = await fetch(`/api/novels/${projectId}/storyboards`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ storyboards: currentStoryboards })
+                });
+                
+                if (!response.ok) throw new Error('保存失败');
+                
+                const result = await response.json();
+                showSuccess('分镜头数据已保存');
+                return true;
+                
+            } catch (error) {
+                console.error('保存失败:', error);
+                showError('保存分镜头数据失败: ' + error.message);
+                return false;
+            }
+        }
+
+        // 下一步
+        async function nextStep() {
+            try {
+                // 保存分镜头数据
+                const saved = await saveStoryboards();
+                if (!saved) return;
+                
+                // 更新项目步骤
+                await fetch(`/api/novels/${projectId}/step`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ step: 6 })
+                });
+                
+                // 跳转到动画生成页面
+                window.location.href = `project-animation.html?id=${projectId}`;
+            } catch (error) {
+                console.error('更新步骤失败:', error);
+                showError('更新步骤失败，但您可以继续操作');
+            }
+        }
+
+        // 显示错误消息
+        function showError(message) {
+            const errorEl = document.getElementById('errorMessage');
+            errorEl.textContent = message;
+            errorEl.classList.add('show');
+            
+            setTimeout(() => {
+                errorEl.classList.remove('show');
+            }, 5000);
+        }
+
+        // 显示成功消息
+        function showSuccess(message) {
+            const successEl = document.getElementById('successMessage');
+            successEl.textContent = message;
+            successEl.classList.add('show');
+            
+            setTimeout(() => {
+                successEl.classList.remove('show');
+            }, 3000);
+        }
+
+        // 页面加载时初始化
+        loadProject();
+    </script>
+</body>
+</html>

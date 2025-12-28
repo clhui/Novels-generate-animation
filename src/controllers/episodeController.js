@@ -1,4 +1,4 @@
-const Episode = require('../models/Episode');
+const EpisodeDAO = require('../db/dao/EpisodeDAO');
 const EpisodeManager = require('../modules/episodeManager');
 
 const episodeManager = new EpisodeManager();
@@ -15,26 +15,16 @@ exports.splitEpisodes = async (req, res) => {
 
 exports.createEpisode = async (req, res) => {
   try {
-    const { novelId, title, content, episodeNumber } = req.body;
-    const episodeData = await episodeManager.createEpisode(title, content, episodeNumber);
-    
-    const episode = new Episode({
-      novelId,
-      title: episodeData.title,
-      content: episodeData.content,
-      episodeNumber: episodeData.episodeNumber
-    });
-    
-    await episode.save();
+    const episode = EpisodeDAO.create(req.body);
     res.status(201).json(episode);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: `Failed to create episode: ${error.message}` });
   }
 };
 
 exports.getEpisode = async (req, res) => {
   try {
-    const episode = await Episode.findById(req.params.id).populate('assets scenes');
+    const episode = EpisodeDAO.findById(req.params.id);
     if (!episode) {
       return res.status(404).json({ message: 'Episode not found' });
     }
@@ -47,8 +37,8 @@ exports.getEpisode = async (req, res) => {
 exports.getEpisodes = async (req, res) => {
   try {
     const { novelId } = req.query;
-    const episodes = await Episode.find({ novelId }).sort({ episodeNumber: 1 });
-    res.json(episodes);
+    const episodes = novelId ? EpisodeDAO.findByNovelId(novelId) : EpisodeDAO.findAll();
+    res.json({ success: true, episodes });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

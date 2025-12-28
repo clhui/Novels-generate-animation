@@ -1,0 +1,1914 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>第一步：小说分析 - 小说生成动画片</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .workspace {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* 侧边导航 */
+        .steps-sidebar {
+            width: 280px;
+            background: white;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            padding: 30px 20px;
+        }
+
+        .project-info {
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .project-title {
+            font-size: 1.3rem;
+            color: #333;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .back-link {
+            color: #667eea;
+            text-decoration: none;
+            font-size: 0.9rem;
+        }
+
+        .steps-list {
+            list-style: none;
+        }
+
+        .step-item {
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .step-item:hover {
+            background: #f5f5f5;
+        }
+
+        .step-item.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .step-number {
+            font-size: 0.85rem;
+            opacity: 0.8;
+            margin-bottom: 5px;
+        }
+
+        .step-name {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        /* 主内容 */
+        .main-content {
+            flex: 1;
+            padding: 40px;
+            overflow-y: auto;
+        }
+
+        .content-container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .page-header {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .page-title {
+            font-size: 2rem;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .page-description {
+            color: #666;
+            line-height: 1.6;
+        }
+
+        /* 子步骤导航 */
+        .substeps-nav {
+            background: white;
+            border-radius: 15px;
+            padding: 10px;
+            margin-bottom: 30px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+
+        .substep-btn {
+            padding: 15px 20px;
+            border: none;
+            background: transparent;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: #666;
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+
+        .substep-btn:hover {
+            background: #f5f5f5;
+        }
+
+        .substep-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .substep-btn .substep-icon {
+            display: block;
+            font-size: 1.5rem;
+            margin-bottom: 5px;
+        }
+
+        /* 子步骤内容 */
+        .substep-content {
+            display: none;
+        }
+
+        .substep-content.active {
+            display: block;
+        }
+
+        /* 卡片样式 */
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 25px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .card-title {
+            font-size: 1.3rem;
+            color: #333;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0f0f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* 按钮 */
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-sm {
+            padding: 8px 16px;
+            font-size: 0.85rem;
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        /* 表单 */
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        textarea.form-control {
+            min-height: 150px;
+            resize: vertical;
+        }
+
+        /* 分析结果展示 */
+        .analysis-result {
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 15px;
+        }
+
+        .result-section {
+            margin-bottom: 20px;
+        }
+
+        .result-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .result-label {
+            font-weight: 600;
+            color: #667eea;
+            margin-bottom: 8px;
+        }
+
+        .result-content {
+            color: #333;
+            line-height: 1.8;
+            white-space: pre-wrap;
+        }
+
+        /* 进度条 */
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.3s ease;
+        }
+
+        /* 加载状态 */
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+
+        .empty-state-icon {
+            font-size: 3rem;
+            margin-bottom: 20px;
+        }
+
+        /* 标签 */
+        .tag {
+            display: inline-block;
+            padding: 6px 12px;
+            background: #e3f2fd;
+            border-radius: 15px;
+            font-size: 0.85rem;
+            color: #1976d2;
+            margin: 5px 5px 5px 0;
+        }
+
+        /* 警告框 */
+        .alert {
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .alert-info {
+            background: #d1ecf1;
+            border-left: 4px solid #0c5460;
+            color: #0c5460;
+        }
+
+        .alert-success {
+            background: #d4edda;
+            border-left: 4px solid #155724;
+            color: #155724;
+        }
+
+        .alert-warning {
+            background: #fff3cd;
+            border-left: 4px solid #856404;
+            color: #856404;
+        }
+
+        /* 列表样式 */
+        .item-list {
+            list-style: none;
+            margin-top: 15px;
+        }
+
+        .item-list li {
+            padding: 12px;
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .item-list li:hover {
+            border-color: #667eea;
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.2);
+        }
+
+        /* AI服务选择 */
+        .ai-service-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 30px;
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3);
+        }
+
+        .ai-service-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .ai-service-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            align-items: flex-end;
+        }
+
+        .ai-service-select {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .ai-service-select label {
+            font-size: 0.9rem;
+            font-weight: 500;
+            opacity: 0.95;
+        }
+
+        .ai-service-select select {
+            padding: 10px 15px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .ai-service-select select:hover,
+        .ai-service-select select:focus {
+            border-color: white;
+            background: rgba(255, 255, 255, 0.2);
+            outline: none;
+        }
+
+        .ai-service-select select option {
+            background: #333;
+            color: white;
+        }
+
+        .ai-service-buttons {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn-config {
+            padding: 10px 20px;
+            border: 2px solid white;
+            background: transparent;
+            color: white;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .btn-config:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .btn-config-primary {
+            background: white;
+            color: #667eea;
+            border-color: white;
+        }
+
+        .btn-config-primary:hover {
+            background: rgba(255, 255, 255, 0.9);
+        }
+
+        .ai-status {
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .ai-status.connected {
+            background: rgba(76, 175, 80, 0.3);
+            color: #c8e6c9;
+        }
+
+        .ai-status.disconnected {
+            background: rgba(244, 67, 54, 0.3);
+            color: #ffcdd2;
+        }
+    </style>
+</head>
+<body>
+    <div class="workspace">
+        <!-- 侧边导航 -->
+        <div class="steps-sidebar">
+            <div class="project-info">
+                <h2 class="project-title" id="projectTitle">加载中...</h2>
+                <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 10px;">
+                    <a href="#" onclick="goBackToAdaptation(); return false;" class="back-link">← 返回改编页面</a>
+                    <a href="projects.html" class="back-link">← 返回项目列表</a>
+                </div>
+            </div>
+            
+            <ul class="steps-list">
+                <li class="step-item active">
+                    <div class="step-number">第一步</div>
+                    <div class="step-name">小说分析</div>
+                </li>
+                <li class="step-item" onclick="navigateToStep(2)">
+                    <div class="step-number">第二步</div>
+                    <div class="step-name">素材提取</div>
+                </li>
+                <li class="step-item" onclick="navigateToStep(3)">
+                    <div class="step-number">第三步</div>
+                    <div class="step-name">剧集拆解</div>
+                </li>
+            </ul>
+        </div>
+
+        <!-- 主内容 -->
+        <div class="main-content">
+            <div class="content-container">
+                <!-- 页面头部 -->
+                <div class="page-header">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                        <h1 class="page-title" style="margin-bottom: 0;">📚 第一步：小说分析</h1>
+                        <button class="btn btn-secondary" onclick="goBackToAdaptation()" style="background: white; color: #667eea; border: 2px solid #667eea; padding: 10px 20px; font-size: 0.9rem;">
+                            ← 返回改编页面
+                        </button>
+                    </div>
+                    <p class="page-description" style="margin-bottom: 0;">
+                        对小说进行深度分析，提取世界观、艺术风格、剧情主线等关键信息，为后续的动画改编提供基础数据。
+                    </p>
+                </div>
+
+                <!-- AI服务配置 -->
+                <div class="ai-service-card">
+                    <div class="ai-service-title">
+                        <span>🤖</span>
+                        <span>AI文本分析服务</span>
+                    </div>
+                    <div class="ai-service-content">
+                        <div class="ai-service-select">
+                            <label for="aiServiceSelect">选择AI服务：</label>
+                            <select id="aiServiceSelect" onchange="onAIServiceChange()">
+                                <option value="">-- 下拉框正在加载... --</option>
+                            </select>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <span id="aiStatus" class="ai-status disconnected">未连接</span>
+                            <div class="ai-service-buttons">
+                                <button class="btn-config" onclick="openAIServiceConfig()">⚙️ 配置API</button>
+                                <button class="btn-config btn-config-primary" onclick="testAIConnection()">🧪 测试连接</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 子步骤导航 -->
+                <div class="substeps-nav">
+                    <button class="substep-btn active" onclick="switchSubstep('adaptation')">
+                        <span class="substep-icon">🎬</span>
+                        <span>动画改编</span>
+                    </button>
+                    <button class="substep-btn" onclick="switchSubstep('worldbuilding')">
+                        <span class="substep-icon">🌍</span>
+                        <span>世界观提取</span>
+                    </button>
+                    <button class="substep-btn" onclick="switchSubstep('style')">
+                        <span class="substep-icon">🎨</span>
+                        <span>风格提取</span>
+                    </button>
+                    <button class="substep-btn" onclick="switchSubstep('plot')">
+                        <span class="substep-icon">📖</span>
+                        <span>主支线剧情</span>
+                    </button>
+                </div>
+
+                <!-- 子步骤1：小说适配动画改编 -->
+                <div id="substep-adaptation" class="substep-content active">
+                    <div class="card">
+                        <div class="card-title">
+                            <span>🎬 小说适配动画改编</span>
+                            <button class="btn btn-primary btn-sm" onclick="startAdaptationAnalysis()" id="adaptationBtn">
+                                开始分析
+                            </button>
+                        </div>
+                        
+                        <div class="alert alert-info">
+                            <strong>提示：</strong>分析小说是否适合改编成动画，评估视觉化潜力、叙事节奏、角色张力等因素。
+                        </div>
+
+                        <div id="adaptationResult"></div>
+                    </div>
+                </div>
+
+                <!-- 子步骤2：世界观提取 -->
+                <div id="substep-worldbuilding" class="substep-content">
+                    <div class="card">
+                        <div class="card-title">
+                            <span>🌍 世界观提取</span>
+                            <button class="btn btn-primary btn-sm" onclick="startWorldbuildingAnalysis()" id="worldbuildingBtn">
+                                开始提取
+                            </button>
+                        </div>
+                        
+                        <div class="alert alert-info">
+                            <strong>提示：</strong>提取小说中的世界观设定，包括时代背景、地理环境、社会结构、魔法/科技体系等。
+                        </div>
+
+                        <div id="worldbuildingResult"></div>
+                    </div>
+                </div>
+
+                <!-- 子步骤3：风格提取 -->
+                <div id="substep-style" class="substep-content">
+                    <div class="card">
+                        <div class="card-title">
+                            <span>🎨 风格提取</span>
+                            <button class="btn btn-primary btn-sm" onclick="startStyleAnalysis()" id="styleBtn">
+                                开始提取
+                            </button>
+                        </div>
+                        
+                        <div class="alert alert-info">
+                            <strong>提示：</strong>提取小说的艺术风格，包括画面色调、音乐风格、叙事节奏、情感基调等。
+                        </div>
+
+                        <div id="styleResult"></div>
+                    </div>
+                </div>
+
+                <!-- 子步骤4：主支线剧情简述提取 -->
+                <div id="substep-plot" class="substep-content">
+                    <div class="card">
+                        <div class="card-title">
+                            <span>📖 主支线剧情简述</span>
+                            <button class="btn btn-primary btn-sm" onclick="startPlotAnalysis()" id="plotBtn">
+                                开始提取
+                            </button>
+                        </div>
+                        
+                        <div class="alert alert-info">
+                            <strong>提示：</strong>提取小说的主线剧情和重要支线剧情，生成剧情摘要和关键转折点。
+                        </div>
+
+                        <div id="plotResult"></div>
+                    </div>
+                </div>
+
+                <!-- 完成提示 -->
+                <div class="card" id="completionCard" style="display: none;">
+                    <div class="alert alert-success">
+                        <strong>✅ 小说分析完成！</strong> 所有分析结果已保存，可以进入第二步：素材提取。
+                    </div>
+                    <div style="display: flex; gap: 15px; justify-content: center; margin-top: 20px;">
+                        <button class="btn btn-secondary" onclick="goBackToAdaptation()" style="background: white; color: #667eea; border: 2px solid #667eea;">
+                            ← 返回改编页面
+                        </button>
+                        <button class="btn btn-primary" onclick="navigateToStep(2)">
+                            进入第二步：素材提取 →
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局变量
+        let novelId = null;
+        let novelData = null;
+        let currentAIService = null;
+        let aiConfig = null;
+        let analysisProgress = {
+            adaptation: false,
+            worldbuilding: false,
+            style: false,
+            plot: false
+        };
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', async () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            novelId = urlParams.get('novelId');
+
+            if (!novelId) {
+                alert('缺少项目ID参数');
+                window.location.href = 'projects.html';
+                return;
+            }
+
+            await loadProjectInfo();
+            await loadSavedAPIConfigs();  // 加载已保存的 API 配置
+            await checkAnalysisStatus();
+        });
+
+        // 加载项目信息
+        async function loadProjectInfo() {
+            try {
+                const response = await fetch(`/api/novels/${novelId}`);
+                if (!response.ok) throw new Error('Failed to load project');
+                
+                const data = await response.json();
+                novelData = data;
+                
+                console.log('✅ 已加载小说数据:', {
+                    id: data.id,
+                    title: data.title,
+                    has_adaptation: !!data.adaptation_analysis,
+                    has_worldbuilding: !!data.worldbuilding_data,
+                    has_style: !!data.art_style_data,
+                    has_plot: !!data.plot_summary_data
+                });
+                
+                document.getElementById('projectTitle').textContent = '《' + (data.title || '未命名项目') + '》';
+            } catch (error) {
+                console.error('Error loading project:', error);
+                document.getElementById('projectTitle').textContent = '加载失败';
+            }
+        }
+
+        // 检查分析状态
+        async function checkAnalysisStatus() {
+            if (!novelData) {
+                console.warn('⚠️ novelData 为空，无法检查分析状态');
+                return;
+            }
+            
+            console.log('🔍 检查分析状态:', {
+                adaptation: !!novelData.adaptation_analysis,
+                worldbuilding: !!novelData.worldbuilding_data,
+                style: !!novelData.art_style_data,
+                plot: !!novelData.plot_summary_data
+            });
+
+            // 检查各项分析是否已完成
+            if (novelData.adaptation_analysis) {
+                analysisProgress.adaptation = true;
+                const resultDiv = document.getElementById('adaptationResult');
+                displayAdaptationResult(novelData.adaptation_analysis);
+                
+                // 添加已保存提示
+                const saveIndicator = document.createElement('div');
+                saveIndicator.className = 'alert alert-success';
+                saveIndicator.style.cssText = 'margin-top: 10px; padding: 8px 12px; font-size: 13px;';
+                saveIndicator.innerHTML = '✅ 已保存的分析结果';
+                resultDiv.appendChild(saveIndicator);
+                
+                document.getElementById('adaptationBtn').textContent = '重新分析';
+                console.log('✅ 已显示改编分析数据');
+            }
+
+            if (novelData.worldbuilding_data) {
+                analysisProgress.worldbuilding = true;
+                const resultDiv = document.getElementById('worldbuildingResult');
+                displayWorldbuildingResult(novelData.worldbuilding_data);
+                
+                // 添加已保存提示
+                const saveIndicator = document.createElement('div');
+                saveIndicator.className = 'alert alert-success';
+                saveIndicator.style.cssText = 'margin-top: 10px; padding: 8px 12px; font-size: 13px;';
+                saveIndicator.innerHTML = '✅ 已保存的世界观数据';
+                resultDiv.appendChild(saveIndicator);
+                
+                document.getElementById('worldbuildingBtn').textContent = '重新提取';
+                console.log('✅ 已显示世界观数据');
+            }
+
+            if (novelData.art_style_data) {
+                analysisProgress.style = true;
+                const resultDiv = document.getElementById('styleResult');
+                displayStyleResult(novelData.art_style_data);
+                
+                // 添加已保存提示
+                const saveIndicator = document.createElement('div');
+                saveIndicator.className = 'alert alert-success';
+                saveIndicator.style.cssText = 'margin-top: 10px; padding: 8px 12px; font-size: 13px;';
+                saveIndicator.innerHTML = '✅ 已保存的艺术风格数据';
+                resultDiv.appendChild(saveIndicator);
+                
+                document.getElementById('styleBtn').textContent = '重新提取';
+                console.log('✅ 已显示艺术风格数据');
+            }
+
+            if (novelData.plot_summary_data) {
+                analysisProgress.plot = true;
+                const resultDiv = document.getElementById('plotResult');
+                displayPlotResult(novelData.plot_summary_data);
+                
+                // 添加已保存提示
+                const saveIndicator = document.createElement('div');
+                saveIndicator.className = 'alert alert-success';
+                saveIndicator.style.cssText = 'margin-top: 10px; padding: 8px 12px; font-size: 13px;';
+                saveIndicator.innerHTML = '✅ 已保存的剧情结构数据';
+                resultDiv.appendChild(saveIndicator);
+                
+                document.getElementById('plotBtn').textContent = '重新提取';
+                console.log('✅ 已显示剧情结构数据');
+            }
+
+            updateCompletionStatus();
+        }
+
+        // 切换子步骤
+        function switchSubstep(substepName) {
+            // 更新按钮状态
+            document.querySelectorAll('.substep-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.closest('.substep-btn').classList.add('active');
+
+            // 更新内容显示
+            document.querySelectorAll('.substep-content').forEach(content => content.classList.remove('active'));
+            document.getElementById(`substep-${substepName}`).classList.add('active');
+        }
+
+        /**
+         * 根据AI厂商类型显示参数配置对话框
+         * @param {Function} onSubmit - 用户提交参数后的回调函数
+         * @param {Object} defaultValues - 默认参数值
+         */
+        function showAIParamsDialog(onSubmit, defaultValues = {}) {
+            if (!aiConfig) {
+                alert('请先选择AI服务');
+                return;
+            }
+
+            const modelType = aiConfig.modelType;
+            
+            // 根据不同厂商显示不同的参数输入界面
+            if (modelType === 'ComfyUI') {
+                // ComfyUI: 使用现有的 ComfyUITaskDialog
+                if (window.comfyUITaskDialog) {
+                    window.comfyUITaskDialog.showTaskDialog(
+                        'text2text',
+                        aiConfig.endpoint,
+                        { id: aiConfig.workflowId },
+                        onSubmit,
+                        defaultValues
+                    );
+                } else {
+                    alert('ComfyUI对话框组件未加载');
+                }
+            } else {
+                // 其他AI厂商: 显示通用参数对话框
+                showGenericAIParamsDialog(modelType, onSubmit, defaultValues);
+            }
+        }
+
+        /**
+         * 显示通用AI参数对话框（用于非ComfyUI厂商）
+         */
+        function showGenericAIParamsDialog(modelType, onSubmit, defaultValues = {}) {
+            // 创建对话框HTML
+            const dialogHTML = `
+                <div id="aiParamsDialog" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10000; display: flex; align-items: center; justify-content: center;">
+                    <div style="background: white; border-radius: 12px; padding: 30px; max-width: 800px; width: 90%; max-height: 90vh; overflow-y: auto;">
+                        <h3 style="margin-bottom: 20px; color: #333;">AI参数配置 - ${modelType}</h3>
+                        <form id="aiParamsForm">
+                            <!-- 系统提示词（只读） -->
+                            <div style="margin-bottom: 20px;">
+                                <label style="display: block; font-weight: 600; margin-bottom: 8px; color: #555;">🤖 系统提示词 <span style="font-size: 0.8rem; color: #999; font-weight: 400;">(固定不可修改)</span></label>
+                                <textarea id="param_system_prompt" readonly style="width: 100%; min-height: 150px; padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 0.9rem; font-family: inherit; background-color: #f5f5f5; cursor: not-allowed; color: #666; line-height: 1.6;" placeholder="系统分析要求...">${defaultValues.systemPrompt || ''}</textarea>
+                                <small style="color: #999;">💡 系统提示词由专业预设，确保分析质量和格式一致性</small>
+                            </div>
+                            
+                            <!-- 小说内容 -->
+                            <div style="margin-bottom: 20px;">
+                                <label style="display: block; font-weight: 600; margin-bottom: 8px; color: #555;">📖 小说内容</label>
+                                <textarea id="param_novel_content" style="width: 100%; min-height: 200px; padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 0.9rem; font-family: inherit; line-height: 1.6;" placeholder="小说内容...">${defaultValues.novelContent || ''}</textarea>
+                                <small style="color: #999;">系统将分析此内容，可编辑修改</small>
+                            </div>
+                            
+                            <!-- Temperature -->
+                            <div style="margin-bottom: 20px;">
+                                <label style="display: block; font-weight: 600; margin-bottom: 8px; color: #555;">Temperature (0-2)</label>
+                                <div style="display: flex; align-items: center; gap: 10px;">
+                                    <input type="range" id="param_temperature_range" min="0" max="2" step="0.1" value="${defaultValues.temperature || 0.7}" style="flex: 1;">
+                                    <input type="number" id="param_temperature" min="0" max="2" step="0.1" value="${defaultValues.temperature || 0.7}" style="width: 80px; padding: 8px; border: 2px solid #e0e0e0; border-radius: 8px; text-align: center;">
+                                </div>
+                                <small style="color: #999;">控制输出随机性，值越低越确定（推荐0.3-0.7）</small>
+                            </div>
+                            
+                            <!-- Max Tokens -->
+                            <div style="margin-bottom: 25px;">
+                                <label style="display: block; font-weight: 600; margin-bottom: 8px; color: #555;">Max Tokens</label>
+                                <input type="number" id="param_max_tokens" min="500" max="8000" step="100" value="${defaultValues.max_tokens || 2000}" style="width: 100%; padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 0.95rem;">
+                                <small style="color: #999;">最大输出长度（推荐2000-4000）</small>
+                            </div>
+                            
+                            <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                                <button type="button" onclick="closeAIParamsDialog()" style="padding: 10px 24px; border: 2px solid #ddd; background: white; border-radius: 8px; cursor: pointer; font-size: 0.95rem;">取消</button>
+                                <button type="submit" style="padding: 10px 24px; border: none; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 8px; cursor: pointer; font-size: 0.95rem; font-weight: 600;">开始分析</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            `;
+
+            // 添加到页面
+            document.body.insertAdjacentHTML('beforeend', dialogHTML);
+            
+            // 同步滑块和数字输入
+            const rangeInput = document.getElementById('param_temperature_range');
+            const numberInput = document.getElementById('param_temperature');
+            rangeInput.addEventListener('input', (e) => {
+                numberInput.value = e.target.value;
+            });
+            numberInput.addEventListener('input', (e) => {
+                rangeInput.value = e.target.value;
+            });
+
+            // 绑定提交事件
+            document.getElementById('aiParamsForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                
+                const params = {
+                    systemPrompt: document.getElementById('param_system_prompt').value,
+                    novelContent: document.getElementById('param_novel_content').value,
+                    temperature: parseFloat(document.getElementById('param_temperature').value),
+                    max_tokens: parseInt(document.getElementById('param_max_tokens').value)
+                };
+
+                closeAIParamsDialog();
+                onSubmit(params);
+            });
+        }
+
+        /**
+         * 关闭AI参数对话框
+         */
+        function closeAIParamsDialog() {
+            const dialog = document.getElementById('aiParamsDialog');
+            if (dialog) {
+                dialog.remove();
+            }
+        }
+
+        // ======================== 工具函数 ========================
+
+        /**
+         * 根据文本长度评估 AI 处理时间（秒）
+         */
+        function estimateAIProcessingTime(text, systemPrompt = '') {
+            const totalChars = (text?.length || 0) + (systemPrompt?.length || 0);
+            
+            // 调整后的评估算法：
+            // - 基础时间：10秒（网络延迟 + API 响应 + 初始化）
+            // - 每 1000 个字符增加 10 秒
+            const baseTime = 10;
+            const timePerKChars = 10;
+            const estimatedTime = baseTime + Math.ceil(totalChars / 1000) * timePerKChars;
+            
+            // 限制在 10-180 秒（最长3分钟）
+            return Math.max(10, Math.min(estimatedTime, 180));
+        }
+
+        /**
+         * 显示带有预计时间的加载提示
+         */
+        function showLoadingWithEstimate(resultDiv, message, estimatedSeconds) {
+            const loadingHTML = `
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>${message}</p>
+                    <p class="estimate-time" style="color: #666; font-size: 14px; margin-top: 10px;">
+                        预计耗时：<span id="estimateTime" style="color: #4CAF50; font-weight: bold;">${estimatedSeconds}</span> 秒
+                    </p>
+                </div>
+            `;
+            resultDiv.innerHTML = loadingHTML;
+            
+            let remainingTime = estimatedSeconds;
+            const countdownInterval = setInterval(() => {
+                remainingTime--;
+                const timeSpan = document.getElementById('estimateTime');
+                if (timeSpan && remainingTime > 0) {
+                    timeSpan.textContent = remainingTime;
+                } else {
+                    clearInterval(countdownInterval);
+                    if (timeSpan) {
+                        timeSpan.textContent = '即将完成...';
+                    }
+                }
+            }, 1000);
+            
+            resultDiv.dataset.countdownInterval = countdownInterval;
+        }
+
+        /**
+         * 清除倒计时
+         */
+        function clearCountdown(resultDiv) {
+            if (resultDiv.dataset.countdownInterval) {
+                clearInterval(parseInt(resultDiv.dataset.countdownInterval));
+                delete resultDiv.dataset.countdownInterval;
+            }
+        }
+
+        // 开始动画改编分析
+        async function startAdaptationAnalysis() {
+            if (!currentAIService) {
+                alert('请先选择并配置 AI 服务');
+                return;
+            }
+            
+            // 固定的系统提示词（不可编辑）
+            const systemPrompt = `你是一位专业的小说动画改编顾问，擅长评估小说的动画改编潜力。请分析小说内容并从以下方面评估：
+
+1. **适配度评分**（1-10分）：综合评估该小说改编成动画的可行性
+2. **视觉化潜力**：分析小说中的场景、动作、特效等视觉元素的表现力
+3. **叙事节奏与角色张力**：评价故事节奏是否适合动画表现，角色冲突是否具有张力
+4. **改编建议**：提供具体的改编方向和注意事项
+
+请直接返回纯JSON格式（不要使用Markdown代码块包裹），格式如下：
+{
+  "score": 数字(1-10),
+  "visual_potential": "视觉化潜力的详细描述",
+  "narrative_rhythm": "叙事节奏评价",
+  "character_tension": "角色张力评价",
+  "suggestions": "改编建议的详细描述"
+}`;
+            
+            // 小说内容（变量部分）
+            const novelContent = `小说标题：${novelData?.title || '未命名'}
+
+小说内容：
+${(novelData?.content || novelData?.description || '暂无内容').substring(0, 3000)}...`;
+
+            // 显示参数配置对话框
+            showAIParamsDialog(async (params) => {
+                const btn = document.getElementById('adaptationBtn');
+                const resultDiv = document.getElementById('adaptationResult');
+                
+                btn.disabled = true;
+                btn.textContent = '分析中...';
+                
+                // 计算预计时间并显示倒计时
+                const estimatedTime = estimateAIProcessingTime(novelContent, systemPrompt);
+                showLoadingWithEstimate(resultDiv, '正在分析小说的动画改编潜力...', estimatedTime);
+
+                try {
+                    // 调用AI服务（传递系统提示词和小说内容）
+                    const analysisText = await callAIService(novelContent, 'adaptation', {
+                        systemPrompt: systemPrompt,
+                        novelContent: novelContent,
+                        temperature: params.temperature,
+                        max_tokens: params.max_tokens
+                    });
+                    
+                    // 清除倒计时
+                    clearCountdown(resultDiv);
+                    
+                    const analysisResult = parseAIResponse(analysisText);
+                    
+                    // 显示预览结果，等待用户确认
+                    displayAdaptationResult(analysisResult);
+                    
+                    // 添加确认按钮
+                    const confirmBtn = document.createElement('button');
+                    confirmBtn.className = 'btn btn-success';
+                    confirmBtn.style.cssText = 'margin-top: 15px; margin-right: 10px;';
+                    confirmBtn.textContent = '✅ 确认并保存';
+                    
+                    const cancelBtn = document.createElement('button');
+                    cancelBtn.className = 'btn btn-secondary';
+                    cancelBtn.style.cssText = 'margin-top: 15px;';
+                    cancelBtn.textContent = '❌ 重新分析';
+                    
+                    const btnContainer = document.createElement('div');
+                    btnContainer.appendChild(confirmBtn);
+                    btnContainer.appendChild(cancelBtn);
+                    resultDiv.appendChild(btnContainer);
+                    
+                    // 确认按钮点击
+                    confirmBtn.onclick = async () => {
+                        confirmBtn.disabled = true;
+                        confirmBtn.textContent = '保存中...';
+                        
+                        const saveResult = await saveAnalysisResult('adaptation', analysisResult);
+                        
+                        if (saveResult.success) {
+                            analysisProgress.adaptation = true;
+                            btnContainer.remove();
+                            
+                            const saveIndicator = document.createElement('div');
+                            saveIndicator.className = 'alert alert-success';
+                            saveIndicator.style.cssText = 'margin-top: 10px; padding: 8px 12px; font-size: 13px;';
+                            saveIndicator.innerHTML = '✅ 分析结果已保存到数据库';
+                            resultDiv.appendChild(saveIndicator);
+                            
+                            btn.textContent = '重新分析';
+                            updateCompletionStatus();
+                        } else {
+                            alert('保存失败，请重试');
+                            confirmBtn.disabled = false;
+                            confirmBtn.textContent = '✅ 确认并保存';
+                        }
+                    };
+                    
+                    // 取消按钮点击
+                    cancelBtn.onclick = () => {
+                        resultDiv.innerHTML = '<div class="alert alert-info">已取消，可重新分析</div>';
+                        btn.textContent = '开始分析';
+                    };
+                    
+                    btn.textContent = '重新分析';
+                } catch (error) {
+                    clearCountdown(resultDiv);
+                    console.error('Error:', error);
+                    resultDiv.innerHTML = `<div class="alert alert-warning">分析失败: ${error.message}</div>`;
+                    btn.textContent = '重试';
+                } finally {
+                    btn.disabled = false;
+                }
+            }, {
+                systemPrompt: systemPrompt,
+                novelContent: novelContent,
+                temperature: 0.7,
+                max_tokens: 2000
+            });
+        }
+
+        // 开始世界观提取
+        async function startWorldbuildingAnalysis() {
+            if (!currentAIService) {
+                alert('请先选择并配置 AI 服务');
+                return;
+            }
+            
+            // 固定的系统提示词（不可编辑）
+            const systemPrompt = `你是一位专业的世界观设定分析专家，擅长从小说中提取完整的世界观架构。请仔细分析小说内容，提取以下世界观要素：
+
+1. **时代背景**：识别故事发生的历史时期、年代设定、时代特征
+2. **地理环境**：提取重要地点、地理特征、空间布局、环境氛围
+3. **社会结构**：分析阶级体系、权力结构、社会组织、政治制度
+4. **特殊体系**：识别魔法系统、科技体系、超能力设定、特殊规则等
+
+请直接返回纯JSON格式（不要使用Markdown代码块包裹），格式如下：
+{
+  "era": "时代背景的详细描述",
+  "geography": "地理环境的详细描述",
+  "society": "社会结构的详细描述",
+  "systems": "特殊体系的详细描述"
+}`;
+            
+            // 小说内容（变量部分）
+            const novelContent = `小说标题：${novelData?.title || '未命名'}
+
+小说内容：
+${(novelData?.content || novelData?.description || '暂无内容').substring(0, 3000)}...`;
+
+            showAIParamsDialog(async (params) => {
+                const btn = document.getElementById('worldbuildingBtn');
+                const resultDiv = document.getElementById('worldbuildingResult');
+                
+                btn.disabled = true;
+                btn.textContent = '提取中...';
+                
+                const estimatedTime = estimateAIProcessingTime(novelContent, systemPrompt);
+                showLoadingWithEstimate(resultDiv, '正在提取世界观设定...', estimatedTime);
+
+                try {
+                    const analysisText = await callAIService(novelContent, 'worldbuilding', {
+                        systemPrompt: systemPrompt,
+                        novelContent: novelContent,
+                        temperature: params.temperature,
+                        max_tokens: params.max_tokens
+                    });
+                    
+                    clearCountdown(resultDiv);
+                    const analysisResult = parseAIResponse(analysisText);
+                    
+                    // 显示预览结果
+                    displayWorldbuildingResult(analysisResult);
+                    
+                    // 添加确认按钮
+                    const confirmBtn = document.createElement('button');
+                    confirmBtn.className = 'btn btn-success';
+                    confirmBtn.style.cssText = 'margin-top: 15px; margin-right: 10px;';
+                    confirmBtn.textContent = '✅ 确认并保存';
+                    
+                    const cancelBtn = document.createElement('button');
+                    cancelBtn.className = 'btn btn-secondary';
+                    cancelBtn.style.cssText = 'margin-top: 15px;';
+                    cancelBtn.textContent = '❌ 重新提取';
+                    
+                    const btnContainer = document.createElement('div');
+                    btnContainer.appendChild(confirmBtn);
+                    btnContainer.appendChild(cancelBtn);
+                    resultDiv.appendChild(btnContainer);
+                    
+                    confirmBtn.onclick = async () => {
+                        confirmBtn.disabled = true;
+                        confirmBtn.textContent = '保存中...';
+                        
+                        const saveResult = await saveAnalysisResult('worldbuilding', analysisResult);
+                        
+                        if (saveResult.success) {
+                            analysisProgress.worldbuilding = true;
+                            btnContainer.remove();
+                            
+                            const saveIndicator = document.createElement('div');
+                            saveIndicator.className = 'alert alert-success';
+                            saveIndicator.style.cssText = 'margin-top: 10px; padding: 8px 12px; font-size: 13px;';
+                            saveIndicator.innerHTML = '✅ 世界观数据已保存到数据库';
+                            resultDiv.appendChild(saveIndicator);
+                            
+                            btn.textContent = '重新提取';
+                            updateCompletionStatus();
+                        } else {
+                            alert('保存失败，请重试');
+                            confirmBtn.disabled = false;
+                            confirmBtn.textContent = '✅ 确认并保存';
+                        }
+                    };
+                    
+                    cancelBtn.onclick = () => {
+                        resultDiv.innerHTML = '<div class="alert alert-info">已取消，可重新提取</div>';
+                        btn.textContent = '开始提取';
+                    };
+                    
+                    btn.textContent = '重新提取';
+                } catch (error) {
+                    clearCountdown(resultDiv);
+                    console.error('Error:', error);
+                    resultDiv.innerHTML = `<div class="alert alert-warning">提取失败: ${error.message}</div>`;
+                    btn.textContent = '重试';
+                } finally {
+                    btn.disabled = false;
+                }
+            }, {
+                systemPrompt: systemPrompt,
+                novelContent: novelContent,
+                temperature: 0.7,
+                max_tokens: 2000
+            });
+        }
+
+        // 开始风格提取
+        async function startStyleAnalysis() {
+            if (!currentAIService) {
+                alert('请先选择并配置 AI 服务');
+                return;
+            }
+            
+            // 固定的系统提示词（不可编辑）
+            const systemPrompt = `你是一位专业的艺术风格分析专家，擅长从文学作品中提取艺术风格和情感基调。请分析小说的艺术特征，提取以下风格要素：
+
+1. **画面色调**：分析作品的色彩倾向、视觉风格、光影特点、美术方向
+2. **音乐风格**：推荐适合的配乐类型、音乐情绪、乐器选择、声音设计
+3. **叙事节奏**：评估故事的快慢节奏、情节密度、张弛有度的处理
+4. **情感基调**：识别作品的整体情感氛围（温暖/冷酷、明亮/黑暗、轻松/沉重等）
+
+请直接返回纯JSON格式（不要使用Markdown代码块包裹），格式如下：
+{
+  "color_tone": "画面色调的详细描述",
+  "music_style": "音乐风格的详细描述",
+  "pacing": "叙事节奏的详细描述",
+  "emotional_tone": "情感基调的详细描述"
+}`;
+            
+            // 小说内容（变量部分）
+            const novelContent = `小说标题：${novelData?.title || '未命名'}
+
+小说内容：
+${(novelData?.content || novelData?.description || '暂无内容').substring(0, 3000)}...`;
+
+            showAIParamsDialog(async (params) => {
+                const btn = document.getElementById('styleBtn');
+                const resultDiv = document.getElementById('styleResult');
+                
+                btn.disabled = true;
+                btn.textContent = '提取中...';
+                
+                const estimatedTime = estimateAIProcessingTime(novelContent, systemPrompt);
+                showLoadingWithEstimate(resultDiv, '正在提取艺术风格...', estimatedTime);
+
+                try {
+                    const analysisText = await callAIService(novelContent, 'style', {
+                        systemPrompt: systemPrompt,
+                        novelContent: novelContent,
+                        temperature: params.temperature,
+                        max_tokens: params.max_tokens
+                    });
+                    
+                    clearCountdown(resultDiv);
+                    const analysisResult = parseAIResponse(analysisText);
+                    
+                    // 显示预览结果
+                    displayStyleResult(analysisResult);
+                    
+                    // 添加确认按钮
+                    const confirmBtn = document.createElement('button');
+                    confirmBtn.className = 'btn btn-success';
+                    confirmBtn.style.cssText = 'margin-top: 15px; margin-right: 10px;';
+                    confirmBtn.textContent = '✅ 确认并保存';
+                    
+                    const cancelBtn = document.createElement('button');
+                    cancelBtn.className = 'btn btn-secondary';
+                    cancelBtn.style.cssText = 'margin-top: 15px;';
+                    cancelBtn.textContent = '❌ 重新提取';
+                    
+                    const btnContainer = document.createElement('div');
+                    btnContainer.appendChild(confirmBtn);
+                    btnContainer.appendChild(cancelBtn);
+                    resultDiv.appendChild(btnContainer);
+                    
+                    confirmBtn.onclick = async () => {
+                        confirmBtn.disabled = true;
+                        confirmBtn.textContent = '保存中...';
+                        
+                        const saveResult = await saveAnalysisResult('style', analysisResult);
+                        
+                        if (saveResult.success) {
+                            analysisProgress.style = true;
+                            btnContainer.remove();
+                            
+                            const saveIndicator = document.createElement('div');
+                            saveIndicator.className = 'alert alert-success';
+                            saveIndicator.style.cssText = 'margin-top: 10px; padding: 8px 12px; font-size: 13px;';
+                            saveIndicator.innerHTML = '✅ 艺术风格数据已保存到数据库';
+                            resultDiv.appendChild(saveIndicator);
+                            
+                            btn.textContent = '重新提取';
+                            updateCompletionStatus();
+                        } else {
+                            alert('保存失败，请重试');
+                            confirmBtn.disabled = false;
+                            confirmBtn.textContent = '✅ 确认并保存';
+                        }
+                    };
+                    
+                    cancelBtn.onclick = () => {
+                        resultDiv.innerHTML = '<div class="alert alert-info">已取消，可重新提取</div>';
+                        btn.textContent = '开始提取';
+                    };
+                    
+                    btn.textContent = '重新提取';
+                } catch (error) {
+                    clearCountdown(resultDiv);
+                    console.error('Error:', error);
+                    resultDiv.innerHTML = `<div class="alert alert-warning">提取失败: ${error.message}</div>`;
+                    btn.textContent = '重试';
+                } finally {
+                    btn.disabled = false;
+                }
+            }, {
+                systemPrompt: systemPrompt,
+                novelContent: novelContent,
+                temperature: 0.7,
+                max_tokens: 2000
+            });
+        }
+
+        // 开始剧情提取
+        async function startPlotAnalysis() {
+            if (!currentAIService) {
+                alert('请先选择并配置 AI 服务');
+                return;
+            }
+            
+            // 固定的系统提示词（不可编辑）
+            const systemPrompt = `你是一位专业的剧情结构分析专家，擅长梳理复杂的故事线索和情节发展。请分析小说的剧情架构，提取以下结构要素：
+
+1. **主线剧情**：概括核心故事线，包括起因、发展、高潮、结局的主要脉络
+2. **重要支线剧情**：识别对主线有重要影响的次要故事线，每条支线用简短段落描述
+3. **关键转折点**：标识故事发展中的重要转折、情节逆转、危机时刻等
+
+请直接返回纯JSON格式（不要使用Markdown代码块包裹），格式如下：
+{
+  "main_plot": "主线剧情的完整概述（字符串）",
+  "subplots": ["支线1描述", "支线2描述", "支线3描述"],
+  "turning_points": ["转折点1描述", "转折点2描述", "转折点3描述"]
+}`;
+            
+            // 小说内容（变量部分）
+            const novelContent = `小说标题：${novelData?.title || '未命名'}
+
+小说内容：
+${(novelData?.content || novelData?.description || '暂无内容').substring(0, 3000)}...`;
+
+            showAIParamsDialog(async (params) => {
+                const btn = document.getElementById('plotBtn');
+                const resultDiv = document.getElementById('plotResult');
+                
+                btn.disabled = true;
+                btn.textContent = '提取中...';
+                
+                const estimatedTime = estimateAIProcessingTime(novelContent, systemPrompt);
+                showLoadingWithEstimate(resultDiv, '正在提取主支线剧情...', estimatedTime);
+
+                try {
+                    const analysisText = await callAIService(novelContent, 'plot', {
+                        systemPrompt: systemPrompt,
+                        novelContent: novelContent,
+                        temperature: params.temperature,
+                        max_tokens: params.max_tokens
+                    });
+                    
+                    clearCountdown(resultDiv);
+                    const analysisResult = parseAIResponse(analysisText);
+                    
+                    // 显示预览结果
+                    displayPlotResult(analysisResult);
+                    
+                    // 添加确认按钮
+                    const confirmBtn = document.createElement('button');
+                    confirmBtn.className = 'btn btn-success';
+                    confirmBtn.style.cssText = 'margin-top: 15px; margin-right: 10px;';
+                    confirmBtn.textContent = '✅ 确认并保存';
+                    
+                    const cancelBtn = document.createElement('button');
+                    cancelBtn.className = 'btn btn-secondary';
+                    cancelBtn.style.cssText = 'margin-top: 15px;';
+                    cancelBtn.textContent = '❌ 重新提取';
+                    
+                    const btnContainer = document.createElement('div');
+                    btnContainer.appendChild(confirmBtn);
+                    btnContainer.appendChild(cancelBtn);
+                    resultDiv.appendChild(btnContainer);
+                    
+                    confirmBtn.onclick = async () => {
+                        confirmBtn.disabled = true;
+                        confirmBtn.textContent = '保存中...';
+                        
+                        const saveResult = await saveAnalysisResult('plot', analysisResult);
+                        
+                        if (saveResult.success) {
+                            analysisProgress.plot = true;
+                            btnContainer.remove();
+                            
+                            const saveIndicator = document.createElement('div');
+                            saveIndicator.className = 'alert alert-success';
+                            saveIndicator.style.cssText = 'margin-top: 10px; padding: 8px 12px; font-size: 13px;';
+                            saveIndicator.innerHTML = '✅ 剧情结构数据已保存到数据库';
+                            resultDiv.appendChild(saveIndicator);
+                            
+                            btn.textContent = '重新提取';
+                            updateCompletionStatus();
+                        } else {
+                            alert('保存失败，请重试');
+                            confirmBtn.disabled = false;
+                            confirmBtn.textContent = '✅ 确认并保存';
+                        }
+                    };
+                    
+                    cancelBtn.onclick = () => {
+                        resultDiv.innerHTML = '<div class="alert alert-info">已取消，可重新提取</div>';
+                        btn.textContent = '开始提取';
+                    };
+                    
+                    btn.textContent = '重新提取';
+                } catch (error) {
+                    clearCountdown(resultDiv);
+                    console.error('Error:', error);
+                    resultDiv.innerHTML = `<div class="alert alert-warning">提取失败: ${error.message}</div>`;
+                    btn.textContent = '重试';
+                } finally {
+                    btn.disabled = false;
+                }
+            }, {
+                systemPrompt: systemPrompt,
+                novelContent: novelContent,
+                temperature: 0.7,
+                max_tokens: 2000
+            });
+        }
+
+        // 显示改编分析结果
+        function displayAdaptationResult(result) {
+            const resultDiv = document.getElementById('adaptationResult');
+            const data = typeof result === 'string' ? JSON.parse(result) : result;
+            
+            resultDiv.innerHTML = `
+                <div class="analysis-result">
+                    <div class="result-section">
+                        <div class="result-label">适配度评分</div>
+                        <div class="result-content">${data.score || '未评分'}/10</div>
+                    </div>
+                    <div class="result-section">
+                        <div class="result-label">视觉化潜力</div>
+                        <div class="result-content">${data.visual_potential || '分析中...'}</div>
+                    </div>
+                    <div class="result-section">
+                        <div class="result-label">改编建议</div>
+                        <div class="result-content">${data.suggestions || '暂无建议'}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 显示世界观提取结果
+        function displayWorldbuildingResult(result) {
+            const resultDiv = document.getElementById('worldbuildingResult');
+            const data = typeof result === 'string' ? JSON.parse(result) : result;
+            
+            resultDiv.innerHTML = `
+                <div class="analysis-result">
+                    <div class="result-section">
+                        <div class="result-label">时代背景</div>
+                        <div class="result-content">${data.era || '未提取'}</div>
+                    </div>
+                    <div class="result-section">
+                        <div class="result-label">地理环境</div>
+                        <div class="result-content">${data.geography || '未提取'}</div>
+                    </div>
+                    <div class="result-section">
+                        <div class="result-label">社会结构</div>
+                        <div class="result-content">${data.society || '未提取'}</div>
+                    </div>
+                    <div class="result-section">
+                        <div class="result-label">特殊体系</div>
+                        <div class="result-content">${data.systems || '未提取'}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 显示风格提取结果
+        function displayStyleResult(result) {
+            const resultDiv = document.getElementById('styleResult');
+            const data = typeof result === 'string' ? JSON.parse(result) : result;
+            
+            resultDiv.innerHTML = `
+                <div class="analysis-result">
+                    <div class="result-section">
+                        <div class="result-label">画面色调</div>
+                        <div class="result-content">${data.color_tone || '未提取'}</div>
+                    </div>
+                    <div class="result-section">
+                        <div class="result-label">音乐风格</div>
+                        <div class="result-content">${data.music_style || '未提取'}</div>
+                    </div>
+                    <div class="result-section">
+                        <div class="result-label">叙事节奏</div>
+                        <div class="result-content">${data.pacing || '未提取'}</div>
+                    </div>
+                    <div class="result-section">
+                        <div class="result-label">情感基调</div>
+                        <div class="result-content">${data.emotional_tone || '未提取'}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 显示剧情提取结果
+        function displayPlotResult(result) {
+            const resultDiv = document.getElementById('plotResult');
+            const data = typeof result === 'string' ? JSON.parse(result) : result;
+            
+            resultDiv.innerHTML = `
+                <div class="analysis-result">
+                    <div class="result-section">
+                        <div class="result-label">主线剧情</div>
+                        <div class="result-content">${data.main_plot || '未提取'}</div>
+                    </div>
+                    <div class="result-section">
+                        <div class="result-label">重要支线</div>
+                        <div class="result-content">${data.subplots ? data.subplots.join('\n') : '未提取'}</div>
+                    </div>
+                    <div class="result-section">
+                        <div class="result-label">关键转折点</div>
+                        <div class="result-content">${data.turning_points ? data.turning_points.join('\n') : '未提取'}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 更新完成状态
+        function updateCompletionStatus() {
+            const allComplete = Object.values(analysisProgress).every(v => v === true);
+            const completionCard = document.getElementById('completionCard');
+            
+            if (allComplete) {
+                completionCard.style.display = 'block';
+            } else {
+                completionCard.style.display = 'none';
+            }
+        }
+
+        // 导航函数
+        function navigateToStep(stepNumber) {
+            if (stepNumber === 2) {
+                window.location.href = `project-asset-extraction.html?novelId=${novelId}`;
+            } else if (stepNumber === 3) {
+                window.location.href = `project-episode-breakdown.html?novelId=${novelId}`;
+            }
+        }
+
+        // 返回改编页面
+        function goBackToAdaptation() {
+            if (novelId) {
+                window.location.href = `project-novel-upload.html?id=${novelId}`;
+            } else {
+                alert('项目ID不存在，无法返回');
+            }
+        }
+
+        /**
+         * 保存分析结果到后端
+         */
+        async function saveAnalysisResult(analysisType, result) {
+            try {
+                const updateData = {};
+                
+                switch(analysisType) {
+                    case 'adaptation':
+                        updateData.adaptation_analysis = typeof result === 'string' ? result : JSON.stringify(result);
+                        break;
+                    case 'worldbuilding':
+                        updateData.worldbuilding_data = typeof result === 'string' ? result : JSON.stringify(result);
+                        break;
+                    case 'style':
+                        updateData.art_style_data = typeof result === 'string' ? result : JSON.stringify(result);
+                        break;
+                    case 'plot':
+                        updateData.plot_summary_data = typeof result === 'string' ? result : JSON.stringify(result);
+                        break;
+                }
+                
+                const response = await fetch(`/api/novels/${novelId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(updateData)
+                });
+                
+                if (!response.ok) {
+                    console.warn(`保存分析结果失败: ${response.status}`);
+                    return { success: false, message: '保存失败' };
+                }
+                
+                console.log(`✅ ${analysisType} 分析结果已保存`);
+                return { success: true, message: '已保存' };
+            } catch (error) {
+                console.warn(`保存分析结果异常:`, error);
+                return { success: false, message: '保存异常' };
+            }
+        }
+
+        // ======================== AI服务配置函数 ========================
+
+        /**
+         * 从后端加载已保存的 API 配置列表
+         */
+        async function loadSavedAPIConfigs() {
+            try {
+                // 查询已保存的、用于文本生成的 API 配置
+                const response = await fetch('/api/configs?apiType=text2text');
+                
+                if (!response.ok) {
+                    console.warn('加载 API 配置失败:', response.status);
+                    return;
+                }
+                
+                const configs = await response.json();
+                console.log('已加载的 API 配置列表:', configs);
+                
+                // 获取下拉框
+                const select = document.getElementById('aiServiceSelect');
+                
+                // 清空除了占位符之外的选项
+                while (select.options.length > 1) {
+                    select.remove(1);
+                }
+                
+                // 为每个已保存的配置添加选项
+                if (Array.isArray(configs)) {
+                    configs.forEach(config => {
+                        const option = document.createElement('option');
+                        option.value = config.id;  // 使用配置 ID 作为值
+                        option.textContent = `${config.name} (${config.modelType})`;
+                        option.dataset.configId = config.id;
+                        option.dataset.configData = JSON.stringify(config);  // 保存完整配置
+                        select.appendChild(option);
+                    });
+                    
+                    console.log(`✅ 已添加 ${configs.length} 个 API 配置选项`);
+                } else if (typeof configs === 'object' && configs !== null) {
+                    // 如果返回的是对象形式（可能是 { id: config } 格式）
+                    Object.entries(configs).forEach(([id, config]) => {
+                        const option = document.createElement('option');
+                        option.value = id;
+                        option.textContent = `${config.name || id} (${config.modelType || '未知'})`;
+                        option.dataset.configId = id;
+                        option.dataset.configData = JSON.stringify(config);
+                        select.appendChild(option);
+                    });
+                }
+            } catch (error) {
+                console.error('加载 API 配置出错:', error);
+            }
+        }
+
+        /**
+         * AI服务选择改变处理
+         */
+        async function onAIServiceChange() {
+            const select = document.getElementById('aiServiceSelect');
+            const selectedOption = select.options[select.selectedIndex];
+            
+            if (!selectedOption.value) {
+                updateAIStatus(false, '未选择服务');
+                currentAIService = null;
+                aiConfig = null;
+                return;
+            }
+            
+            try {
+                // 从 option 的 data 属性中获取完整的配置信息
+                const configData = selectedOption.dataset.configData;
+                
+                if (configData) {
+                    aiConfig = JSON.parse(configData);
+                    currentAIService = selectedOption.value;  // 保存配置 ID
+                    
+                    // 隐藏状态显示，只在控制台记录
+                    // updateAIStatus(true, `已选择: ${selectedOption.textContent}`);
+                    updateAIStatus(true, '就绪');
+                    
+                    console.log('✅ 已加载 API 配置:', {
+                        configId: currentAIService,
+                        modelType: aiConfig.modelType,
+                        name: aiConfig.name
+                    });
+                } else {
+                    updateAIStatus(false, '配置数据缺失');
+                    currentAIService = null;
+                    aiConfig = null;
+                }
+            } catch (error) {
+                console.error('解析配置错误:', error);
+                updateAIStatus(false, '配置格式错误');
+                currentAIService = null;
+                aiConfig = null;
+            }
+        }
+
+        /**
+         * 更新 AI 状态显示
+         */
+        function updateAIStatus(isConnected, message) {
+            const statusEl = document.getElementById('aiStatus');
+            statusEl.textContent = message;
+            statusEl.classList.remove('connected', 'disconnected');
+            statusEl.classList.add(isConnected ? 'connected' : 'disconnected');
+        }
+
+        /**
+         * 打开 AI 服务配置弹窗
+         */
+        function openAIServiceConfig() {
+            // 跳转到 API 配置页面，文本分析服务
+            window.open(`api-config.html?apiType=text2text&from=project-novel-analysis`, '_blank');
+        }
+
+        /**
+         * 测试 AI 服务连接
+         */
+        async function testAIConnection() {
+            if (!currentAIService || !aiConfig) {
+                alert('请先选择 AI 服务');
+                return;
+            }
+            
+            const statusEl = document.getElementById('aiStatus');
+            const originalText = statusEl.textContent;
+            statusEl.textContent = '正在测试中...';
+            
+            try {
+                // 构造验证请求体（与 callAIService 保持一致）
+                const requestBody = {
+                    modelType: aiConfig.modelType,
+                    apiKey: aiConfig.apiKey,
+                    endpoint: aiConfig.endpoint,
+                    model: aiConfig.modelName || aiConfig.extraConfig?.model,
+                    apiType: 'text2text'
+                };
+                
+                console.log('测试 AI 配置:', requestBody);
+                
+                // 调用后端验证接口
+                const response = await fetch('/api/adapters/validate-config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(requestBody)
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    updateAIStatus(true, `就绪`);
+                    alert('✅ AI 服务连接成功!');
+                } else {
+                    updateAIStatus(false, `连接失败`);
+                    alert(`❌ 连接失败: ${result.message || '未知错误'}`);
+                }
+            } catch (error) {
+                console.error('测试错误:', error);
+                updateAIStatus(false, '测试失败');
+                alert(`❌ 测试失败: ${error.message}`);
+            }
+        }
+
+        /**
+         * 调用 AI 服务执行文本分析
+         * @param {string} prompt - 提示词
+         * @param {string} analysisType - 分析类型
+         * @param {Object} customParams - 用户自定义参数（可选）
+         */
+        async function callAIService(prompt, analysisType, customParams = {}) {
+            if (!currentAIService || !aiConfig) {
+                throw new Error('请先配置并选择 AI 服务');
+            }
+            
+            try {
+                // 构造后端适配器期望的请求格式
+                const requestBody = {
+                    modelType: aiConfig.modelType,
+                    apiKey: aiConfig.apiKey,
+                    endpoint: aiConfig.endpoint,
+                    model: aiConfig.modelName || aiConfig.extraConfig?.model,
+                    apiType: 'text2text',
+                    userInput: {
+                        prompt: prompt,
+                        systemPrompt: customParams.systemPrompt,  // 添加系统提示词
+                        temperature: customParams.temperature || 0.7,
+                        max_tokens: customParams.max_tokens || 2000
+                    }
+                };
+                
+                console.log('调用 AI 服务:', {
+                    configId: currentAIService,
+                    modelType: aiConfig.modelType,
+                    analysisType: analysisType,
+                    hasSystemPrompt: !!customParams.systemPrompt,
+                    params: customParams,
+                    requestBody: requestBody
+                });
+                
+                const response = await fetch('/api/adapters/generate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(requestBody)
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`API 调用失败: ${response.status}`);
+                }
+                
+                const result = await response.json();
+                
+                console.log('AI 服务返回结果:', result);
+                
+                if (!result.success) {
+                    throw new Error(result.message || '未知错误');
+                }
+                
+                // 后端返回的 data 就是 AI 生成的文本内容（字符串）
+                return result.data || '';
+            } catch (error) {
+                console.error(`AI 服务错误 (${analysisType}):`, error);
+                throw error;
+            }
+        }
+
+        /**
+         * 解析 AI 响应结果
+         */
+        function parseAIResponse(text) {
+            try {
+                // 处理 Markdown 格式的 JSON（包裹在 ```json ``` 中）
+                let cleanText = text.trim();
+                
+                // 移除 Markdown 代码块标记
+                if (cleanText.startsWith('```json')) {
+                    cleanText = cleanText.replace(/^```json\s*/, '').replace(/\s*```$/, '');
+                } else if (cleanText.startsWith('```')) {
+                    cleanText = cleanText.replace(/^```\s*/, '').replace(/\s*```$/, '');
+                }
+                
+                // 尝试解析 JSON
+                const parsed = JSON.parse(cleanText);
+                console.log('✅ 成功解析 AI 返回的 JSON:', parsed);
+                return parsed;
+            } catch (e) {
+                console.warn('⚠️ JSON 解析失败，作为文本处理:', e.message);
+                console.log('原始文本:', text);
+                // 如果不是有效的 JSON，则作为文本处理
+                return { 
+                    analysis: text,
+                    raw_text: text
+                };
+            }
+        }
+    </script>
+</body>
+</html>

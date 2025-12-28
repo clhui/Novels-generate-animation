@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>角色设计 - 小说生成动画片</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .workspace {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* 侧边步骤导航 */
+        .steps-sidebar {
+            width: 280px;
+            background: white;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            padding: 30px 20px;
+        }
+
+        .project-info {
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .project-title {
+            font-size: 1.3rem;
+            color: #333;
+            font-weight: 600;
+            margin-bottom: 10px;
+            word-break: break-word;
+        }
+
+        .back-link {
+            color: #667eea;
+            text-decoration: none;
+            font-size: 0.9rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .back-link:hover {
+            text-decoration: underline;
+        }
+
+        .steps-list {
+            list-style: none;
+        }
+
+        .step-item {
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-left: 4px solid transparent;
+        }
+
+        .step-item:hover {
+            background: #f8f9fa;
+        }
+
+        .step-item.active {
+            background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
+            border-left-color: #667eea;
+        }
+
+        .step-item.completed {
+            color: #28a745;
+        }
+
+        .step-number {
+            font-size: 0.85rem;
+            color: #999;
+            margin-bottom: 5px;
+        }
+
+        .step-name {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        /* 主内容区 */
+        .main-content {
+            flex: 1;
+            padding: 40px;
+            overflow-y: auto;
+        }
+
+        .content-container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .page-header {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .page-title {
+            font-size: 2rem;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .page-description {
+            color: #666;
+            font-size: 1rem;
+            line-height: 1.6;
+        }
+
+        /* 内容卡片 */
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 25px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .card-title {
+            font-size: 1.3rem;
+            color: #333;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        /* 角色列表 */
+        .characters-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 25px;
+        }
+
+        .character-card {
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .character-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+        }
+
+        .character-image {
+            width: 100%;
+            height: 300px;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #999;
+            font-size: 0.9rem;
+            position: relative;
+        }
+
+        .character-image img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .generate-btn-overlay {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .character-card:hover .generate-btn-overlay {
+            opacity: 1;
+        }
+
+        .character-info {
+            padding: 20px;
+        }
+
+        .character-name {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .character-importance {
+            display: inline-block;
+            padding: 5px 12px;
+            background: #667eea;
+            color: white;
+            border-radius: 15px;
+            font-size: 0.85rem;
+            margin-bottom: 10px;
+        }
+
+        .character-description {
+            color: #666;
+            font-size: 0.95rem;
+            line-height: 1.6;
+            margin-bottom: 15px;
+        }
+
+        .character-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+            flex: 1;
+            text-align: center;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: white;
+            color: #667eea;
+            border: 2px solid #667eea;
+        }
+
+        .btn-secondary:hover {
+            background: #f0f4ff;
+        }
+
+        .btn-danger {
+            background: #f44336;
+            color: white;
+            border: none;
+        }
+
+        .btn-danger:hover {
+            background: #d32f2f;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .btn-full {
+            width: 100%;
+        }
+
+        /* 加载状态 */
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #667eea;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* 错误提示 */
+        .error-message {
+            background: #fee;
+            color: #c33;
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid #c33;
+            display: none;
+        }
+
+        .error-message.show {
+            display: block;
+        }
+
+        /* 成功提示 */
+        .success-message {
+            background: #e8f5e9;
+            color: #2e7d32;
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid #4caf50;
+            display: none;
+        }
+
+        .success-message.show {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="workspace">
+        <!-- 侧边步骤导航 -->
+        <div class="steps-sidebar">
+            <div class="project-info">
+                <h2 class="project-title" id="projectTitle">加载中...</h2>
+                <a href="projects.html" class="back-link">← 返回项目列表</a>
+            </div>
+
+            <ul class="steps-list">
+                <li class="step-item completed" data-step="1">
+                    <div class="step-number">步骤 1</div>
+                    <div class="step-name">小说上传</div>
+                </li>
+                <li class="step-item completed" data-step="2">
+                    <div class="step-number">步骤 2</div>
+                    <div class="step-name">小说分析</div>
+                </li>
+                <li class="step-item active" data-step="3">
+                    <div class="step-number">步骤 3</div>
+                    <div class="step-name">角色设计</div>
+                </li>
+                <li class="step-item" data-step="4">
+                    <div class="step-number">步骤 4</div>
+                    <div class="step-name">场景设计</div>
+                </li>
+                <li class="step-item" data-step="5">
+                    <div class="step-number">步骤 5</div>
+                    <div class="step-name">分镜头设计</div>
+                </li>
+                <li class="step-item" data-step="6">
+                    <div class="step-number">步骤 6</div>
+                    <div class="step-name">动画生成</div>
+                </li>
+                <li class="step-item" data-step="7">
+                    <div class="step-number">步骤 7</div>
+                    <div class="step-name">配音与导出</div>
+                </li>
+            </ul>
+        </div>
+
+        <!-- 主内容区 -->
+        <div class="main-content">
+            <div class="content-container">
+                <!-- 页面标题 -->
+                <div class="page-header">
+                    <h1 class="page-title">👥 角色设计</h1>
+                    <p class="page-description">
+                        基于小说分析结果，为每个主要角色生成形象图。您可以选择预生成的角色图，也可以自定义角色描述。
+                    </p>
+                </div>
+
+                <!-- 错误提示 -->
+                <div class="error-message" id="errorMessage"></div>
+
+                <!-- 成功提示 -->
+                <div class="success-message" id="successMessage"></div>
+
+                <!-- AI提取角色 -->
+                <div class="card">
+                    <h2 class="card-title">🤖 AI智能提取</h2>
+                    <p style="color: #666; margin-bottom: 15px;">从整个小说中自动提取所有核心角色（排除路人），系统会分析角色的重要性、性格和作用。</p>
+                    <button class="btn btn-primary" id="extractCharactersBtn" onclick="extractCharactersByAI()" style="width: 100%; margin-bottom: 20px;">
+                        🤖 AI一键提取角色
+                    </button>
+                    <div id="extractProgress" style="display: none; margin-bottom: 15px;">
+                        <div class="loading">
+                            <div class="spinner" style="width: 30px; height: 30px; margin-bottom: 10px;"></div>
+                            <p id="progressText">正在分析小说...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 角色列表 -->
+                <div class="card">
+                    <h2 class="card-title">🎨 角色列表</h2>
+                    <div class="characters-list" id="charactersList">
+                        <div class="loading">
+                            <div class="spinner"></div>
+                            <p>加载角色信息中...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 下一步按钮 -->
+                <div class="card">
+                    <div class="btn-group">
+                        <button class="btn btn-primary btn-full" onclick="nextStep()">
+                            下一步：场景设计 →
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 从URL获取项目ID
+        const urlParams = new URLSearchParams(window.location.search);
+        const projectId = urlParams.get('id');
+
+        if (!projectId) {
+            showError('未指定项目ID');
+            setTimeout(() => {
+                window.location.href = 'projects.html';
+            }, 2000);
+        }
+
+        let currentNovel = null;
+        let currentCharacters = [];
+
+        // 页面加载时获取项目信息
+        async function loadProject() {
+            try {
+                const response = await fetch(`/api/novels/${projectId}`);
+                if (!response.ok) throw new Error('加载项目失败');
+                
+                currentNovel = await response.json();
+                
+                // 更新页面标题
+                document.getElementById('projectTitle').textContent = '《' + currentNovel.title + '》';
+                
+                // 加载角色列表
+                await loadCharacters();
+                
+            } catch (error) {
+                console.error('加载项目失败:', error);
+                showError('加载项目失败: ' + error.message);
+            }
+        }
+
+        // 加载角色列表
+        async function loadCharacters() {
+            try {
+                const response = await fetch(`/api/novels/${projectId}/characters`);
+                if (!response.ok) throw new Error('加载角色失败');
+                
+                const data = await response.json();
+                currentCharacters = data.characters || [];
+                
+                if (currentCharacters.length === 0) {
+                    // 从分析结果获取角色
+                    const analysisResponse = await fetch(`/api/novels/${projectId}/analysis`);
+                    const analysis = await analysisResponse.json();
+                    currentCharacters = analysis.characters || [];
+                }
+                
+                renderCharacters();
+                
+            } catch (error) {
+                console.error('加载角色失败:', error);
+                showError('加载角色失败: ' + error.message);
+            }
+        }
+
+        // 🤖 AI 一键提取角色
+        async function extractCharactersByAI() {
+            if (!currentNovel || !currentNovel.content) {
+                showError('请先上传小说内容');
+                return;
+            }
+
+            const btn = document.getElementById('extractCharactersBtn');
+            const progressDiv = document.getElementById('extractProgress');
+            const progressText = document.getElementById('progressText');
+            
+            btn.disabled = true;
+            btn.textContent = '提取中...';
+            progressDiv.style.display = 'block';
+            
+            try {
+                progressText.textContent = '正在分析小说内容，提取核心角色...';
+                
+                const response = await fetch('/api/adapters/call-ai-service', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        modelType: 'DeepSeek',
+                        apiType: 'text2text',
+                        content: currentNovel.content,
+                        systemPrompt: `你是一个专业的文学分析师。请从以下小说内容中提取所有核心角色。
+
+要求：
+1. 只提取真实的角色，排除路人、配角群体等
+2. 只提取在故事中有实际作用的核心角色
+3. 对每个角色评估重要性（1-5星，5星最重要）
+4. 提供简洁的角色描述（性格、作用、特点等）
+5. 按重要性从高到低排列
+
+请返回JSON格式：
+{
+  "characters": [
+    {
+      "name": "角色名字",
+      "importance": 5,
+      "description": "角色描述",
+      "role": "角色类型（主角/配角/反派等）"
+    }
+  ]
+}`,
+                        temperature: 0.7,
+                        max_tokens: 2000
+                    })
+                });
+                
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.message || '提取失败');
+                }
+                
+                const result = await response.json();
+                progressText.textContent = '正在解析 AI 响应...';
+                
+                // 解析 AI 返回的 JSON
+                let extractedData;
+                const content = result.content || result.data || '';
+                
+                // 尝试从 Markdown 代码块中提取 JSON
+                let jsonStr = content;
+                const jsonMatch = content.match(/```(?:json)?\s*([\s\S]*?)```/);
+                if (jsonMatch) {
+                    jsonStr = jsonMatch[1];
+                }
+                
+                try {
+                    extractedData = JSON.parse(jsonStr);
+                } catch (e) {
+                    console.error('JSON 解析失败:', e);
+                    throw new Error('AI 返回数据格式不正确');
+                }
+                
+                if (!extractedData.characters || !Array.isArray(extractedData.characters)) {
+                    throw new Error('AI \u8fd4\u56de\u7684\u6570\u636e\u683c\u5f0f\u4e0d\u7b26\u5408\u9884\u671f');
+                }
+                                
+                // \u663e\u793a\u786e\u8ba4\u5f39\u7a97
+                progressDiv.style.display = 'none';
+                const confirmed = await showExtractedCharactersConfirm(extractedData.characters);
+                                
+                if (confirmed) {
+                    // \u5f39\u7a97\u4e2d\u5df2\u7ecf\u4fdd\u5b58\u4e86\uff0c\u8fd9\u4e2a\u4e0d\u9700\u8981\u7b80\u5206\u4e86
+                    showSuccess(`\u2705 \u6210\u529f\u4fdd\u5b58 ${extractedData.characters.length} \u4e2a\u6838\u5fc3\u89d2\u8272\uff01`);
+                }
+                
+            } catch (error) {
+                console.error('AI 提取失败:', error);
+                progressDiv.style.display = 'none';
+                showError('AI 提取失败: ' + error.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '🤖 AI一键提取角色';
+            }
+        }
+
+        // 渲染角色卡片
+        function renderCharacters() {
+            const charactersList = document.getElementById('charactersList');
+            
+            if (currentCharacters.length === 0) {
+                charactersList.innerHTML = '<p style="grid-column: 1/-1; text-align: center; padding: 40px; color: #999;">暂无角色数据，请先完成小说分析</p>';
+                return;
+            }
+            
+            charactersList.innerHTML = currentCharacters.map((character, index) => `
+                <div class="character-card">
+                    <div class="character-image">
+                        ${character.imageUrl ? `<img src="${character.imageUrl}" alt="${character.name}">` : '待生成角色形象'}
+                        <div class="generate-btn-overlay">
+                            <button class="btn btn-primary" onclick="generateCharacterImage(${index})">
+                                🎨 生成图像
+                            </button>
+                        </div>
+                    </div>
+                    <div class="character-info">
+                        <div class="character-name">${character.name}</div>
+                        <div class="character-importance">重要性: ${'★'.repeat(character.importance || 3)}</div>
+                        <div class="character-description">${character.description}</div>
+                        <div class="character-actions">
+                            <button class="btn btn-primary" onclick="viewCharacterDetail(${index})">👁️ 详情</button>
+                            <button class="btn btn-secondary" onclick="editCharacter(${index})">编辑</button>
+                            <button class="btn btn-danger" onclick="deleteCharacterByIndex(${index}, '${character.name.replace(/'/g, "\\'")}')">🗑️ 删除</button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // 生成角色图像
+        async function generateCharacterImage(index) {
+            const character = currentCharacters[index];
+            
+            try {
+                console.log('🎨 开始生成角色图像...');
+                
+                const response = await fetch(`/api/novels/${projectId}/characters/generate`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        characterId: character.id || index,
+                        characterName: character.name,
+                        description: character.description
+                    })
+                });
+                
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.message);
+                }
+                
+                // 获取图像blob
+                const imageBlob = await response.blob();
+                const imageUrl = URL.createObjectURL(imageBlob);
+                
+                // 更新角色数据
+                currentCharacters[index].imageUrl = imageUrl;
+                renderCharacters();
+                
+                showSuccess('角色图像生成成功！');
+                
+            } catch (error) {
+                console.error('生成失败:', error);
+                showError('生成角色图像失败: ' + error.message);
+            }
+        }
+
+        // 查看角色详情
+        function viewCharacterDetail(index) {
+            const character = currentCharacters[index];
+            // 保存角色数据到 localStorage，供详情页使用
+            const storageKey = `character_${index}`;
+            localStorage.setItem(storageKey, JSON.stringify(character));
+            
+            // 跳转到角色详情页
+            window.location.href = `character-detail.html?projectId=${projectId}&index=${index}`;
+        }
+
+        // 编辑角色
+        function editCharacter(index) {
+            const character = currentCharacters[index];
+            const newDescription = prompt('编辑角色描述:', character.description);
+            
+            if (newDescription !== null && newDescription !== character.description) {
+                character.description = newDescription;
+                renderCharacters();
+                showSuccess('角色信息已更新');
+            }
+        }
+
+        // 删除角色
+        function deleteCharacterByIndex(index, characterName) {
+            if (!confirm(`确定要删除角色"${characterName}"吗？\n此操作不可撤销。`)) {
+                return;
+            }
+            
+            // 从数组中移除
+            currentCharacters.splice(index, 1);
+            renderCharacters();
+            showSuccess('✅ 角色删除成功');
+        }
+
+        // 保存角色数据
+        async function saveCharacters() {
+            try {
+                const response = await fetch(`/api/novels/${projectId}/characters`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ characters: currentCharacters })
+                });
+                
+                if (!response.ok) throw new Error('保存失败');
+                
+                const result = await response.json();
+                showSuccess('角色数据已保存');
+                return true;
+                
+            } catch (error) {
+                console.error('保存失败:', error);
+                showError('保存角色数据失败: ' + error.message);
+                return false;
+            }
+        }
+
+        // 下一步
+        async function nextStep() {
+            try {
+                // 保存角色数据
+                const saved = await saveCharacters();
+                if (!saved) return;
+                
+                // 更新项目步骤
+                await fetch(`/api/novels/${projectId}/step`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ step: 4 })
+                });
+                
+                // 跳转到场景设计页面
+                window.location.href = `project-scene.html?id=${projectId}`;
+            } catch (error) {
+                console.error('更新步骤失败:', error);
+                showError('更新步骤失败，但您可以继续操作');
+            }
+        }
+
+        // 显示提取的角色确认弹窗
+        async function showExtractedCharactersConfirm(characters) {
+            return new Promise((resolve) => {
+                // 创建模态框
+                const modal = document.createElement('div');
+                modal.style.cssText = `
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    width: 100%;
+                    height: 100%;
+                    background: rgba(0,0,0,0.5);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    z-index: 2000;
+                `;
+                
+                // 模态框内容
+                const content = document.createElement('div');
+                content.style.cssText = `
+                    background: white;
+                    border-radius: 15px;
+                    padding: 30px;
+                    max-width: 600px;
+                    max-height: 80vh;
+                    overflow-y: auto;
+                    width: 90%;
+                    box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+                `;
+                
+                // 标题
+                const title = document.createElement('h2');
+                title.textContent = `📋 AI 提取完成 - ${characters.length} 个角色`;
+                title.style.cssText = 'color: #333; margin-bottom: 20px; font-size: 1.3rem;';
+                content.appendChild(title);
+                
+                // 描述
+                const desc = document.createElement('p');
+                desc.textContent = '以下是 AI 提取的核心角色，请仔细查看并确认。一旦确认，这些角色不会再作为一个需要提取的整体数据版本。';
+                desc.style.cssText = 'color: #666; margin-bottom: 20px; line-height: 1.6;';
+                content.appendChild(desc);
+                
+                // 角色列表
+                const listContainer = document.createElement('div');
+                listContainer.style.cssText = 'margin-bottom: 20px; border: 1px solid #e0e0e0; border-radius: 8px; max-height: 400px; overflow-y: auto;';
+                
+                characters.forEach((char, index) => {
+                    const item = document.createElement('div');
+                    item.style.cssText = `
+                        padding: 15px;
+                        border-bottom: 1px solid #f0f0f0;
+                        display: flex;
+                        gap: 15px;
+                        align-items: flex-start;
+                    `;
+                    if (index === characters.length - 1) {
+                        item.style.borderBottom = 'none';
+                    }
+                    
+                    const number = document.createElement('div');
+                    number.textContent = (index + 1) + '.';
+                    number.style.cssText = 'font-weight: bold; color: #667eea; min-width: 30px;';
+                    
+                    const info = document.createElement('div');
+                    info.style.cssText = 'flex: 1;';
+                    
+                    const name = document.createElement('div');
+                    name.textContent = char.name;
+                    name.style.cssText = 'font-weight: 600; color: #333; margin-bottom: 5px;';
+                    info.appendChild(name);
+                    
+                    const importance = document.createElement('div');
+                    importance.textContent = '⭐ ' + (char.importance || 3);
+                    importance.style.cssText = 'color: #f39c12; font-size: 0.85rem; margin-bottom: 5px;';
+                    info.appendChild(importance);
+                    
+                    const description = document.createElement('div');
+                    description.textContent = char.description || '—';
+                    description.style.cssText = 'color: #666; font-size: 0.9rem; line-height: 1.5;';
+                    info.appendChild(description);
+                    
+                    item.appendChild(number);
+                    item.appendChild(info);
+                    listContainer.appendChild(item);
+                });
+                
+                content.appendChild(listContainer);
+                
+                // 按钮容器
+                const buttonContainer = document.createElement('div');
+                buttonContainer.style.cssText = 'display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;';
+                
+                // 取消按钮
+                const cancelBtn = document.createElement('button');
+                cancelBtn.textContent = '❌ 取消';
+                cancelBtn.style.cssText = `
+                    padding: 12px 24px;
+                    border: 2px solid #ddd;
+                    background: white;
+                    color: #666;
+                    border-radius: 8px;
+                    cursor: pointer;
+                    font-weight: 600;
+                    font-size: 0.95rem;
+                `;
+                cancelBtn.onmouseover = () => cancelBtn.style.background = '#f5f5f5';
+                cancelBtn.onmouseout = () => cancelBtn.style.background = 'white';
+                cancelBtn.onclick = () => {
+                    modal.remove();
+                    resolve(false);
+                };
+                
+                // 确认按钮
+                const saveBtn = document.createElement('button');
+                saveBtn.textContent = '✅ 确认提取';
+                saveBtn.style.cssText = `
+                    padding: 12px 24px;
+                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                    color: white;
+                    border: none;
+                    border-radius: 8px;
+                    cursor: pointer;
+                    font-weight: 600;
+                    font-size: 0.95rem;
+                `;
+                saveBtn.onmouseover = () => saveBtn.style.opacity = '0.9';
+                saveBtn.onmouseout = () => saveBtn.style.opacity = '1';
+                saveBtn.onclick = async () => {
+                    saveBtn.disabled = true;
+                    saveBtn.textContent = '保存中...';
+                    
+                    try {
+                        // 立即保存到数据库
+                        const tempCharacters = characters.map((char, index) => ({
+                            id: `char_${Date.now()}_${index}`,
+                            name: char.name,
+                            importance: char.importance || 3,
+                            description: char.description || '',
+                            role: char.role || '配角',
+                            imageUrl: null
+                        }));
+                        
+                        const response = await fetch(`/api/novels/${projectId}/characters`, {
+                            method: 'PUT',
+                            headers: {
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({ characters: tempCharacters })
+                        });
+                        
+                        if (!response.ok) {
+                            throw new Error('保存失败');
+                        }
+                        
+                        // 保存成功后关闭弹窗
+                        modal.remove();
+                        await loadCharacters();  // 刷新角色列表
+                        alert('✅ 成功保存 ' + characters.length + ' 个角色！');
+                        resolve(true);
+                    } catch (error) {
+                        alert('❌ 保存失败: ' + error.message);
+                        saveBtn.disabled = false;
+                        saveBtn.textContent = '✅ 确认提取';
+                        resolve(false);
+                    }
+                };
+                
+                buttonContainer.appendChild(cancelBtn);
+                buttonContainer.appendChild(saveBtn);
+                content.appendChild(buttonContainer);
+                
+                modal.appendChild(content);
+                document.body.appendChild(modal);
+            });
+        }
+
+        // 显示错误消息
+        function showError(message) {
+            const errorEl = document.getElementById('errorMessage');
+            errorEl.textContent = message;
+            errorEl.classList.add('show');
+            
+            setTimeout(() => {
+                errorEl.classList.remove('show');
+            }, 5000);
+        }
+
+        // 显示成功消息
+        function showSuccess(message) {
+            const successEl = document.getElementById('successMessage');
+            successEl.textContent = message;
+            successEl.classList.add('show');
+            
+            setTimeout(() => {
+                successEl.classList.remove('show');
+            }, 3000);
+        }
+
+        // 页面加载时初始化
+        loadProject();
+    </script>
+</body>
+</html>

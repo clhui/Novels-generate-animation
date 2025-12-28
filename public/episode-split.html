@@ -800,7 +800,7 @@
                     }
                     
                     const novel = await response.json();
-                    document.getElementById('novelTitle').textContent = novel.title || '未命名作品';
+                    document.getElementById('novelTitle').textContent = '《' + (novel.title || '未命名作品') + '》';
                     document.getElementById('totalWords').textContent = novel.content ? novel.content.length : 0;
                     
                     // 显示内容预览

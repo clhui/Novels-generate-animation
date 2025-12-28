@@ -1,5 +1,4 @@
-const Episode = require('../models/Episode');
-const IntermediateProduct = require('../models/IntermediateProduct');
+const EpisodeDAO = require('../db/dao/EpisodeDAO');
 
 class EpisodeManager {
   constructor() {
@@ -273,6 +272,93 @@ class EpisodeManager {
       return products;
     } catch (error) {
       throw new Error(`Failed to get intermediate products: ${error.message}`);
+    }
+  }
+
+  // ==================== 剧集级资产选择功能 ====================
+  
+  /**
+   * 设置剧集的主要角色
+   * @param {string} episodeId - 剧集ID
+   * @param {Array} characterIds - 角色ID列表
+   * @returns {Object} 更新后的剧集
+   */
+  async setMainCharacters(episodeId, characterIds) {
+    try {
+      return EpisodeDAO.update(episodeId, {
+        main_characters: JSON.stringify(characterIds)
+      });
+    } catch (error) {
+      throw new Error(`Failed to set main characters: ${error.message}`);
+    }
+  }
+  
+  /**
+   * 设置剧集的主要场景
+   * @param {string} episodeId - 剧集ID
+   * @param {Array} sceneIds - 场景ID列表
+   * @returns {Object} 更新后的剧集
+   */
+  async setMainScenes(episodeId, sceneIds) {
+    try {
+      return EpisodeDAO.update(episodeId, {
+        main_scenes: JSON.stringify(sceneIds)
+      });
+    } catch (error) {
+      throw new Error(`Failed to set main scenes: ${error.message}`);
+    }
+  }
+  
+  /**
+   * 设置剧集的主要服装
+   * @param {string} episodeId - 剧集ID
+   * @param {Array} costumeIds - 服装ID列表
+   * @returns {Object} 更新后的剧集
+   */
+  async setMainCostumes(episodeId, costumeIds) {
+    try {
+      return EpisodeDAO.update(episodeId, {
+        main_costumes: JSON.stringify(costumeIds)
+      });
+    } catch (error) {
+      throw new Error(`Failed to set main costumes: ${error.message}`);
+    }
+  }
+  
+  /**
+   * 设置剧集结尾的伏笔
+   * @param {string} episodeId - 剧集ID
+   * @param {string} cliffhanger - 伏笔描述
+   * @returns {Object} 更新后的剧集
+   */
+  async setCliffhanger(episodeId, cliffhanger) {
+    try {
+      return EpisodeDAO.update(episodeId, { cliffhanger });
+    } catch (error) {
+      throw new Error(`Failed to set cliffhanger: ${error.message}`);
+    }
+  }
+  
+  /**
+   * 获取剧集的所有资产选择
+   * @param {string} episodeId - 剧集ID
+   * @returns {Object} 资产选择信息
+   */
+  async getEpisodeAssetSelections(episodeId) {
+    try {
+      const episode = EpisodeDAO.findById(episodeId);
+      if (!episode) {
+        throw new Error('Episode not found');
+      }
+      
+      return {
+        main_characters: episode.main_characters ? JSON.parse(episode.main_characters) : [],
+        main_scenes: episode.main_scenes ? JSON.parse(episode.main_scenes) : [],
+        main_costumes: episode.main_costumes ? JSON.parse(episode.main_costumes) : [],
+        cliffhanger: episode.cliffhanger || null
+      };
+    } catch (error) {
+      throw new Error(`Failed to get episode asset selections: ${error.message}`);
     }
   }
 }

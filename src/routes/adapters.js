@@ -313,6 +313,12 @@ router.post('/generate', async (req, res) => {
     // 转换请求格式
     const apiRequest = adapter.transformRequest(userInput, adapterConfig);
 
+    console.log('API 请求对象:', {
+      method: apiRequest.method,
+      url: apiRequest.url,
+      hasHeaders: !!apiRequest.headers,
+      hasData: !!apiRequest.data
+    });
     console.log('发送请求到 API...');
 
     // 发送请求到 API

@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>角色详情 - 小说生成动画片</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        .back-button {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: white;
+            text-decoration: none;
+            margin-bottom: 30px;
+            padding: 12px 20px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            border: none;
+            font-size: 1rem;
+        }
+
+        .back-button:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateX(-5px);
+        }
+
+        .card {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+        }
+
+        .card-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px;
+            display: grid;
+            grid-template-columns: 200px 1fr;
+            gap: 40px;
+            align-items: start;
+        }
+
+        .character-image-section {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .character-image {
+            width: 200px;
+            height: 250px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            font-size: 3rem;
+        }
+
+        .character-image img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .generate-image-btn {
+            padding: 12px 20px;
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid white;
+            color: white;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .generate-image-btn:hover {
+            background: white;
+            color: #667eea;
+        }
+
+        .character-header-info {
+            color: white;
+        }
+
+        .character-title {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 15px;
+        }
+
+        .character-role {
+            font-size: 1.2rem;
+            opacity: 0.9;
+            margin-bottom: 15px;
+            background: rgba(255, 255, 255, 0.2);
+            padding: 8px 15px;
+            border-radius: 20px;
+            display: inline-block;
+        }
+
+        .importance-stars {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+        }
+
+        .character-meta {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            font-size: 0.95rem;
+        }
+
+        .meta-item {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 12px 15px;
+            border-radius: 8px;
+        }
+
+        .meta-label {
+            opacity: 0.8;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }
+
+        .meta-value {
+            font-weight: 600;
+            font-size: 1rem;
+        }
+
+        .card-body {
+            padding: 40px;
+        }
+
+        .section {
+            margin-bottom: 40px;
+        }
+
+        .section:last-child {
+            margin-bottom: 0;
+        }
+
+        .section-title {
+            font-size: 1.3rem;
+            color: #667eea;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0f0f0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section-content {
+            color: #555;
+            line-height: 1.8;
+            font-size: 1rem;
+        }
+
+        .description-box {
+            background: #f9f9f9;
+            padding: 20px;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 15px;
+            margin-top: 30px;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 60px 20px;
+            color: white;
+        }
+
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top: 4px solid white;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error {
+            background: white;
+            color: #d32f2f;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+        }
+
+        .message {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 25px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
+            z-index: 1000;
+            display: none;
+        }
+
+        .message.show {
+            display: block;
+            animation: slideIn 0.3s ease;
+        }
+
+        .message.success {
+            border-left: 4px solid #4caf50;
+        }
+
+        .message.error {
+            border-left: 4px solid #d32f2f;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .tags-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .tag {
+            background: #e8eaf6;
+            color: #667eea;
+            padding: 6px 15px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+
+        .empty-state-icon {
+            font-size: 3rem;
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <button class="back-button" onclick="goBack()">
+            ← 返回列表
+        </button>
+
+        <div id="loadingContainer" class="loading">
+            <div class="spinner"></div>
+            <p>加载角色信息中...</p>
+        </div>
+
+        <div id="errorContainer" style="display: none;">
+            <div class="error">
+                <p id="errorMessage"></p>
+            </div>
+        </div>
+
+        <div id="contentContainer" style="display: none;">
+            <div class="card">
+                <div class="card-header" id="cardHeader"></div>
+                <div class="card-body" id="cardBody"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="successMessage" class="message success"></div>
+    <div id="errorMessageBox" class="message error"></div>
+
+    <!-- 生成图像配置模态框 -->
+    <div id="generateModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2000; align-items: center; justify-content: center;">
+        <div style="background: white; border-radius: 15px; padding: 30px; max-width: 600px; width: 90%; box-shadow: 0 10px 40px rgba(0,0,0,0.3); max-height: 90vh; overflow-y: auto;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2 style="margin: 0; color: #333;">生成角色图像</h2>
+                <button onclick="closeGenerateModal()" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #999;">&times;</button>
+            </div>
+
+            <div style="background: #f9f9f9; padding: 15px; border-radius: 10px; margin-bottom: 20px;">
+                <p style="margin: 0 0 10px 0; color: #666; font-size: 0.9rem;"><strong>角色信息</strong></p>
+                <p style="margin: 5px 0; font-weight: 600;" id="generateCharName">-</p>
+            </div>
+
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 10px; font-weight: 600; color: #333;">选择 AI 模型配置 *</label>
+                <select id="generateApiSelect" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 1rem;">
+                    <option value="">正在加载模型...</option>
+                </select>
+            </div>
+
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 10px; font-weight: 600; color: #333;">创意度（Temperature）</label>
+                <input type="range" id="generateTemperature" min="0" max="1" step="0.1" value="0.7" style="width: 100%; cursor: pointer;">
+                <small style="color: #666; display: block; margin-top: 5px;">低值(0-0.3)：保守，高值(0.7-1)：创新 | 当前：<span id="tempValue">0.7</span></small>
+            </div>
+
+            <div style="background: #f0f7ff; padding: 15px; border-radius: 10px; margin-bottom: 20px; border-left: 4px solid #667eea;">
+                <p style="margin: 0 0 10px 0; font-weight: 600; color: #667eea;">📝 提示词预览</p>
+                <textarea id="generatePrompt" style="width: 100%; min-height: 100px; padding: 10px; border: 1px solid #ddd; border-radius: 5px; font-size: 0.9rem; font-family: monospace; resize: vertical;" readonly></textarea>
+            </div>
+
+            <div style="display: flex; gap: 10px;">
+                <button onclick="closeGenerateModal()" style="flex: 1; padding: 12px; background: #f0f0f0; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;">取消</button>
+                <button id="startGenerateBtn" onclick="startGenerate()" style="flex: 1; padding: 12px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;">开始生成</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 生成结果展示弹窗 -->
+    <div id="generationResultModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2000; align-items: center; justify-content: center;">
+        <div style="background: white; border-radius: 15px; padding: 30px; max-width: 600px; width: 90%; box-shadow: 0 10px 40px rgba(0,0,0,0.3); text-align: center;">
+            <div id="generationResultContent"></div>
+        </div>
+    </div>
+
+    <script src="js/dialog-utils.js"></script>
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const projectId = urlParams.get('projectId');
+        const novelId = urlParams.get('novelId');
+        const characterId = urlParams.get('id');
+        const characterIndex = urlParams.get('index');
+
+        let currentCharacter = null;
+        let availableApis = []; // 存储可用的 API 配置
+        let selectedApiId = null; // 选中的 API ID
+
+        // 页面初始化
+        async function init() {
+            try {
+                if (!projectId && !novelId && !characterId) {
+                    throw new Error('缺少必要参数');
+                }
+
+                await loadCharacterData();
+                await loadAvailableApis(); // 加载可用的 API 配置
+                renderCharacterDetail();
+            } catch (error) {
+                console.error('初始化失败:', error);
+                showError('加载失败: ' + error.message);
+            }
+        }
+
+        // 加载角色数据
+        async function loadCharacterData() {
+            try {
+                let character = null;
+        
+                // 先尝试从 localStorage 获取角色数据
+                const storageKey = `character_${characterId || characterIndex}`;
+                const stored = localStorage.getItem(storageKey);
+                        
+                if (stored) {
+                    character = JSON.parse(stored);
+                    console.log('从 localStorage 加载了角色数据:', character);
+                } else if (projectId || novelId) {
+                    // 从服务器加载
+                    const url = projectId 
+                        ? `/api/novels/${projectId}/characters`
+                        : `/api/novels/${novelId}/characters`;
+                            
+                    const response = await fetch(url);
+                    if (!response.ok) throw new Error('加载角色失败');
+                            
+                    const data = await response.json();
+                    const characters = data.characters || [];
+                    console.log(`从服务器获取了 ${characters.length} 个角色`);
+                            
+                    // 按 ID 或索引查找
+                    if (characterId) {
+                        // 尝试用 id 字段匹配
+                        character = characters.find(c => c.id === characterId);
+                        
+                        // 如果找不到，尝试不同的 id 字段名称
+                        if (!character) {
+                            character = characters.find(c => 
+                                c._id === characterId || 
+                                c.character_id === characterId ||
+                                c.characterId === characterId
+                            );
+                        }
+                    } else if (characterIndex !== null) {
+                        character = characters[parseInt(characterIndex)];
+                    }
+                    
+                    if (!character && characters.length > 0) {
+                        character = characters[0];
+                    }
+                    
+                    if (character) {
+                        console.log('找到角色:', character);
+                    }
+                }
+        
+                if (!character) {
+                    console.error('找不到角色. characterId:', characterId, 'characterIndex:', characterIndex);
+                    throw new Error('找不到该角色');
+                }
+        
+                currentCharacter = character;
+            } catch (error) {
+                throw error;
+            }
+        }
+
+        // 渲染详情页面
+        function renderCharacterDetail() {
+            if (!currentCharacter) {
+                document.getElementById('errorContainer').style.display = 'block';
+                document.getElementById('errorMessage').textContent = '找不到角色信息';
+                document.getElementById('loadingContainer').style.display = 'none';
+                return;
+            }
+
+            const character = currentCharacter;
+
+            // 渲染头部
+            const headerHTML = `
+                <div class="character-image-section">
+                    <div class="character-image">
+                        ${character.imageUrl ? `<img src="${character.imageUrl}" alt="${character.name}">` : '👤'}
+                    </div>
+                    <button class="generate-image-btn" onclick="generateImage()">
+                        🎨 生成/更新图像
+                    </button>
+                </div>
+                <div class="character-header-info">
+                    <div class="character-title">${character.name}</div>
+                    ${character.role ? `<div class="character-role">${character.role}</div>` : ''}
+                    <div class="importance-stars">重要性: ${'⭐'.repeat(character.importance || 3)}</div>
+                    <div class="character-meta">
+                        ${character.age ? `<div class="meta-item"><div class="meta-label">年龄</div><div class="meta-value">${character.age}</div></div>` : ''}
+                        ${character.gender ? `<div class="meta-item"><div class="meta-label">性别</div><div class="meta-value">${character.gender}</div></div>` : ''}
+                        ${character.occupation ? `<div class="meta-item"><div class="meta-label">职业</div><div class="meta-value">${character.occupation}</div></div>` : ''}
+                        ${character.status ? `<div class="meta-item"><div class="meta-label">身份</div><div class="meta-value">${character.status}</div></div>` : ''}
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('cardHeader').innerHTML = headerHTML;
+
+            // 渲染主要内容
+            const bodyHTML = `
+                <div class="section">
+                    <div class="section-title">📖 角色描述</div>
+                    <div class="description-box">${character.description || '暂无描述'}</div>
+                </div>
+
+                ${character.personality ? `
+                <div class="section">
+                    <div class="section-title">💭 性格特征</div>
+                    <div class="description-box">${character.personality}</div>
+                </div>
+                ` : ''}
+
+                ${character.background ? `
+                <div class="section">
+                    <div class="section-title">🌅 背景故事</div>
+                    <div class="description-box">${character.background}</div>
+                </div>
+                ` : ''}
+
+                ${character.relationships ? `
+                <div class="section">
+                    <div class="section-title">🤝 人物关系</div>
+                    <div class="description-box">${character.relationships}</div>
+                </div>
+                ` : ''}
+
+                ${character.skills && Array.isArray(character.skills) && character.skills.length > 0 ? `
+                <div class="section">
+                    <div class="section-title">✨ 技能与特长</div>
+                    <div class="tags-list">
+                        ${character.skills.map(skill => `<span class="tag">${skill}</span>`).join('')}
+                    </div>
+                </div>
+                ` : ''}
+
+                ${character.arc ? `
+                <div class="section">
+                    <div class="section-title">📈 角色发展</div>
+                    <div class="description-box">${character.arc}</div>
+                </div>
+                ` : ''}
+
+                <div class="section">
+                    <div class="action-buttons">
+                        <button class="btn btn-primary" onclick="editCharacter()">✏️ 编辑角色</button>
+                        <button class="btn btn-secondary" onclick="goBack()">返回列表</button>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('cardBody').innerHTML = bodyHTML;
+
+            // 隐藏加载状态，显示内容
+            document.getElementById('loadingContainer').style.display = 'none';
+            document.getElementById('contentContainer').style.display = 'block';
+        }
+
+        // 生成角色图像 - 打开配置模态框
+        function generateImage() {
+            openGenerateModal();
+        }
+
+        // 加载可用的 AI 配置
+        async function loadAvailableApis() {
+            try {
+                const response = await fetch('/api/configs?apiType=text2image');
+                if (!response.ok) {
+                    console.warn('加载 API 配置失败');
+                    return;
+                }
+                availableApis = (await response.json() || []).filter(api => api.enabled);
+                console.log('加载了', availableApis.length, '个可用的 API 配置');
+            } catch (error) {
+                console.error('加载 API 配置失败:', error);
+            }
+        }
+
+        // 打开生成配置模态框
+        function openGenerateModal() {
+            if (!currentCharacter) return;
+            
+            document.getElementById('generateCharName').textContent = currentCharacter.name;
+            document.getElementById('generateTemperature').value = 0.7;
+            document.getElementById('tempValue').textContent = '0.7';
+            
+            // 上新提示词（配置 + 角色描述）
+            const systemPrompt = '你是一个专业的二维动画角色设计师。';
+            const characterPrompt = `角色名称: ${currentCharacter.name}\n\u89d2色描述: ${currentCharacter.description}\n\n请根据上述信息生成一个高质量、精细的2D动画风格的角色形象。`;
+            const fullPrompt = `${systemPrompt}\n\n${characterPrompt}`;
+            document.getElementById('generatePrompt').value = fullPrompt;
+            
+            // 更新 API 选择下拉民
+            updateApiSelectOptions();
+            
+            // 显示模态框
+            document.getElementById('generateModal').style.display = 'flex';
+        }
+
+        // 所有温度变化
+        document.addEventListener('DOMContentLoaded', function() {
+            const tempSlider = document.getElementById('generateTemperature');
+            if (tempSlider) {
+                tempSlider.addEventListener('change', function() {
+                    document.getElementById('tempValue').textContent = this.value;
+                });
+            }
+        });
+
+        // 更新 API 选择下拉民
+        function updateApiSelectOptions() {
+            const select = document.getElementById('generateApiSelect');
+            select.innerHTML = '';
+            
+            if (availableApis.length === 0) {
+                const option = document.createElement('option');
+                option.value = '';
+                option.textContent = '没有可用的文生图 API，请先配置';
+                option.disabled = true;
+                option.selected = true;
+                select.appendChild(option);
+                return;
+            }
+            
+            availableApis.forEach((api, index) => {
+                const option = document.createElement('option');
+                option.value = api.id;
+                option.textContent = `${api.name} (${api.modelType})`;
+                select.appendChild(option);
+                
+                if (index === 0) {
+                    option.selected = true;
+                    selectedApiId = api.id;
+                }
+            });
+            
+            select.addEventListener('change', function() {
+                selectedApiId = this.value;
+            });
+        }
+
+        // 关闭AI配置模态框
+        function closeGenerateModal() {
+            document.getElementById('generateModal').style.display = 'none';
+        }
+
+        // 开始生成
+        async function startGenerate() {
+            if (!selectedApiId) {
+                showError('请选择一个 API 配置');
+                return;
+            }
+            
+            closeGenerateModal();
+            
+            try {
+                const apiId = projectId || novelId;
+                const temperature = parseFloat(document.getElementById('generateTemperature').value) || 0.7;
+                const prompt = document.getElementById('generatePrompt').value;
+                
+                // 显示生成中状态
+                showGeneratingState();
+                
+                const response = await fetch(`/api/novels/${apiId}/characters/generate`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        characterId: currentCharacter.id || currentCharacter.name,
+                        characterName: currentCharacter.name,
+                        description: currentCharacter.description,
+                        apiId: selectedApiId,
+                        temperature: temperature,
+                        prompt: prompt
+                    })
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.message || '生成失败');
+                }
+
+                const imageBlob = await response.blob();
+                const imageUrl = URL.createObjectURL(imageBlob);
+
+                currentCharacter.imageUrl = imageUrl;
+                
+                // 显示生成成功五保存按钮
+                showGenerationSuccess(imageUrl);
+            } catch (error) {
+                console.error('生成失败:', error);
+                showGenerationError(error.message);
+            }
+        }
+
+        // 显示生成中状态
+        function showGeneratingState() {
+            const modal = document.getElementById('generationResultModal');
+            const content = document.getElementById('generationResultContent');
+            content.innerHTML = `
+                <div style="text-align: center;">
+                    <div style="width: 50px; height: 50px; border: 4px solid #f0f0f0; border-top: 4px solid #667eea; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 20px;"></div>
+                    <h3 style="margin: 0 0 10px 0; color: #333;">正在生成中...</h3>
+                    <p style="margin: 0; color: #999; font-size: 0.9rem;">请稍候，这可能需要一些时间</p>
+                </div>
+            `;
+            modal.style.display = 'flex';
+        }
+
+        // 显示生成成功五保存按钮
+        function showGenerationSuccess(imageUrl) {
+            const modal = document.getElementById('generationResultModal');
+            const content = document.getElementById('generationResultContent');
+            content.innerHTML = `
+                <div style="text-align: center;">
+                    <div style="font-size: 3rem; margin-bottom: 15px;">✅</div>
+                    <h3 style="margin: 0 0 10px 0; color: #333; font-size: 1.5rem;">生成成功！</h3>
+                    <p style="margin: 10px 0; color: #666; font-size: 0.9rem;">请点击下方按钮保存你的作品</p>
+                    <img src="${imageUrl}" style="max-width: 100%; max-height: 300px; border-radius: 10px; margin: 20px 0;">
+                    <div style="display: flex; gap: 10px;">
+                        <button onclick="closeGenerationResultModal()" style="flex: 1; padding: 12px; background: #f0f0f0; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;">继续编辑</button>
+                        <button onclick="saveGeneratedImage()" style="flex: 1; padding: 12px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;">保存并使用</button>
+                    </div>
+                </div>
+            `;
+            modal.style.display = 'flex';
+        }
+
+        // 显示生成失败
+        function showGenerationError(errorMsg) {
+            const modal = document.getElementById('generationResultModal');
+            const content = document.getElementById('generationResultContent');
+            content.innerHTML = `
+                <div style="text-align: center;">
+                    <div style="font-size: 3rem; margin-bottom: 15px;">❌</div>
+                    <h3 style="margin: 0 0 10px 0; color: #d32f2f; font-size: 1.5rem;">生成失败</h3>
+                    <p style="margin: 10px 0; color: #666; font-size: 0.9rem;">${errorMsg}</p>
+                    <div style="margin-top: 20px;">
+                        <button onclick="closeGenerationResultModal()" style="padding: 12px 30px; background: #667eea; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;">了解</button>
+                    </div>
+                </div>
+            `;
+            modal.style.display = 'flex';
+        }
+
+        // 关闭gen结果模态框
+        function closeGenerationResultModal() {
+            document.getElementById('generationResultModal').style.display = 'none';
+        }
+
+        // 保存生成的图像
+        function saveGeneratedImage() {
+            renderCharacterDetail();
+            closeGenerationResultModal();
+            showSuccess('角色图像宜保存成功！');
+        }
+
+        // 编辑角色
+        async function editCharacter() {
+            const newDescription = await showPromptDialog(
+                '清改角色描述',
+                '请输入角色的描述信息：',
+                currentCharacter.description,
+                '输入描述...',
+                'textarea'
+            );
+            
+            if (newDescription !== null && newDescription !== currentCharacter.description) {
+                currentCharacter.description = newDescription;
+                
+                // 保存到 localStorage
+                const storageKey = `character_${characterId || characterIndex}`;
+                localStorage.setItem(storageKey, JSON.stringify(currentCharacter));
+                
+                renderCharacterDetail();
+                showSuccess('角色信息已更新');
+            }
+        }
+
+        // 返回列表
+        function goBack() {
+            if (projectId) {
+                window.location.href = `project-character.html?id=${projectId}`;
+            } else if (novelId) {
+                window.location.href = `project-asset-extraction.html?id=${novelId}`;
+            } else {
+                window.history.back();
+            }
+        }
+
+        // 显示成功消息
+        function showSuccess(message) {
+            const el = document.getElementById('successMessage');
+            el.textContent = message;
+            el.classList.add('show');
+            
+            setTimeout(() => {
+                el.classList.remove('show');
+            }, 3000);
+        }
+
+        // 显示错误消息
+        function showError(message) {
+            const el = document.getElementById('errorMessageBox');
+            el.textContent = message;
+            el.classList.add('show');
+            
+            setTimeout(() => {
+                el.classList.remove('show');
+            }, 3000);
+        }
+
+        // 页面加载完成时初始化
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>

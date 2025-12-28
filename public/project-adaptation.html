@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IP改编策略 - 小说生成动画片</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .workspace {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* 侧边步骤导航 */
+        .steps-sidebar {
+            width: 280px;
+            background: white;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            padding: 30px 20px;
+            overflow-y: auto;
+        }
+
+        .project-info {
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .project-title {
+            font-size: 1.3rem;
+            color: #333;
+            font-weight: 600;
+            margin-bottom: 10px;
+            word-break: break-word;
+        }
+
+        .back-link {
+            color: #667eea;
+            text-decoration: none;
+            font-size: 0.9rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .back-link:hover {
+            text-decoration: underline;
+        }
+
+        .steps-list {
+            list-style: none;
+        }
+
+        .step-item {
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-left: 4px solid transparent;
+        }
+
+        .step-item:hover {
+            background: #f8f9fa;
+        }
+
+        .step-item.active {
+            background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
+            border-left-color: #667eea;
+        }
+
+        .step-item.completed {
+            color: #28a745;
+        }
+
+        .step-number {
+            font-size: 0.85rem;
+            color: #999;
+            margin-bottom: 5px;
+        }
+
+        .step-name {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        /* 主内容区 */
+        .main-content {
+            flex: 1;
+            padding: 40px;
+            overflow-y: auto;
+        }
+
+        .content-container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .page-header {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .page-title {
+            font-size: 2rem;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .page-description {
+            color: #666;
+            font-size: 1rem;
+            line-height: 1.6;
+        }
+
+        /* 模块导航标签 */
+        .module-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 25px;
+            background: white;
+            padding: 15px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            overflow-x: auto;
+        }
+
+        .tab-btn {
+            padding: 12px 20px;
+            border: 2px solid #e0e0e0;
+            background: white;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.95rem;
+            font-weight: 600;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .tab-btn:hover {
+            border-color: #667eea;
+            color: #667eea;
+        }
+
+        .tab-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-color: #667eea;
+        }
+
+        /* 模块进度 */
+        .module-progress {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 25px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .progress-title {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 15px;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.3s ease;
+        }
+
+        .progress-text {
+            font-size: 0.85rem;
+            color: #666;
+            margin-top: 10px;
+        }
+
+        /* 内容卡片 */
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 25px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            display: none;
+        }
+
+        .card.active {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .card-title {
+            font-size: 1.3rem;
+            color: #333;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .card-description {
+            color: #666;
+            margin-bottom: 25px;
+            line-height: 1.6;
+        }
+
+        /* 表单组件 */
+        .form-group {
+            margin-bottom: 25px;
+        }
+
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-family: inherit;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+        }
+
+        /* 按钮 */
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+            border: 2px solid #e0e0e0;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: #e0e0e0;
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-success:hover:not(:disabled) {
+            background: #20c997;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 15px;
+            margin-top: 25px;
+        }
+
+        /* 列表组件 */
+        .item-list {
+            display: grid;
+            gap: 15px;
+        }
+
+        .list-item {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s ease;
+        }
+
+        .list-item:hover {
+            background: #e9ecef;
+        }
+
+        .item-content {
+            flex: 1;
+        }
+
+        .item-title {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .item-subtitle {
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        .item-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn-small {
+            padding: 8px 15px;
+            font-size: 0.9rem;
+        }
+
+        /* 消息提示 */
+        .alert {
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .alert-info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        .alert-success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .alert-warning {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeeba;
+        }
+
+        .alert-error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        /* 模态框 */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+        }
+
+        .modal.show {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background-color: white;
+            padding: 30px;
+            border-radius: 15px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+        }
+
+        .modal-header {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #999;
+        }
+
+        .modal-close:hover {
+            color: #333;
+        }
+
+        /* 加载状态 */
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .workspace {
+                flex-direction: column;
+            }
+
+            .steps-sidebar {
+                width: 100%;
+                padding: 20px;
+                max-height: 200px;
+                border-bottom: 2px solid #e0e0e0;
+            }
+
+            .main-content {
+                padding: 20px;
+            }
+
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+
+            .module-tabs {
+                flex-wrap: wrap;
+            }
+
+            .tab-btn {
+                flex-grow: 1;
+                min-width: 100px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="workspace">
+        <!-- 侧边导航 -->
+        <div class="steps-sidebar">
+            <div class="project-info">
+                <h3 class="project-title" id="projectTitle">加载中...</h3>
+                <a href="/projects.html" class="back-link">← 返回项目列表</a>
+            </div>
+
+            <ul class="steps-list">
+                <li class="step-item completed">
+                    <div class="step-number">步骤 1</div>
+                    <div class="step-name">小说分析</div>
+                </li>
+                <li class="step-item active">
+                    <div class="step-number">步骤 2</div>
+                    <div class="step-name">IP改编策略</div>
+                </li>
+                <li class="step-item">
+                    <div class="step-number">步骤 3</div>
+                    <div class="step-name">剧本与分镜</div>
+                </li>
+                <li class="step-item">
+                    <div class="step-number">步骤 4</div>
+                    <div class="step-name">视觉设计</div>
+                </li>
+                <li class="step-item">
+                    <div class="step-number">步骤 5</div>
+                    <div class="step-name">动画生成</div>
+                </li>
+                <li class="step-item">
+                    <div class="step-number">步骤 6</div>
+                    <div class="step-name">配音制作</div>
+                </li>
+                <li class="step-item">
+                    <div class="step-number">步骤 7</div>
+                    <div class="step-name">最终合成</div>
+                </li>
+            </ul>
+        </div>
+
+        <!-- 主内容区 -->
+        <div class="main-content">
+            <div class="content-container">
+                <!-- 页面标题 -->
+                <div class="page-header">
+                    <h1 class="page-title">IP改编策略</h1>
+                    <p class="page-description">定义动画改编的核心决策：容量规划、叙事重构、载体适配、世界观、风格、情节和主题</p>
+                </div>
+
+                <!-- 进度显示 -->
+                <div class="module-progress">
+                    <div class="progress-title">完成进度</div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+                    </div>
+                    <div class="progress-text">
+                        已完成 <span id="completedModules">0</span> / 7 个模块
+                    </div>
+                </div>
+
+                <!-- 模块标签导航 -->
+                <div class="module-tabs">
+                    <button class="tab-btn active" data-module="1">1️⃣ 容量规划</button>
+                    <button class="tab-btn" data-module="2">2️⃣ 叙事重构</button>
+                    <button class="tab-btn" data-module="3">3️⃣ 载体适配</button>
+                    <button class="tab-btn" data-module="4">4️⃣ 世界观</button>
+                    <button class="tab-btn" data-module="5">5️⃣ 风格定义</button>
+                    <button class="tab-btn" data-module="6">6️⃣ 情节结构</button>
+                    <button class="tab-btn" data-module="7">7️⃣ 主题内核</button>
+                </div>
+
+                <!-- 模块1：容量规划 -->
+                <div class="card active" data-module="1">
+                    <h2 class="card-title">模块1：容量规划</h2>
+                    <p class="card-description">选择动画载体类型和目标观众，规划章节取舍和屏幕时间分配。</p>
+
+                    <div class="form-group">
+                        <label>动画载体类型</label>
+                        <select id="mediumType" required>
+                            <option value="">-- 请选择 --</option>
+                            <option value="movie">电影 (90分钟)</option>
+                            <option value="short">短片 (15分钟)</option>
+                            <option value="series12">12集电视剧</option>
+                            <option value="series24">24集电视剧</option>
+                            <option value="series52">52集电视剧</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>目标观众</label>
+                        <select id="targetAudience" required>
+                            <option value="">-- 请选择 --</option>
+                            <option value="children">儿童 (6-12岁)</option>
+                            <option value="teen">青少年 (13-17岁)</option>
+                            <option value="adult">成人 (18+)</option>
+                            <option value="all">全年龄</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>估计总时长（分钟）</label>
+                        <input type="number" id="estimatedDuration" min="0" placeholder="根据选择的载体自动计算">
+                    </div>
+
+                    <div class="form-group">
+                        <label>章节取舍说明</label>
+                        <textarea id="capacityNotes" placeholder="描述哪些章节保留、删除或合并，以及原因..."></textarea>
+                    </div>
+
+                    <div class="btn-group">
+                        <button class="btn btn-primary" id="saveModule1">保存模块1</button>
+                        <button class="btn btn-secondary" id="exportModule1">导出此模块</button>
+                    </div>
+                </div>
+
+                <!-- 模块2：叙事重构 -->
+                <div class="card" data-module="2">
+                    <h2 class="card-title">模块2：叙事重构</h2>
+                    <p class="card-description">确定主要视角、节奏设计、开场策略和心理描写转化方案。</p>
+
+                    <div class="form-group">
+                        <label>主要视角</label>
+                        <input type="text" id="mainPOV" placeholder="例如：主角名字">
+                    </div>
+
+                    <div class="form-group">
+                        <label>节奏设计</label>
+                        <textarea id="pacingCurve" placeholder="描述故事的张力变化和节奏安排..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>开场策略</label>
+                        <select id="openingStrategy" required>
+                            <option value="">-- 请选择 --</option>
+                            <option value="in_medias_res">中间开始 (in medias res)</option>
+                            <option value="hook_first">先声夺人</option>
+                            <option value="world_reveal">世界展示</option>
+                            <option value="character_intro">角色介绍</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>心理描写转化方案</label>
+                        <textarea id="monologueTransformations" placeholder="描述如何将心理描写转化为动作、对话、视觉或旁白..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>情节增删调整</label>
+                        <textarea id="plotAdjustments" placeholder="列出需要增加、删除或修改的情节及其原因..."></textarea>
+                    </div>
+
+                    <div class="btn-group">
+                        <button class="btn btn-primary" id="saveModule2">保存模块2</button>
+                        <button class="btn btn-secondary" id="exportModule2">导出此模块</button>
+                    </div>
+                </div>
+
+                <!-- 模块3：载体适配 -->
+                <div class="card" data-module="3">
+                    <h2 class="card-title">模块3：载体适配</h2>
+                    <p class="card-description">确定视觉化元素、美术风格、配色方案和音乐指导。</p>
+
+                    <div class="form-group">
+                        <label>技术方案</label>
+                        <select id="technicalApproach" required>
+                            <option value="">-- 请选择 --</option>
+                            <option value="2D">2D动画</option>
+                            <option value="3D">3D动画</option>
+                            <option value="hybrid">混合动画</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>美学风格</label>
+                        <select id="aestheticStyle" required>
+                            <option value="">-- 请选择 --</option>
+                            <option value="cyberpunk">赛博朋克</option>
+                            <option value="watercolor">水彩风</option>
+                            <option value="healing">治愈系</option>
+                            <option value="dark">暗黑风</option>
+                            <option value="luxurious">奢华风</option>
+                            <option value="minimalist">极简风</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>表现手法</label>
+                        <select id="expressionMethod" required>
+                            <option value="">-- 请选择 --</option>
+                            <option value="realistic">写实风</option>
+                            <option value="comic">漫画风</option>
+                            <option value="cartoon">卡通风</option>
+                            <option value="abstract">抽象风</option>
+                        </select>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>主色调（十六进制）</label>
+                            <input type="text" id="primaryColor" placeholder="#667eea">
+                        </div>
+                        <div class="form-group">
+                            <label>副色调（十六进制）</label>
+                            <input type="text" id="secondaryColor" placeholder="#764ba2">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>线条风格</label>
+                        <select id="lineStyle" required>
+                            <option value="">-- 请选择 --</option>
+                            <option value="fine">细线</option>
+                            <option value="rough">粗线</option>
+                            <option value="simple">简单</option>
+                            <option value="complex">复杂</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>运动风格</label>
+                        <select id="motionStyle" required>
+                            <option value="">-- 请选择 --</option>
+                            <option value="smooth">流畅</option>
+                            <option value="stiff">生硬</option>
+                            <option value="exaggerated">夸张</option>
+                            <option value="realistic">写实</option>
+                            <option value="dreamlike">梦幻</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>视觉元素说明</label>
+                        <textarea id="visualElements" placeholder="列出关键的视觉元素及其表现方式..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>音乐指导</label>
+                        <textarea id="soundDesign" placeholder="描述音乐风格、关键场景的音乐建议..."></textarea>
+                    </div>
+
+                    <div class="btn-group">
+                        <button class="btn btn-primary" id="saveModule3">保存模块3</button>
+                        <button class="btn btn-secondary" id="exportModule3">导出此模块</button>
+                    </div>
+                </div>
+
+                <!-- 模块4：世界观定义 -->
+                <div class="card" data-module="4">
+                    <h2 class="card-title">模块4：世界观定义</h2>
+                    <p class="card-description">建立故事的规则体系、地点设定、时间线和冲突框架。</p>
+
+                    <div class="form-group">
+                        <label>世界观规则</label>
+                        <textarea id="worldRules" placeholder="描述这个世界的基本规则、魔法系统、技术水平等..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>关键地点</label>
+                        <textarea id="locations" placeholder="列出故事中的关键地点及其特点..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>时间线</label>
+                        <textarea id="timeline" placeholder="描述故事的时间背景和时间跨度..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>冲突框架</label>
+                        <textarea id="conflictFramework" placeholder="定义故事中的主要冲突（人物vs人物、人物vs环境等）..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>规则一致性检查</label>
+                        <textarea id="consistencyNotes" placeholder="记录规则间的潜在冲突和解决方案..."></textarea>
+                    </div>
+
+                    <div class="btn-group">
+                        <button class="btn btn-primary" id="saveModule4">保存模块4</button>
+                        <button class="btn btn-secondary" id="exportModule4">导出此模块</button>
+                    </div>
+                </div>
+
+                <!-- 模块5：风格定义 -->
+                <div class="card" data-module="5">
+                    <h2 class="card-title">模块5：动画风格定义</h2>
+                    <p class="card-description">定义美学风格的多维度标准和视觉参考资料。</p>
+
+                    <div class="form-group">
+                        <label>构图方式</label>
+                        <textarea id="composition" placeholder="描述常用的构图方式、镜头语言..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>光影处理</label>
+                        <textarea id="lighting" placeholder="描述光影的运用、明暗对比等..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>质感表现</label>
+                        <textarea id="texture" placeholder="描述各类物体的质感表现方式..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>角色设计一致性</label>
+                        <textarea id="characterDesignConsistency" placeholder="描述角色设计的风格一致性..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>参考资料链接</label>
+                        <textarea id="referenceLinks" placeholder="粘贴参考图片或作品的链接..."></textarea>
+                    </div>
+
+                    <div class="btn-group">
+                        <button class="btn btn-primary" id="saveModule5">保存模块5</button>
+                        <button class="btn btn-secondary" id="exportModule5">导出此模块</button>
+                    </div>
+                </div>
+
+                <!-- 模块6：情节结构 -->
+                <div class="card" data-module="6">
+                    <h2 class="card-title">模块6：情节结构定义</h2>
+                    <p class="card-description">定义主线梗概、支线管理和主支线交织方案。</p>
+
+                    <div class="form-group">
+                        <label>主线一句话梗概</label>
+                        <textarea id="mainlineLogline" placeholder="用一句话总结故事的主线..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>主线目标</label>
+                        <textarea id="mainlineGoal" placeholder="描述主角的核心目标..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>主线冲突</label>
+                        <textarea id="mainlineConflict" placeholder="描述主线中的核心冲突..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>主线成长弧</label>
+                        <textarea id="mainlineArc" placeholder="描述主角从开始到结束的成长变化..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>支线列表</label>
+                        <textarea id="subplots" placeholder="列出所有支线及其与主线的关系..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>主支线交织方案</label>
+                        <textarea id="interweavingPlan" placeholder="描述主线和支线如何交织、融合..."></textarea>
+                    </div>
+
+                    <div class="btn-group">
+                        <button class="btn btn-primary" id="saveModule6">保存模块6</button>
+                        <button class="btn btn-secondary" id="exportModule6">导出此模块</button>
+                    </div>
+                </div>
+
+                <!-- 模块7：主题与内核 -->
+                <div class="card" data-module="7">
+                    <h2 class="card-title">模块7：主题与内核</h2>
+                    <p class="card-description">定义故事的核心主题、伦理评估和影响分析。</p>
+
+                    <div class="form-group">
+                        <label>核心主题</label>
+                        <textarea id="coreTheme" placeholder="描述故事探讨的核心主题..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>次要主题</label>
+                        <textarea id="secondaryThemes" placeholder="列出故事涉及的次要主题..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>主题体现方式</label>
+                        <textarea id="themeManifestations" placeholder="描述主题如何在关键情节中得到体现..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>伦理评估</label>
+                        <select id="ethicsRating" required>
+                            <option value="">-- 请选择 --</option>
+                            <option value="positive">正向（积极价值观）</option>
+                            <option value="neutral">中立（无明显价值引导）</option>
+                            <option value="complex">复杂（多维度价值观）</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>预期影响</label>
+                        <textarea id="expectedImpact" placeholder="描述这个故事可能对观众产生的影响..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>文化敏感性审查</label>
+                        <textarea id="culturalSensitivity" placeholder="记录可能的文化敏感问题及解决方案..."></textarea>
+                    </div>
+
+                    <div class="btn-group">
+                        <button class="btn btn-primary" id="saveModule7">保存模块7</button>
+                        <button class="btn btn-secondary" id="exportModule7">导出此模块</button>
+                    </div>
+                </div>
+
+                <!-- 全局操作 -->
+                <div class="card" style="display: block;">
+                    <h2 class="card-title">全局操作</h2>
+
+                    <div class="btn-group">
+                        <button class="btn btn-success" id="validateAll">验证所有模块</button>
+                        <button class="btn btn-primary" id="exportAll">导出完整策略文档</button>
+                        <button class="btn btn-secondary" id="viewDecisions">查看决策日志</button>
+                    </div>
+
+                    <div id="validationResults" style="margin-top: 20px; display: none;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 验证结果模态框 -->
+    <div id="validationModal" class="modal">
+        <div class="modal-content">
+            <span class="modal-close" onclick="closeModal('validationModal')">&times;</span>
+            <div class="modal-header">验证结果</div>
+            <div id="validationContent"></div>
+            <div class="btn-group" style="margin-top: 20px;">
+                <button class="btn btn-primary" onclick="closeModal('validationModal')">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 决策日志模态框 -->
+    <div id="decisionLogModal" class="modal">
+        <div class="modal-content">
+            <span class="modal-close" onclick="closeModal('decisionLogModal')">&times;</span>
+            <div class="modal-header">决策日志</div>
+            <div id="decisionLogContent"></div>
+            <div class="btn-group" style="margin-top: 20px;">
+                <button class="btn btn-primary" onclick="closeModal('decisionLogModal')">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局状态
+        let currentNovelId = null;
+        let adaptationStrategyData = {};
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            initializePage();
+            setupModuleTabs();
+            setupFormHandlers();
+        });
+
+        // 初始化页面
+        async function initializePage() {
+            const params = new URLSearchParams(window.location.search);
+            currentNovelId = params.get('novelId');
+
+            if (!currentNovelId) {
+                showAlert('错误：缺少小说ID', 'error');
+                return;
+            }
+
+            // 加载项目信息
+            try {
+                const response = await fetch(`/api/novels/${currentNovelId}`);
+                const data = await response.json();
+                document.getElementById('projectTitle').textContent = '《' + data.title + '》';
+            } catch (e) {
+                console.error('加载项目信息失败:', e);
+            }
+
+            // 加载或创建改编策略
+            await loadOrCreateAdaptationStrategy();
+        }
+
+        // 加载或创建改编策略
+        async function loadOrCreateAdaptationStrategy() {
+            try {
+                // 尝试获取现有策略
+                const response = await fetch(`/api/novels/${currentNovelId}/adaptation`);
+                if (response.ok) {
+                    adaptationStrategyData = await response.json();
+                    loadFormData();
+                    updateProgress();
+                } else {
+                    // 创建新策略
+                    const createResponse = await fetch(`/api/novels/${currentNovelId}/adaptation`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            mediumType: '',
+                            targetAudience: ''
+                        })
+                    });
+                    if (createResponse.ok) {
+                        adaptationStrategyData = await createResponse.json();
+                        showAlert('已创建新的改编策略', 'success');
+                    }
+                }
+            } catch (e) {
+                console.error('加载改编策略失败:', e);
+                showAlert('加载失败：' + e.message, 'error');
+            }
+        }
+
+        // 加载表单数据
+        function loadFormData() {
+            if (!adaptationStrategyData) return;
+
+            // 模块1数据
+            const capacity = adaptationStrategyData.capacity_planning;
+            if (capacity) {
+                document.getElementById('mediumType').value = adaptationStrategyData.medium_type || '';
+                document.getElementById('targetAudience').value = adaptationStrategyData.target_audience || '';
+                document.getElementById('estimatedDuration').value = capacity.estimated_duration || '';
+            }
+
+            // 模块2数据
+            const narrative = adaptationStrategyData.narrative_restructuring;
+            if (narrative) {
+                document.getElementById('mainPOV').value = narrative.main_pov || '';
+                document.getElementById('openingStrategy').value = narrative.opening_strategy || '';
+            }
+
+            // 加载其他模块数据...
+        }
+
+        // 模块标签切换
+        function setupModuleTabs() {
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const moduleNum = btn.dataset.module;
+                    switchModule(moduleNum);
+                });
+            });
+        }
+
+        // 切换模块
+        function switchModule(moduleNum) {
+            // 更新标签按钮
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.querySelector(`[data-module="${moduleNum}"]`).classList.add('active');
+
+            // 更新卡片显示
+            document.querySelectorAll('.card[data-module]').forEach(card => {
+                card.classList.remove('active');
+            });
+            document.querySelector(`.card[data-module="${moduleNum}"]`).classList.add('active');
+        }
+
+        // 设置表单处理器
+        function setupFormHandlers() {
+            // 模块1保存
+            document.getElementById('saveModule1').addEventListener('click', () => {
+                saveModule(1, {
+                    medium_type: document.getElementById('mediumType').value,
+                    target_audience: document.getElementById('targetAudience').value,
+                    capacity_planning: {
+                        estimated_duration: parseInt(document.getElementById('estimatedDuration').value) || 0,
+                        notes: document.getElementById('capacityNotes').value
+                    }
+                });
+            });
+
+            // 模块2保存
+            document.getElementById('saveModule2').addEventListener('click', () => {
+                saveModule(2, {
+                    narrative_restructuring: {
+                        main_pov: document.getElementById('mainPOV').value,
+                        pacing_curve: document.getElementById('pacingCurve').value,
+                        opening_strategy: document.getElementById('openingStrategy').value,
+                        monologue_transformations: document.getElementById('monologueTransformations').value,
+                        plot_adjustments: document.getElementById('plotAdjustments').value
+                    }
+                });
+            });
+
+            // 模块3保存
+            document.getElementById('saveModule3').addEventListener('click', () => {
+                saveModule(3, {
+                    medium_adaptation: {
+                        technical_approach: document.getElementById('technicalApproach').value,
+                        aesthetic_style: document.getElementById('aestheticStyle').value,
+                        expression_method: document.getElementById('expressionMethod').value,
+                        primary_color: document.getElementById('primaryColor').value,
+                        secondary_color: document.getElementById('secondaryColor').value,
+                        line_style: document.getElementById('lineStyle').value,
+                        motion_style: document.getElementById('motionStyle').value,
+                        visual_elements: document.getElementById('visualElements').value,
+                        sound_design: document.getElementById('soundDesign').value
+                    }
+                });
+            });
+
+            // 模块4保存
+            document.getElementById('saveModule4').addEventListener('click', () => {
+                saveModule(4, {
+                    worldbuilding_definition: {
+                        world_rules: document.getElementById('worldRules').value,
+                        locations: document.getElementById('locations').value,
+                        timeline: document.getElementById('timeline').value,
+                        conflict_framework: document.getElementById('conflictFramework').value,
+                        consistency_notes: document.getElementById('consistencyNotes').value
+                    }
+                });
+            });
+
+            // 模块5保存
+            document.getElementById('saveModule5').addEventListener('click', () => {
+                saveModule(5, {
+                    animation_style_definition: {
+                        composition: document.getElementById('composition').value,
+                        lighting: document.getElementById('lighting').value,
+                        texture: document.getElementById('texture').value,
+                        character_design_consistency: document.getElementById('characterDesignConsistency').value,
+                        reference_links: document.getElementById('referenceLinks').value
+                    }
+                });
+            });
+
+            // 模块6保存
+            document.getElementById('saveModule6').addEventListener('click', () => {
+                saveModule(6, {
+                    plot_structure_definition: {
+                        mainline: {
+                            logline: document.getElementById('mainlineLogline').value,
+                            goal: document.getElementById('mainlineGoal').value,
+                            conflict: document.getElementById('mainlineConflict').value,
+                            arc: document.getElementById('mainlineArc').value
+                        },
+                        subplots: document.getElementById('subplots').value,
+                        interweaving_plan: document.getElementById('interweavingPlan').value
+                    }
+                });
+            });
+
+            // 模块7保存
+            document.getElementById('saveModule7').addEventListener('click', () => {
+                saveModule(7, {
+                    theme_and_core: {
+                        core_theme: document.getElementById('coreTheme').value,
+                        secondary_themes: document.getElementById('secondaryThemes').value,
+                        theme_manifestations: document.getElementById('themeManifestations').value,
+                        ethics_rating: document.getElementById('ethicsRating').value,
+                        expected_impact: document.getElementById('expectedImpact').value,
+                        cultural_sensitivity: document.getElementById('culturalSensitivity').value
+                    }
+                });
+            });
+
+            // 全局操作
+            document.getElementById('validateAll').addEventListener('click', validateAll);
+            document.getElementById('exportAll').addEventListener('click', exportAll);
+            document.getElementById('viewDecisions').addEventListener('click', viewDecisions);
+        }
+
+        // 保存模块数据
+        async function saveModule(moduleNum, data) {
+            try {
+                const moduleEndpoints = [
+                    'capacity',
+                    'narrative',
+                    'medium',
+                    'worldbuilding',
+                    'style',
+                    'plot',
+                    'theme'
+                ];
+
+                const endpoint = moduleEndpoints[moduleNum - 1];
+                const response = await fetch(`/api/novels/${currentNovelId}/adaptation/${endpoint}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+
+                if (response.ok) {
+                    adaptationStrategyData = await response.json();
+                    updateProgress();
+                    showAlert(`模块${moduleNum}已保存`, 'success');
+                } else {
+                    const error = await response.json();
+                    showAlert(`保存失败: ${error.message}`, 'error');
+                }
+            } catch (e) {
+                showAlert(`保存失败: ${e.message}`, 'error');
+            }
+        }
+
+        // 验证所有模块
+        async function validateAll() {
+            try {
+                const response = await fetch(`/api/novels/${currentNovelId}/adaptation/validate`);
+                const validation = await response.json();
+
+                let html = '<div>';
+                if (validation.is_valid) {
+                    html += '<div class="alert alert-success">✓ 所有模块已完成，数据一致性检查通过</div>';
+                } else {
+                    html += '<div class="alert alert-warning">⚠️ 以下问题需要解决：</div>';
+                    if (validation.issues && validation.issues.length > 0) {
+                        html += '<ul>';
+                        validation.issues.forEach(issue => {
+                            html += `<li>${issue}</li>`;
+                        });
+                        html += '</ul>';
+                    }
+                }
+                html += '<p style="margin-top: 15px; color: #666;">模块完成状态：</p>';
+                html += '<ul>';
+                [1,2,3,4,5,6,7].forEach(i => {
+                    const field = `module${i}_completed`;
+                    const status = adaptationStrategyData[`module${i}_completed`] ? '✓' : '✗';
+                    const moduleName = ['容量规划', '叙事重构', '载体适配', '世界观', '风格', '情节', '主题'][i-1];
+                    html += `<li>${status} 模块${i}：${moduleName}</li>`;
+                });
+                html += '</ul></div>';
+
+                document.getElementById('validationContent').innerHTML = html;
+                document.getElementById('validationModal').classList.add('show');
+            } catch (e) {
+                showAlert(`验证失败: ${e.message}`, 'error');
+            }
+        }
+
+        // 导出所有数据
+        async function exportAll() {
+            try {
+                const response = await fetch(`/api/novels/${currentNovelId}/adaptation/export`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ format: 'json' })
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    const json = JSON.stringify(data, null, 2);
+                    const blob = new Blob([json], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `adaptation-strategy-${currentNovelId}.json`;
+                    a.click();
+                    showAlert('导出成功', 'success');
+                }
+            } catch (e) {
+                showAlert(`导出失败: ${e.message}`, 'error');
+            }
+        }
+
+        // 查看决策日志
+        async function viewDecisions() {
+            try {
+                const response = await fetch(`/api/novels/${currentNovelId}/adaptation/decision-log`);
+                const decisions = await response.json();
+
+                let html = '<div>';
+                if (decisions.length === 0) {
+                    html += '<p style="color: #666;">还没有记录任何决策。</p>';
+                } else {
+                    decisions.forEach(d => {
+                        html += `<div class="list-item">
+                            <div class="item-content">
+                                <div class="item-title">${d.decision_content}</div>
+                                <div class="item-subtitle">
+                                    模块：${d.module} | 时间：${new Date(d.created_at).toLocaleString()}
+                                </div>
+                            </div>
+                        </div>`;
+                    });
+                }
+                html += '</div>';
+
+                document.getElementById('decisionLogContent').innerHTML = html;
+                document.getElementById('decisionLogModal').classList.add('show');
+            } catch (e) {
+                showAlert(`加载决策日志失败: ${e.message}`, 'error');
+            }
+        }
+
+        // 更新进度
+        function updateProgress() {
+            let completed = 0;
+            for (let i = 1; i <= 7; i++) {
+                if (adaptationStrategyData[`module${i}_completed`]) {
+                    completed++;
+                }
+            }
+            document.getElementById('completedModules').textContent = completed;
+            const percentage = (completed / 7) * 100;
+            document.getElementById('progressFill').style.width = percentage + '%';
+        }
+
+        // 显示消息提示
+        function showAlert(message, type = 'info') {
+            const alert = document.createElement('div');
+            alert.className = `alert alert-${type}`;
+            alert.textContent = message;
+
+            const container = document.querySelector('.content-container');
+            container.insertBefore(alert, container.firstChild);
+
+            setTimeout(() => alert.remove(), 3000);
+        }
+
+        // 关闭模态框
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.remove('show');
+        }
+
+        // 点击模态框外部关闭
+        document.addEventListener('click', (e) => {
+            if (e.target.classList.contains('modal')) {
+                e.target.classList.remove('show');
+            }
+        });
+    </script>
+</body>
+</html>

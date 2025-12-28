@@ -1,0 +1,1231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>第三步：剧集拆解 - 小说生成动画片</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .workspace {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* 侧边导航 */
+        .steps-sidebar {
+            width: 280px;
+            background: white;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            padding: 30px 20px;
+        }
+
+        .project-info {
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .project-title {
+            font-size: 1.3rem;
+            color: #333;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .back-link {
+            color: #667eea;
+            text-decoration: none;
+            font-size: 0.9rem;
+        }
+
+        .steps-list {
+            list-style: none;
+        }
+
+        .step-item {
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .step-item:hover {
+            background: #f5f5f5;
+        }
+
+        .step-item.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .step-number {
+            font-size: 0.85rem;
+            opacity: 0.8;
+            margin-bottom: 5px;
+        }
+
+        .step-name {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        /* 主内容 */
+        .main-content {
+            flex: 1;
+            padding: 40px;
+            overflow-y: auto;
+        }
+
+        .content-container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        .page-header {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .page-title {
+            font-size: 2rem;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .page-description {
+            color: #666;
+            line-height: 1.6;
+        }
+
+        /* 卡片样式 */
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 25px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .card-title {
+            font-size: 1.3rem;
+            color: #333;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0f0f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* 按钮 */
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-info {
+            background: #17a2b8;
+            color: white;
+        }
+
+        .btn-sm {
+            padding: 8px 16px;
+            font-size: 0.85rem;
+        }
+
+        /* 剧集列表 */
+        .episodes-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 25px;
+            margin-top: 20px;
+        }
+
+        .episode-card {
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 20px;
+            transition: all 0.3s ease;
+        }
+
+        .episode-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+            border-color: #667eea;
+        }
+
+        .episode-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            margin-bottom: 15px;
+        }
+
+        .episode-number {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: #667eea;
+        }
+
+        .episode-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .episode-content {
+            color: #666;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            margin-bottom: 15px;
+            max-height: 100px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .episode-meta {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 15px;
+            font-size: 0.85rem;
+            color: #999;
+        }
+
+        .episode-meta-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .episode-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        /* 资产选择面板 */
+        .asset-selection-panel {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 15px;
+        }
+
+        .asset-section {
+            margin-bottom: 20px;
+        }
+
+        .asset-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .asset-section-label {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 0.95rem;
+        }
+
+        .asset-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .asset-chip {
+            padding: 6px 12px;
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 15px;
+            font-size: 0.85rem;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .asset-chip .remove-btn {
+            cursor: pointer;
+            color: #dc3545;
+            font-weight: bold;
+        }
+
+        /* 镜头列表 */
+        .scenes-list {
+            margin-top: 20px;
+        }
+
+        .scene-item {
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+            transition: all 0.3s ease;
+        }
+
+        .scene-item:hover {
+            border-color: #667eea;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.1);
+        }
+
+        .scene-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .scene-number {
+            font-weight: 700;
+            color: #667eea;
+            font-size: 0.95rem;
+        }
+
+        .scene-duration {
+            font-size: 0.85rem;
+            color: #999;
+        }
+
+        .scene-description {
+            color: #666;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            margin-bottom: 10px;
+        }
+
+        .scene-assets {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            font-size: 0.85rem;
+            color: #666;
+        }
+
+        .scene-asset-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .scene-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        /* 表单 */
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        textarea.form-control {
+            min-height: 100px;
+            resize: vertical;
+        }
+
+        /* 模态框 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            max-width: 800px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .modal-title {
+            font-size: 1.5rem;
+            color: #333;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #999;
+        }
+
+        /* 资产选择器 */
+        .asset-selector {
+            margin-bottom: 20px;
+        }
+
+        .asset-options {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .asset-option {
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .asset-option:hover {
+            border-color: #667eea;
+        }
+
+        .asset-option.selected {
+            border-color: #667eea;
+            background: #f0f4ff;
+        }
+
+        .asset-option-name {
+            font-weight: 600;
+            color: #333;
+            font-size: 0.9rem;
+        }
+
+        /* 加载状态 */
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+
+        .empty-state-icon {
+            font-size: 3rem;
+            margin-bottom: 20px;
+        }
+
+        /* 标签页 */
+        .tabs-nav {
+            background: white;
+            border-radius: 15px;
+            padding: 10px;
+            margin-bottom: 30px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            display: flex;
+            gap: 10px;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 15px 20px;
+            border: none;
+            background: transparent;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            color: #666;
+            transition: all 0.3s ease;
+        }
+
+        .tab-btn:hover {
+            background: #f5f5f5;
+        }
+
+        .tab-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="workspace">
+        <!-- 侧边导航 -->
+        <div class="steps-sidebar">
+            <div class="project-info">
+                <h2 class="project-title" id="projectTitle">加载中...</h2>
+                <a href="projects.html" class="back-link">← 返回项目列表</a>
+            </div>
+            
+            <ul class="steps-list">
+                <li class="step-item" onclick="navigateToStep(1)">
+                    <div class="step-number">第一步</div>
+                    <div class="step-name">小说分析</div>
+                </li>
+                <li class="step-item" onclick="navigateToStep(2)">
+                    <div class="step-number">第二步</div>
+                    <div class="step-name">素材提取</div>
+                </li>
+                <li class="step-item active">
+                    <div class="step-number">第三步</div>
+                    <div class="step-name">剧集拆解</div>
+                </li>
+            </ul>
+        </div>
+
+        <!-- 主内容 -->
+        <div class="main-content">
+            <div class="content-container">
+                <!-- 页面头部 -->
+                <div class="page-header">
+                    <h1 class="page-title">🎬 第三步：剧集拆解</h1>
+                    <p class="page-description">
+                        将小说内容拆解为剧集和镜头，配置每个剧集的主要资产（角色、场景、服装），
+                        并为每个镜头精确分配资产和生成参数。采用双层级架构：剧集级宏观规划 + 镜头级精准配置。
+                    </p>
+                </div>
+
+                <!-- 标签页导航 -->
+                <div class="tabs-nav">
+                    <button class="tab-btn active" onclick="switchTab('episodes')">
+                        📺 剧集管理
+                    </button>
+                    <button class="tab-btn" onclick="switchTab('scenes')">
+                        🎥 镜头管理
+                    </button>
+                </div>
+
+                <!-- 剧集管理标签页 -->
+                <div id="tab-episodes" class="tab-content active">
+                    <div class="card">
+                        <div class="card-title">
+                            <span>剧集列表</span>
+                            <button class="btn btn-primary btn-sm" onclick="showCreateEpisodeModal()">
+                                + 创建剧集
+                            </button>
+                        </div>
+                        <div id="episodesContainer" class="loading">
+                            <div class="spinner"></div>
+                            <p>加载剧集列表...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 镜头管理标签页 -->
+                <div id="tab-scenes" class="tab-content">
+                    <div class="card">
+                        <div class="card-title">
+                            <span>镜头列表</span>
+                            <div>
+                                <select id="sceneEpisodeFilter" class="form-control" style="width: 200px; display: inline-block; margin-right: 10px;">
+                                    <option value="">所有剧集</option>
+                                </select>
+                                <button class="btn btn-primary btn-sm" onclick="showCreateSceneModal()">
+                                    + 添加镜头
+                                </button>
+                            </div>
+                        </div>
+                        <div id="scenesContainer" class="loading">
+                            <div class="spinner"></div>
+                            <p>加载镜头列表...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 剧集级资产选择模态框 -->
+    <div id="assetSelectionModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">剧集级资产选择</h3>
+                <button class="close-btn" onclick="closeModal('assetSelectionModal')">&times;</button>
+            </div>
+            <p style="color: #666; margin-bottom: 20px;">选择本剧集的主要角色、场景和服装（宏观规划）</p>
+            
+            <form id="assetSelectionForm">
+                <input type="hidden" id="selectedEpisodeId">
+                
+                <div class="asset-selector">
+                    <label class="form-label">主要角色</label>
+                    <div class="asset-options" id="characterOptions"></div>
+                </div>
+
+                <div class="asset-selector">
+                    <label class="form-label">主要场景</label>
+                    <div class="asset-options" id="sceneAssetOptions"></div>
+                </div>
+
+                <div class="asset-selector">
+                    <label class="form-label">主要服装</label>
+                    <div class="asset-options" id="costumeOptions"></div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">剧集伏笔</label>
+                    <textarea class="form-control" id="cliffhangerInput" placeholder="为下一集设置的悬念或伏笔..."></textarea>
+                </div>
+
+                <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('assetSelectionModal')">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 镜头配置模态框 -->
+    <div id="sceneConfigModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">镜头级资产配置</h3>
+                <button class="close-btn" onclick="closeModal('sceneConfigModal')">&times;</button>
+            </div>
+            <p style="color: #666; margin-bottom: 20px;">为镜头精确配置角色、服装、场景等资产（精准配置）</p>
+            
+            <form id="sceneConfigForm">
+                <input type="hidden" id="selectedSceneId">
+                
+                <div class="form-group">
+                    <label class="form-label">选择角色</label>
+                    <select class="form-control" id="sceneCharacterSelect">
+                        <option value="">请选择角色</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">选择服装</label>
+                    <select class="form-control" id="sceneCostumeSelect">
+                        <option value="">请选择服装</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">选择场景</label>
+                    <select class="form-control" id="sceneLocationSelect">
+                        <option value="">请选择场景</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">角色表情</label>
+                    <select class="form-control" id="sceneExpressionSelect">
+                        <option value="neutral">中性</option>
+                        <option value="happy">开心</option>
+                        <option value="sad">悲伤</option>
+                        <option value="angry">愤怒</option>
+                        <option value="surprised">惊讶</option>
+                        <option value="fearful">恐惧</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">角色动作</label>
+                    <input type="text" class="form-control" id="sceneActionInput" placeholder="例如：走路、说话、挥手...">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">情感提示词</label>
+                    <textarea class="form-control" id="sceneEmotionInput" placeholder="描述场景的情感氛围..."></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">视觉提示词</label>
+                    <textarea class="form-control" id="sceneVisualInput" placeholder="描述画面的视觉效果..."></textarea>
+                </div>
+
+                <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('sceneConfigModal')">取消</button>
+                    <button type="submit" class="btn btn-primary">保存配置</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // 全局变量
+        let novelId = null;
+        let currentEpisodes = [];
+        let currentScenes = [];
+        let allCharacters = [];
+        let allSceneAssets = [];
+        let allCostumes = [];
+        let selectedAssets = {
+            characters: [],
+            scenes: [],
+            costumes: []
+        };
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', async () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            novelId = urlParams.get('novelId');
+
+            if (!novelId) {
+                alert('缺少项目ID参数');
+                window.location.href = 'projects.html';
+                return;
+            }
+
+            await loadProjectInfo();
+            await loadEpisodes();
+            await loadAllAssets();
+        });
+
+        // 加载项目信息
+        async function loadProjectInfo() {
+            try {
+                const response = await fetch(`/api/novels/${novelId}`);
+                if (!response.ok) throw new Error('Failed to load project');
+                
+                const data = await response.json();
+                document.getElementById('projectTitle').textContent = '《' + (data.title || '未命名项目') + '》';
+            } catch (error) {
+                console.error('Error loading project:', error);
+                document.getElementById('projectTitle').textContent = '加载失败';
+            }
+        }
+
+        // 切换标签页
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            document.getElementById(`tab-${tabName}`).classList.add('active');
+
+            if (tabName === 'episodes') {
+                loadEpisodes();
+            } else if (tabName === 'scenes') {
+                loadScenes();
+            }
+        }
+
+        // 加载所有资产（角色、场景、服装）
+        async function loadAllAssets() {
+            try {
+                // 加载角色
+                const charResponse = await fetch(`/api/assets?novelId=${novelId}&type=character`);
+                if (charResponse.ok) {
+                    const charData = await charResponse.json();
+                    allCharacters = charData.assets || [];
+                }
+
+                // 加载场景
+                const sceneResponse = await fetch(`/api/assets?novelId=${novelId}&type=scene`);
+                if (sceneResponse.ok) {
+                    const sceneData = await sceneResponse.json();
+                    allSceneAssets = sceneData.assets || [];
+                }
+
+                // 使用新的通用接口加载服装
+                const costumeResponse = await fetch(`/api/assets?novelId=${novelId}&type=costume`);
+                if (costumeResponse.ok) {
+                    const costumeData = await costumeResponse.json();
+                    allCostumes = costumeData.assets || [];
+                }
+            } catch (error) {
+                console.error('Error loading assets:', error);
+            }
+        }
+
+        // 加载剧集列表
+        async function loadEpisodes() {
+            const container = document.getElementById('episodesContainer');
+            container.innerHTML = '<div class="loading"><div class="spinner"></div><p>加载剧集列表...</p></div>';
+
+            try {
+                const response = await fetch(`/api/episodes?novelId=${novelId}`);
+                if (!response.ok) throw new Error('Failed to load episodes');
+                
+                const data = await response.json();
+                currentEpisodes = data.episodes || [];
+
+                if (currentEpisodes.length === 0) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📺</div>
+                            <p>还没有剧集，点击右上角"创建剧集"按钮开始</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                renderEpisodes();
+            } catch (error) {
+                console.error('Error loading episodes:', error);
+                container.innerHTML = `<div class="empty-state"><p>加载失败: ${error.message}</p></div>`;
+            }
+        }
+
+        // 渲染剧集列表
+        function renderEpisodes() {
+            const container = document.getElementById('episodesContainer');
+            container.innerHTML = `
+                <div class="episodes-grid">
+                    ${currentEpisodes.map(ep => {
+                        const mainChars = ep.main_characters ? JSON.parse(ep.main_characters) : [];
+                        const mainScenes = ep.main_scenes ? JSON.parse(ep.main_scenes) : [];
+                        const mainCostumes = ep.main_costumes ? JSON.parse(ep.main_costumes) : [];
+                        
+                        return `
+                            <div class="episode-card">
+                                <div class="episode-header">
+                                    <div class="episode-number">第 ${ep.episode_number} 集</div>
+                                </div>
+                                <div class="episode-title">${ep.title || '未命名剧集'}</div>
+                                <div class="episode-content">${ep.content || '暂无内容'}</div>
+                                <div class="episode-meta">
+                                    <div class="episode-meta-item">
+                                        <span>👤</span>
+                                        <span>${mainChars.length} 角色</span>
+                                    </div>
+                                    <div class="episode-meta-item">
+                                        <span>🏞️</span>
+                                        <span>${mainScenes.length} 场景</span>
+                                    </div>
+                                    <div class="episode-meta-item">
+                                        <span>👔</span>
+                                        <span>${mainCostumes.length} 服装</span>
+                                    </div>
+                                </div>
+                                ${ep.cliffhanger ? `<div style="background: #fff3cd; padding: 10px; border-radius: 5px; font-size: 0.85rem; margin-bottom: 10px;"><strong>伏笔：</strong>${ep.cliffhanger}</div>` : ''}
+                                <div class="episode-actions">
+                                    <button class="btn btn-sm btn-primary" onclick="selectEpisodeAssets('${ep.id}')">
+                                        配置资产
+                                    </button>
+                                    <button class="btn btn-sm btn-info" onclick="viewEpisodeScenes('${ep.id}')">
+                                        查看镜头
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        }
+
+        // 加载镜头列表
+        async function loadScenes(episodeId = null) {
+            const container = document.getElementById('scenesContainer');
+            container.innerHTML = '<div class="loading"><div class="spinner"></div><p>加载镜头列表...</p></div>';
+
+            try {
+                let url = `/api/scenes`;
+                if (episodeId) {
+                    url += `?episodeId=${episodeId}`;
+                }
+
+                const response = await fetch(url);
+                if (!response.ok) throw new Error('Failed to load scenes');
+                
+                const data = await response.json();
+                currentScenes = data.scenes || [];
+
+                // 填充剧集筛选器
+                const filterSelect = document.getElementById('sceneEpisodeFilter');
+                filterSelect.innerHTML = '<option value="">所有剧集</option>' + 
+                    currentEpisodes.map(ep => `<option value="${ep.id}">第 ${ep.episode_number} 集</option>`).join('');
+
+                if (currentScenes.length === 0) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">🎥</div>
+                            <p>还没有镜头，点击右上角"添加镜头"按钮开始</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                renderScenes();
+            } catch (error) {
+                console.error('Error loading scenes:', error);
+                container.innerHTML = `<div class="empty-state"><p>加载失败: ${error.message}</p></div>`;
+            }
+        }
+
+        // 渲染镜头列表
+        function renderScenes() {
+            const container = document.getElementById('scenesContainer');
+            container.innerHTML = `
+                <div class="scenes-list">
+                    ${currentScenes.map(scene => {
+                        const char = allCharacters.find(c => c.id === scene.selected_character_id);
+                        const sceneAsset = allSceneAssets.find(s => s.id === scene.selected_scene_id);
+                        const costume = allCostumes.find(c => c.id === scene.selected_costume_id);
+                        
+                        return `
+                            <div class="scene-item">
+                                <div class="scene-header">
+                                    <div class="scene-number">镜头 #${scene.scene_number || scene.id}</div>
+                                    <div class="scene-duration">${scene.duration || 5}秒</div>
+                                </div>
+                                <div class="scene-description">${scene.description || '暂无描述'}</div>
+                                <div class="scene-assets">
+                                    ${char ? `<div class="scene-asset-item">👤 ${char.name}</div>` : ''}
+                                    ${sceneAsset ? `<div class="scene-asset-item">🏞️ ${sceneAsset.name}</div>` : ''}
+                                    ${costume ? `<div class="scene-asset-item">👔 ${costume.name}</div>` : ''}
+                                    ${scene.character_expression ? `<div class="scene-asset-item">😊 ${scene.character_expression}</div>` : ''}
+                                </div>
+                                <div class="scene-actions">
+                                    <button class="btn btn-sm btn-primary" onclick="configureScene('${scene.id}')">
+                                        配置资产
+                                    </button>
+                                    <button class="btn btn-sm btn-success" onclick="generateSceneAssets('${scene.id}')">
+                                        生成素材
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        }
+
+        // 选择剧集级资产
+        async function selectEpisodeAssets(episodeId) {
+            document.getElementById('selectedEpisodeId').value = episodeId;
+            
+            // 填充资产选项
+            document.getElementById('characterOptions').innerHTML = allCharacters.map(char => `
+                <div class="asset-option" data-id="${char.id}" onclick="toggleAssetSelection('characters', '${char.id}')">
+                    <div class="asset-option-name">${char.name}</div>
+                </div>
+            `).join('');
+
+            document.getElementById('sceneAssetOptions').innerHTML = allSceneAssets.map(scene => `
+                <div class="asset-option" data-id="${scene.id}" onclick="toggleAssetSelection('scenes', '${scene.id}')">
+                    <div class="asset-option-name">${scene.name}</div>
+                </div>
+            `).join('');
+
+            document.getElementById('costumeOptions').innerHTML = allCostumes.map(costume => `
+                <div class="asset-option" data-id="${costume.id}" onclick="toggleAssetSelection('costumes', '${costume.id}')">
+                    <div class="asset-option-name">${costume.name}</div>
+                </div>
+            `).join('');
+
+            // 加载已选择的资产
+            const episode = currentEpisodes.find(ep => ep.id === episodeId);
+            if (episode) {
+                selectedAssets.characters = episode.main_characters ? JSON.parse(episode.main_characters) : [];
+                selectedAssets.scenes = episode.main_scenes ? JSON.parse(episode.main_scenes) : [];
+                selectedAssets.costumes = episode.main_costumes ? JSON.parse(episode.main_costumes) : [];
+                document.getElementById('cliffhangerInput').value = episode.cliffhanger || '';
+                
+                // 更新UI显示选中状态
+                updateAssetSelectionUI();
+            }
+
+            document.getElementById('assetSelectionModal').classList.add('show');
+        }
+
+        // 切换资产选择
+        function toggleAssetSelection(type, assetId) {
+            const index = selectedAssets[type].indexOf(assetId);
+            if (index > -1) {
+                selectedAssets[type].splice(index, 1);
+            } else {
+                selectedAssets[type].push(assetId);
+            }
+            updateAssetSelectionUI();
+        }
+
+        // 更新资产选择UI
+        function updateAssetSelectionUI() {
+            ['characters', 'scenes', 'costumes'].forEach(type => {
+                const options = document.querySelectorAll(`#${type === 'characters' ? 'character' : type === 'scenes' ? 'sceneAsset' : 'costume'}Options .asset-option`);
+                options.forEach(opt => {
+                    const id = opt.getAttribute('data-id');
+                    if (selectedAssets[type].includes(id)) {
+                        opt.classList.add('selected');
+                    } else {
+                        opt.classList.remove('selected');
+                    }
+                });
+            });
+        }
+
+        // 保存剧集级资产选择
+        document.getElementById('assetSelectionForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const episodeId = document.getElementById('selectedEpisodeId').value;
+            const cliffhanger = document.getElementById('cliffhangerInput').value;
+
+            try {
+                // 保存主要角色
+                await fetch(`/api/asset-management/episodes/${episodeId}/characters`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ characterIds: selectedAssets.characters })
+                });
+
+                // 保存主要场景
+                await fetch(`/api/asset-management/episodes/${episodeId}/scenes`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ sceneIds: selectedAssets.scenes })
+                });
+
+                // 保存主要服装
+                await fetch(`/api/asset-management/episodes/${episodeId}/costumes`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ costumeIds: selectedAssets.costumes })
+                });
+
+                // 保存伏笔
+                if (cliffhanger) {
+                    await fetch(`/api/asset-management/episodes/${episodeId}/cliffhanger`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ cliffhanger })
+                    });
+                }
+
+                alert('剧集资产选择保存成功！');
+                closeModal('assetSelectionModal');
+                await loadEpisodes();
+            } catch (error) {
+                console.error('Error saving episode assets:', error);
+                alert('保存失败: ' + error.message);
+            }
+        });
+
+        // 配置镜头级资产
+        async function configureScene(sceneId) {
+            document.getElementById('selectedSceneId').value = sceneId;
+            
+            // 填充角色、服装、场景选择器
+            document.getElementById('sceneCharacterSelect').innerHTML = 
+                '<option value="">请选择角色</option>' + 
+                allCharacters.map(char => `<option value="${char.id}">${char.name}</option>`).join('');
+
+            document.getElementById('sceneCostumeSelect').innerHTML = 
+                '<option value="">请选择服装</option>' + 
+                allCostumes.map(costume => `<option value="${costume.id}">${costume.name}</option>`).join('');
+
+            document.getElementById('sceneLocationSelect').innerHTML = 
+                '<option value="">请选择场景</option>' + 
+                allSceneAssets.map(scene => `<option value="${scene.id}">${scene.name}</option>`).join('');
+
+            // 加载镜头当前配置
+            const scene = currentScenes.find(s => s.id === sceneId);
+            if (scene) {
+                document.getElementById('sceneCharacterSelect').value = scene.selected_character_id || '';
+                document.getElementById('sceneCostumeSelect').value = scene.selected_costume_id || '';
+                document.getElementById('sceneLocationSelect').value = scene.selected_scene_id || '';
+                document.getElementById('sceneExpressionSelect').value = scene.character_expression || 'neutral';
+                document.getElementById('sceneActionInput').value = scene.character_action || '';
+                document.getElementById('sceneEmotionInput').value = scene.emotion_prompt || '';
+                document.getElementById('sceneVisualInput').value = scene.visual_prompt || '';
+            }
+
+            document.getElementById('sceneConfigModal').classList.add('show');
+        }
+
+        // 保存镜头级资产配置
+        document.getElementById('sceneConfigForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const sceneId = document.getElementById('selectedSceneId').value;
+
+            try {
+                // 保存角色
+                const characterId = document.getElementById('sceneCharacterSelect').value;
+                if (characterId) {
+                    await fetch(`/api/asset-management/scenes/${sceneId}/character`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ characterId })
+                    });
+                }
+
+                // 保存服装
+                const costumeId = document.getElementById('sceneCostumeSelect').value;
+                if (costumeId) {
+                    await fetch(`/api/asset-management/scenes/${sceneId}/costume`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ costumeId })
+                    });
+                }
+
+                // 保存场景
+                const sceneAssetId = document.getElementById('sceneLocationSelect').value;
+                if (sceneAssetId) {
+                    await fetch(`/api/asset-management/scenes/${sceneId}/location`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ sceneAssetId })
+                    });
+                }
+
+                // 保存动作和表情
+                const expression = document.getElementById('sceneExpressionSelect').value;
+                const action = document.getElementById('sceneActionInput').value;
+                await fetch(`/api/asset-management/scenes/${sceneId}/action`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ expression, action })
+                });
+
+                // 保存提示词
+                const emotionPrompt = document.getElementById('sceneEmotionInput').value;
+                const visualPrompt = document.getElementById('sceneVisualInput').value;
+                await fetch(`/api/asset-management/scenes/${sceneId}/prompts`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ emotionPrompt, visualPrompt })
+                });
+
+                alert('镜头配置保存成功！');
+                closeModal('sceneConfigModal');
+                await loadScenes();
+            } catch (error) {
+                console.error('Error saving scene config:', error);
+                alert('保存失败: ' + error.message);
+            }
+        });
+
+        // 模态框操作
+        function showCreateEpisodeModal() {
+            alert('创建剧集功能待实现');
+        }
+
+        function showCreateSceneModal() {
+            alert('添加镜头功能待实现');
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.remove('show');
+        }
+
+        function viewEpisodeScenes(episodeId) {
+            switchTab('scenes');
+            loadScenes(episodeId);
+        }
+
+        function generateSceneAssets(sceneId) {
+            alert('生成镜头素材功能待实现，镜头ID: ' + sceneId);
+        }
+
+        // 剧集筛选器
+        document.getElementById('sceneEpisodeFilter').addEventListener('change', (e) => {
+            const episodeId = e.target.value;
+            loadScenes(episodeId || null);
+        });
+
+        // 导航函数
+        function navigateToStep(stepNumber) {
+            if (stepNumber === 1) {
+                window.location.href = `project-novel-analysis.html?novelId=${novelId}`;
+            } else if (stepNumber === 2) {
+                window.location.href = `project-asset-extraction.html?novelId=${novelId}`;
+            }
+        }
+    </script>
+</body>
+</html>

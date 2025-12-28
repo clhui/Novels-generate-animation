@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小说上传与改编</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+            min-height: 100vh; 
+            padding: 20px; 
+        }
+        .container { max-width: 1200px; margin: 0 auto; }
+        header { background: white; padding: 25px; border-radius: 15px; margin-bottom: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+        h1 { color: #667eea; font-size: 2rem; margin-bottom: 10px; }
+        .subtitle { color: #666; font-size: 1rem; }
+        .main-content { background: white; border-radius: 15px; padding: 40px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+        .step-indicator { display: flex; gap: 15px; margin-bottom: 40px; }
+        .step { flex: 1; padding: 20px; text-align: center; background: #f5f5f5; border-radius: 10px; font-weight: 600; color: #999; }
+        .step.active { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+        .section { margin-bottom: 40px; }
+        .section-title { font-size: 1.5rem; color: #333; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 3px solid #667eea; }
+        .original-content { padding: 20px; background: #f8f9fa; border-radius: 10px; max-height: 300px; overflow-y: auto; line-height: 1.8; color: #333; font-size: 0.95rem; }
+        .adaptation-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 30px; }
+        .option-card { padding: 25px; border-radius: 10px; cursor: pointer; transition: all 0.3s ease; border: 3px solid #e0e0e0; text-align: center; }
+        .option-card:hover { border-color: #667eea; transform: translateY(-3px); box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3); }
+        .option-card.selected { border-color: #667eea; background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%); }
+        .option-icon { font-size: 3rem; margin-bottom: 10px; }
+        .option-title { font-size: 1.1rem; font-weight: 600; color: #333; margin-bottom: 5px; }
+        .option-desc { font-size: 0.85rem; color: #666; }
+        .ai-service-select { margin-bottom: 30px; }
+        label { display: block; margin-bottom: 8px; font-weight: 600; color: #333; }
+        select { width: 100%; padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 1rem; }
+        .btn-group { display: flex; gap: 15px; justify-content: center; margin-top: 40px; }
+        .btn { padding: 15px 40px; border: none; border-radius: 10px; font-size: 1.1rem; cursor: pointer; font-weight: 600; transition: all 0.3s ease; }
+        .btn-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4); }
+        .btn-success { background: linear-gradient(135deg, #28a745 0%, #20c997 100%); color: white; }
+        .btn-success:hover { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(40, 167, 69, 0.4); }
+        .btn-secondary { background: white; color: #667eea; border: 2px solid #667eea; }
+        .btn-secondary:hover { background: #f0f4ff; }
+        .loading { text-align: center; padding: 40px; display: none; }
+        .loading.show { display: block; }
+        .spinner { border: 4px solid #f3f3f3; border-top: 4px solid #667eea; border-radius: 50%; width: 50px; height: 50px; animation: spin 1s linear infinite; margin: 0 auto 20px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .result-section { display: none; padding: 30px; background: #f8f9fa; border-radius: 10px; margin-top: 30px; }
+        .result-section.show { display: block; }
+        .result-content { max-height: 400px; overflow-y: auto; padding: 20px; background: white; border-radius: 8px; line-height: 1.8; color: #333; }
+        
+        /* 弹窗样式 */
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.5); }
+        .modal.show { display: block; }
+        .modal-content { background-color: #fefefe; margin: 5% auto; padding: 0; border-radius: 15px; width: 90%; max-width: 900px; box-shadow: 0 15px 50px rgba(0,0,0,0.3); animation: slideDown 0.3s ease; }
+        @keyframes slideDown { from { transform: translateY(-50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .modal-header { padding: 25px 30px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 15px 15px 0 0; color: white; display: flex; justify-content: space-between; align-items: center; }
+        .modal-header h2 { margin: 0; font-size: 1.5rem; }
+        .modal-body { padding: 30px; max-height: 60vh; overflow-y: auto; }
+        .modal-footer { padding: 20px 30px; background: #f8f9fa; border-radius: 0 0 15px 15px; display: flex; gap: 15px; justify-content: flex-end; }
+        .close { color: white; font-size: 28px; font-weight: bold; cursor: pointer; transition: all 0.3s; }
+        .close:hover { transform: scale(1.2); }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📚 第一步：小说上传与改编</h1>
+            <p class="subtitle">上传您的小说并选择改编风格，或直接使用原文进行后续制作</p>
+        </header>
+
+        <div class="main-content">
+            <div class="step-indicator">
+                <div class="step active">1. 小说上传与改编</div>
+                <div class="step">2. 小说分析</div>
+                <div class="step">3. 素材提取</div>
+                <div class="step">4. 剧集拆解</div>
+            </div>
+
+            <!-- 原文展示 -->
+            <div class="section">
+                <h2 class="section-title">📖 原文内容</h2>
+                <div class="original-content" id="originalContent">
+                    <p>加载中...</p>
+                </div>
+            </div>
+
+            <!-- 改编后的内容展示（如果存在） -->
+            <div class="section" id="adaptedSection" style="display: none;">
+                <h2 class="section-title">✨ 改编后的内容</h2>
+                <div class="original-content" id="adaptedContentDisplay">
+                    <p>暂无改编内容</p>
+                </div>
+            </div>
+
+            <!-- 加载状态 -->
+            <div class="loading" id="loadingState">
+                <div class="spinner"></div>
+                <p>正在进行AI改编，请稍候...</p>
+            </div>
+
+            <!-- 按钮组 -->
+            <div class="btn-group">
+                <button class="btn btn-secondary" onclick="goBack()">返回项目列表</button>
+                <button class="btn btn-primary" id="adaptBtn" onclick="openAdaptationModal()">选择改编风格</button>
+                <button class="btn btn-success" id="saveBtn" onclick="saveAdaptation()" style="display: none;">确认并保存</button>
+                <button class="btn btn-primary" id="nextBtn" onclick="goToNextStep()">下一步</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 改编风格选择弹窗 -->
+    <div class="modal" id="adaptationModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>🎭 选择改编风格</h2>
+                <span class="close" onclick="closeAdaptationModal()">&times;</span>
+            </div>
+            <div class="modal-body">
+                <p style="color: #666; margin-bottom: 20px;">选择一种动画风格来改编您的小说，或直接使用原文</p>
+                
+                <div class="adaptation-options">
+                    <div class="option-card" data-type="original" onclick="selectAdaptation('original')">
+                        <div class="option-icon">📄</div>
+                        <div class="option-title">使用原文</div>
+                        <div class="option-desc">不进行改编，直接使用原小说内容</div>
+                    </div>
+                    <div class="option-card" data-type="hot-blooded" onclick="selectAdaptation('hot-blooded')">
+                        <div class="option-icon">🔥</div>
+                        <div class="option-title">热血动漫风</div>
+                        <div class="option-desc">强化战斗、冒险、成长元素</div>
+                    </div>
+                    <div class="option-card" data-type="suspense" onclick="selectAdaptation('suspense')">
+                        <div class="option-icon">🔍</div>
+                        <div class="option-title">悬疑推理风</div>
+                        <div class="option-desc">增强悬念、线索、逻辑推理</div>
+                    </div>
+                    <div class="option-card" data-type="comedy" onclick="selectAdaptation('comedy')">
+                        <div class="option-icon">😄</div>
+                        <div class="option-title">喜剧搞笑风</div>
+                        <div class="option-desc">突出幽默、反转、轻松氛围</div>
+                    </div>
+                    <div class="option-card" data-type="daily" onclick="selectAdaptation('daily')">
+                        <div class="option-icon">🏠</div>
+                        <div class="option-title">日常治愈风</div>
+                        <div class="option-desc">温馨日常、情感细腻、治愈系</div>
+                    </div>
+                    <div class="option-card" data-type="romance" onclick="selectAdaptation('romance')">
+                        <div class="option-icon">💕</div>
+                        <div class="option-title">浪漫恋爱风</div>
+                        <div class="option-desc">强化情感线、浪漫情节、恋爱氛围</div>
+                    </div>
+                </div>
+
+                <!-- AI服务选择 -->
+                <div class="ai-service-select" id="aiServiceSection" style="display: none; margin-top: 20px;">
+                    <label for="apiSelect">🤖 选择AI服务</label>
+                    <select id="apiSelect">
+                        <option value="">加载中...</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeAdaptationModal()">取消</button>
+                <button class="btn btn-primary" id="confirmAdaptBtn" onclick="confirmAdaptation()">开始改编</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let projectId = null;
+        let currentNovel = null;
+        let selectedType = null;
+        let adaptedScript = null;
+
+        // 改编类型对应的系统提示词
+        const ADAPTATION_PROMPTS = {
+            'hot-blooded': `你是一位专业的热血动漫剧本改编专家。请将小说改编为热血动漫风格：
+
+1. **强化战斗与冒险**：增加动作场景描写，突出战斗张力和冒险刺激感
+2. **突出成长主题**：强化主角的成长历程、突破极限、超越自我的情节
+3. **增强情感爆发**：在关键时刻添加热血台词、激昂配乐、燃烧斗志的描写
+4. **友情与羁绊**：强调伙伴之间的信任、团队配合、共同战斗的情谊
+5. **明确目标与挑战**：清晰设定主角的目标，以及为此要面对的强大对手和困难
+
+请保持原小说的核心剧情，同时融入热血动漫的典型元素。改编后的内容应该适合动画表现，场景描写具体生动。`,
+
+            'suspense': `你是一位专业的悬疑推理剧本改编专家。请将小说改编为悬疑推理风格：
+
+1. **增强悬念设置**：在关键处设置悬念、伏笔，吊起观众好奇心
+2. **线索布局**：合理安排线索，让观众可以跟随主角一起推理
+3. **逻辑推理**：强化推理过程的逻辑性和合理性，增加智力对抗
+4. **反转与真相**：设置合理的反转情节，真相揭晓时震撼人心
+5. **氛围营造**：通过环境描写营造紧张、神秘的氛围
+
+请保持原小说的核心剧情，同时融入悬疑推理的典型元素。改编后的内容应该适合动画表现，注重节奏和氛围。`,
+
+            'comedy': `你是一位专业的喜剧动画剧本改编专家。请将小说改编为喜剧搞笑风格：
+
+1. **幽默对话**：增加风趣幽默的对话，使用双关语、反讽等喜剧技巧
+2. **夸张表现**：适当夸张角色的反应和动作，增强喜剧效果
+3. **反转情节**：设置意料之外的情节反转，制造笑点
+4. **角色互动**：强化角色间的喜剧互动，突出性格反差带来的喜剧效果
+5. **轻松氛围**：保持整体轻松愉快的氛围，避免过于沉重的情节
+
+请保持原小说的核心剧情，同时融入喜剧元素。改编后的内容应该适合动画表现，节奏明快，笑点密集。`,
+
+            'daily': `你是一位专业的日常治愈系动画剧本改编专家。请将小说改编为日常治愈风格：
+
+1. **生活细节**：增加日常生活的细腻描写，捕捉平凡中的温馨时刻
+2. **情感表达**：细腻刻画角色的内心情感，强调人与人之间的温暖联系
+3. **治愈元素**：融入美食、自然风景、小动物等治愈元素
+4. **节奏舒缓**：放慢叙事节奏，让观众可以沉浸在温馨氛围中
+5. **正能量**：传递积极向上的价值观，给人温暖和希望
+
+请保持原小说的核心剧情，同时融入日常治愈的典型元素。改编后的内容应该适合动画表现，画面温馨，情感细腻。`,
+
+            'romance': `你是一位专业的浪漫恋爱动画剧本改编专家。请将小说改编为浪漫恋爱风格：
+
+1. **情感线强化**：突出男女主角的情感发展，增加浪漫情节和甜蜜互动
+2. **心动时刻**：设计让人心动的桥段，如意外相遇、深情告白、浪漫约会
+3. **情绪波动**：刻画恋爱中的喜怒哀乐，误会、和解、成长等情感起伏
+4. **浪漫氛围**：通过环境渲染（樱花、夕阳、星空等）营造浪漫氛围
+5. **内心独白**：增加角色的内心独白，展现对彼此的情感和想法
+
+请保持原小说的核心剧情，同时强化浪漫恋爱元素。改编后的内容应该适合动画表现，画面唯美，情感动人。`
+        };
+
+        // 页面加载时初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            projectId = urlParams.get('id');
+            
+            if (!projectId) {
+                alert('缺少项目ID');
+                window.location.href = '/projects.html';
+                return;
+            }
+            
+            loadProject();
+            loadAIServices();
+        });
+
+        // 加载项目信息
+        async function loadProject() {
+            try {
+                const response = await fetch(`/api/novels/${projectId}`);
+                const novel = await response.json();
+                currentNovel = novel;
+                
+                console.log('📚 加载项目数据:', {
+                    title: '《' + novel.title + '》',
+                    has_original_content: !!novel.original_content,
+                    has_adapted_script: !!novel.adapted_script,
+                    adaptation_type: novel.adaptation_type,
+                    original_length: novel.original_content?.length,
+                    adapted_length: novel.adapted_script?.length
+                });
+                
+                // 显示原文内容（优先使用 original_content）
+                const originalContentDisplay = novel.original_content || novel.content || '暂无内容';
+                document.getElementById('originalContent').textContent = originalContentDisplay;
+                console.log('✅ 原文内容已显示，长度:', originalContentDisplay.length);
+                
+                // 如果存在改编后的内容，显示改编区域
+                if (novel.adapted_script || (novel.adaptation_type && novel.adaptation_type !== 'original')) {
+                    const adaptedContentDisplay = novel.adapted_script || novel.content || '暂无改编内容';
+                    document.getElementById('adaptedContentDisplay').textContent = adaptedContentDisplay;
+                    document.getElementById('adaptedSection').style.display = 'block';
+                    console.log('✨ 改编内容已显示，长度:', adaptedContentDisplay.length);
+                    
+                    // 如果已有改编结果，保存到前端变量
+                    adaptedScript = adaptedContentDisplay;
+                    selectedType = novel.adaptation_type;
+                } else {
+                    console.log('⚠️ 没有改编内容');
+                }
+                
+            } catch (error) {
+                console.error('❌ 加载项目失败:', error);
+                alert('加载项目失败，请重试');
+            }
+        }
+
+        // 加载AI服务列表
+        async function loadAIServices() {
+            try {
+                const response = await fetch('/api/configs?apiType=text2text');
+                const configs = await response.json();
+                
+                const select = document.getElementById('apiSelect');
+                select.innerHTML = '<option value="">请选择AI服务</option>';
+                
+                configs.forEach(config => {
+                    const option = document.createElement('option');
+                    option.value = config.id;
+                    option.textContent = `${config.name} (${config.modelType})`;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('加载AI服务失败:', error);
+            }
+        }
+
+        // 选择改编类型
+        function selectAdaptation(type) {
+            selectedType = type;
+            adaptedScript = null; // 清除之前的改编结果
+            
+            // 更新选中状态
+            document.querySelectorAll('.option-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            document.querySelector(`[data-type="${type}"]`).classList.add('selected');
+            
+            // 如果不是原文，显示AI服务选择
+            if (type !== 'original') {
+                document.getElementById('aiServiceSection').style.display = 'block';
+            } else {
+                document.getElementById('aiServiceSection').style.display = 'none';
+            }
+        }
+
+        // 打开改编弹窗
+        function openAdaptationModal() {
+            document.getElementById('adaptationModal').classList.add('show');
+        }
+
+        // 关闭改编弹窗
+        function closeAdaptationModal() {
+            document.getElementById('adaptationModal').classList.remove('show');
+            // 重置选择状态
+            document.querySelectorAll('.option-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            document.getElementById('aiServiceSection').style.display = 'none';
+            // 注意：不要重置 selectedType，因为关闭弹窗后还需要用到这个值
+            // selectedType = null; // 删除这行
+        }
+
+        // 确认改编（相当于原来的 startAdaptation）
+        async function confirmAdaptation() {
+            if (!selectedType) {
+                alert('请选择一种改编风格或使用原文');
+                return;
+            }
+            
+            // 如果选择原文，直接显示原文并允许保存，不需要选择AI
+            if (selectedType === 'original') {
+                // 关闭弹窗
+                closeAdaptationModal();
+                
+                adaptedScript = currentNovel.original_content || currentNovel.content;
+                document.getElementById('adaptedContentDisplay').textContent = adaptedScript;
+                document.getElementById('adaptedSection').style.display = 'block';
+                
+                // 显示保存按钮
+                document.getElementById('saveBtn').style.display = 'inline-block';
+                return;
+            }
+            
+            // 如果选择其他改编风格，检查是否选择了AI服务
+            const apiId = document.getElementById('apiSelect').value;
+            if (!apiId) {
+                alert('请选择AI服务');
+                return; // 不关闭弹窗，让用户选择AI
+            }
+            
+            // 关闭弹窗
+            closeAdaptationModal();
+            
+            // 执行AI改编
+            await performAdaptation(apiId);
+        }
+
+        // 执行AI改编（不保存）
+        async function performAdaptation(apiId) {
+            console.log('🔧 performAdaptation 被调用:', {
+                selectedType,
+                apiId,
+                hasPrompt: !!ADAPTATION_PROMPTS[selectedType]
+            });
+            
+            const systemPrompt = ADAPTATION_PROMPTS[selectedType];
+            
+            if (!systemPrompt) {
+                console.error('❌ 未找到改编提示词:', selectedType);
+                console.log('可用的提示词类型:', Object.keys(ADAPTATION_PROMPTS));
+                alert('未找到对应的改编提示词（selectedType: ' + selectedType + '）');
+                return;
+            }
+            
+            // 显示加载状态
+            document.getElementById('loadingState').classList.add('show');
+            document.getElementById('adaptBtn').style.display = 'none';
+            
+            try {
+                // 调用后端API进行改编，但不保存
+                const response = await fetch(`/api/novels/${projectId}/adapt-script`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        apiId: apiId,
+                        adaptationType: selectedType,
+                        systemPrompt: systemPrompt,
+                        useOriginal: false,
+                        temperature: 0.7,
+                        max_tokens: 4000,
+                        preview: true  // 添加preview参数，表示只预览不保存
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (!response.ok) {
+                    throw new Error(result.message || '改编失败');
+                }
+                
+                // 显示改编结果（不保存）
+                adaptedScript = result.adaptedScript;
+                document.getElementById('adaptedContentDisplay').textContent = adaptedScript;
+                document.getElementById('adaptedSection').style.display = 'block';
+                document.getElementById('loadingState').classList.remove('show');
+                
+                // 显示保存按钮
+                document.getElementById('saveBtn').style.display = 'inline-block';
+                
+                alert('改编完成！请确认内容后点击“确认并保存”');
+                
+            } catch (error) {
+                console.error('改编失败:', error);
+                alert('改编失败: ' + error.message);
+                document.getElementById('loadingState').classList.remove('show');
+                document.getElementById('adaptBtn').style.display = 'inline-block';
+            }
+        }
+
+        // 步骤2: 确认并保存改编结果
+        async function saveAdaptation() {
+            if (!adaptedScript) {
+                alert('没有改编结果可以保存');
+                return;
+            }
+            
+            try {
+                // 直接保存前端已有的改编结果，不再调用AI
+                const response = await fetch(`/api/novels/${projectId}/save-adapted-script`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        adaptedScript: adaptedScript,
+                        adaptationType: selectedType
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (!response.ok) {
+                    throw new Error(result.message || '保存失败');
+                }
+                
+                alert('改编结果已保存！');
+                
+                // 隐藏保存按钮，显示下一步按钮
+                document.getElementById('saveBtn').style.display = 'none';
+                document.getElementById('nextBtn').style.display = 'inline-block';
+                
+            } catch (error) {
+                console.error('保存失败:', error);
+                alert('保存失败: ' + error.message);
+            }
+        }
+
+        // 步骤3: 进入下一步
+        function goToNextStep() {
+            window.location.href = `/project-novel-analysis.html?novelId=${projectId}`;
+        }
+
+        // 返回项目列表
+        function goBack() {
+            if (confirm('确定返回项目列表吗？未保存的改编将丢失。')) {
+                window.location.href = '/projects.html';
+            }
+        }
+    </script>
+</body>
+</html>

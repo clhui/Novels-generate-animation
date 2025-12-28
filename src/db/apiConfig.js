@@ -208,8 +208,28 @@ class ApiConfigDAO {
 
   // 根据 API 类型查找配置
   static findByApiType(apiType) {
-    const stmt = db.prepare('SELECT * FROM api_configs WHERE api_type = ? ORDER BY created_at DESC');
-    const configs = stmt.all(apiType);
+    // 🔧 修复：对前端传来的 apiType 进行反向映射
+    // 如果前端传来 'text2text'，需要查询 'polish'（旧数据）和 'text2text'（新数据）
+    let dbApiTypes = [apiType];
+    if (apiType === 'text2text') {
+      // 包含旧的 'polish' 值
+      dbApiTypes = ['text2text', 'polish'];
+    }
+    
+    const placeholders = dbApiTypes.map(() => '?').join(',');
+    const sql = `SELECT * FROM api_configs WHERE api_type IN (${placeholders}) ORDER BY created_at DESC`;
+    
+    console.log('[DAO] findByApiType 查询:');
+    console.log('  请求的 apiType:', apiType);
+    console.log('  数据库查询值:', dbApiTypes);
+    console.log('  SQL:', sql);
+    console.log('  参数:', dbApiTypes);
+    
+    const stmt = db.prepare(sql);
+    const configs = stmt.all(...dbApiTypes);
+    
+    console.log('  查询结果数量:', configs.length);
+    
     return configs.map(config => this.normalizeConfig(config));
   }
 

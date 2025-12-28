@@ -50,10 +50,16 @@ class DeepSeekAdapter extends APIAdapter {
       };
     }
 
+    // 处理 endpoint：如果已经包含 /chat/completions，则直接使用；否则追加
+    let apiUrl = endpoint;
+    if (!endpoint.endsWith('/chat/completions')) {
+      apiUrl = `${endpoint}/chat/completions`;
+    }
+
     try {
       // 发送测试消息来验证连接
       const response = await axios.post(
-        `${endpoint}/chat/completions`,
+        apiUrl,
         {
           model: model,
           messages: [
@@ -130,8 +136,8 @@ class DeepSeekAdapter extends APIAdapter {
    * 转换用户输入为 API 请求格式
    */
   transformRequest(userInput, adapterConfig) {
-    const { prompt, temperature = 0.7, maxTokens = 2048 } = userInput;
-    const { model = 'deepseek-chat' } = adapterConfig;
+    const { prompt, systemPrompt, temperature = 0.7, maxTokens = 2048 } = userInput;
+    let { endpoint = 'https://api.deepseek.com/v1', apiKey, model = 'deepseek-chat' } = adapterConfig;
 
     // 验证输入
     const validation = this.validateUserInput(userInput);
@@ -139,20 +145,48 @@ class DeepSeekAdapter extends APIAdapter {
       throw new Error(`输入验证失败: ${validation.errors.join(', ')}`);
     }
 
+    // 处理 endpoint：如果已经包含 /chat/completions，则直接使用；否则追加
+    let apiUrl = endpoint;
+    if (!endpoint.endsWith('/chat/completions')) {
+      apiUrl = `${endpoint}/chat/completions`;
+    }
+
+    // 构建 messages 数组
+    const messages = [];
+    
+    // 如果有系统提示词，添加为 system 角色
+    if (systemPrompt && systemPrompt.trim()) {
+      messages.push({
+        role: 'system',
+        content: systemPrompt
+      });
+    }
+    
+    // 添加用户提示词
+    messages.push({
+      role: 'user',
+      content: prompt
+    });
+
     // 构建请求体（兼容 OpenAI 接口）
     const requestBody = {
       model: model,
-      messages: [
-        {
-          role: 'user',
-          content: prompt
-        }
-      ],
+      messages: messages,
       temperature: Math.max(0, Math.min(2, temperature)),
       max_tokens: Math.max(1, Math.min(8192, maxTokens))
     };
 
-    return requestBody;
+    // 返回完整的请求对象
+    return {
+      method: 'POST',
+      url: apiUrl,
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json'
+      },
+      data: requestBody,
+      timeout: 90000  // 增加到 90 秒，支持长文本分析
+    };
   }
 
   /**

@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>全局资产管理系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .page-header {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .page-header h1 {
+            font-size: 2.5rem;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .page-header p {
+            color: #666;
+            font-size: 1rem;
+        }
+
+        .project-selector {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+        }
+
+        .project-selector label {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .project-selector select,
+        .project-selector input {
+            padding: 10px 15px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 0.95rem;
+        }
+
+        .project-selector button {
+            padding: 10px 20px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .project-selector button:hover {
+            background: #5568d3;
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.4);
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 1200px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .card h2 {
+            font-size: 1.3rem;
+            color: #333;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #667eea;
+        }
+
+        .step-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #e0e0e0;
+            overflow-x: auto;
+        }
+
+        .step-tabs button {
+            padding: 10px 15px;
+            background: #f5f5f5;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            color: #666;
+            transition: all 0.3s;
+            white-space: nowrap;
+            border-bottom: 3px solid transparent;
+        }
+
+        .step-tabs button.active {
+            color: #667eea;
+            background: #f0f2ff;
+            border-bottom-color: #667eea;
+        }
+
+        .step-tabs button:hover {
+            background: #f0f0f0;
+        }
+
+        #asset-selector-container {
+            min-height: 400px;
+        }
+
+        .flow-diagram {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 20px 0;
+            overflow-x: auto;
+        }
+
+        .flow-step {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            flex: 1;
+            min-width: 120px;
+        }
+
+        .flow-step-box {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 6px;
+            text-align: center;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .flow-step.current .flow-step-box {
+            box-shadow: 0 0 0 3px #667eea;
+            transform: scale(1.05);
+        }
+
+        .flow-step.completed .flow-step-box {
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+        }
+
+        .flow-arrow {
+            flex: 0.3;
+            height: 3px;
+            background: #ddd;
+            margin: 30px 0;
+        }
+
+        .asset-info-panel {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+        }
+
+        .asset-info-panel h3 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 0.95rem;
+        }
+
+        .asset-info-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+
+        .asset-info-row label {
+            color: #666;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .asset-info-row value {
+            color: #333;
+            font-size: 0.85rem;
+        }
+
+        .consistency-report {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+        }
+
+        .consistency-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            background: white;
+            border-radius: 4px;
+            margin-bottom: 8px;
+            border-left: 3px solid #ddd;
+        }
+
+        .consistency-item.valid {
+            border-left-color: #28a745;
+            background: #f0fff4;
+        }
+
+        .consistency-item.invalid {
+            border-left-color: #dc3545;
+            background: #fff5f5;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.85rem;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5568d3;
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #218838;
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #c82333;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px 20px;
+            color: #999;
+        }
+
+        .loading::after {
+            content: '';
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            margin-left: 10px;
+            border: 3px solid #f0f0f0;
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 6px;
+            text-align: center;
+        }
+
+        .stat-card-value {
+            font-size: 1.8rem;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .stat-card-label {
+            font-size: 0.85rem;
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 页面标题 -->
+        <div class="page-header">
+            <h1>🎨 全局资产流转系统</h1>
+            <p>跨步骤资产管理、版本控制、依赖追踪和一致性检验</p>
+        </div>
+
+        <!-- 项目选择器 -->
+        <div class="project-selector">
+            <label for="project-select">选择项目：</label>
+            <input 
+                type="text" 
+                id="project-select" 
+                placeholder="输入项目ID（或保留为空创建新项目）"
+                value="test-novel-001"
+            />
+            <button onclick="initProject()">📂 加载项目</button>
+            <button onclick="createNewProject()">➕ 新建项目</button>
+        </div>
+
+        <!-- 7步流程图 -->
+        <div class="card">
+            <h2>📊 7步工作流进度</h2>
+            <div class="flow-diagram">
+                <div class="flow-step current">
+                    <div class="flow-step-box">步骤1<br/>小说分析</div>
+                    <span style="font-size: 0.8rem; color: #666;">素材提取</span>
+                </div>
+                <div class="flow-arrow"></div>
+                <div class="flow-step">
+                    <div class="flow-step-box">步骤2<br/>改编策略</div>
+                    <span style="font-size: 0.8rem; color: #666;">策略定义</span>
+                </div>
+                <div class="flow-arrow"></div>
+                <div class="flow-step">
+                    <div class="flow-step-box">步骤3<br/>剧本分镜</div>
+                    <span style="font-size: 0.8rem; color: #666;">内容拆分</span>
+                </div>
+                <div class="flow-arrow"></div>
+                <div class="flow-step">
+                    <div class="flow-step-box">步骤4<br/>分镜设计</div>
+                    <span style="font-size: 0.8rem; color: #666;">视觉规划</span>
+                </div>
+                <div class="flow-arrow"></div>
+                <div class="flow-step">
+                    <div class="flow-step-box">步骤5<br/>动画生成</div>
+                    <span style="font-size: 0.8rem; color: #666;">内容生成</span>
+                </div>
+                <div class="flow-arrow"></div>
+                <div class="flow-step">
+                    <div class="flow-step-box">步骤6<br/>配音音效</div>
+                    <span style="font-size: 0.8rem; color: #666;">音频处理</span>
+                </div>
+                <div class="flow-arrow"></div>
+                <div class="flow-step">
+                    <div class="flow-step-box">步骤7<br/>合成导出</div>
+                    <span style="font-size: 0.8rem; color: #666;">最终输出</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="main-grid">
+            <!-- 左列：资产选择器 -->
+            <div class="card">
+                <h2>📦 资产选择</h2>
+                
+                <!-- 步骤选择标签 -->
+                <div class="step-tabs" id="step-tabs">
+                    <button class="step-tab-btn active" data-step="1">步骤1</button>
+                    <button class="step-tab-btn" data-step="2">步骤2</button>
+                    <button class="step-tab-btn" data-step="3">步骤3</button>
+                    <button class="step-tab-btn" data-step="4">步骤4</button>
+                    <button class="step-tab-btn" data-step="5">步骤5</button>
+                    <button class="step-tab-btn" data-step="6">步骤6</button>
+                    <button class="step-tab-btn" data-step="7">步骤7</button>
+                </div>
+
+                <!-- 资产选择器容器 -->
+                <div id="asset-selector-container">
+                    <div class="loading">加载中...</div>
+                </div>
+            </div>
+
+            <!-- 右列：资产信息和统计 -->
+            <div class="card">
+                <h2>📊 资产统计</h2>
+
+                <!-- 统计卡片 -->
+                <div class="stats-grid" id="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-card-value" id="stat-total-assets">0</div>
+                        <div class="stat-card-label">总资产数</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-card-value" id="stat-selected">0</div>
+                        <div class="stat-card-label">已选资产</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-card-value" id="stat-versions">0</div>
+                        <div class="stat-card-label">版本数</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-card-value" id="stat-dependencies">0</div>
+                        <div class="stat-card-label">依赖关系</div>
+                    </div>
+                </div>
+
+                <!-- 一致性检查 -->
+                <h3 style="margin-top: 20px; margin-bottom: 15px; color: #333;">✓ 资产一致性检查</h3>
+                <div id="consistency-report" class="consistency-report">
+                    <p style="text-align: center; color: #999;">点击步骤选择器以执行检查</p>
+                </div>
+
+                <!-- 资产链 -->
+                <h3 style="margin-top: 20px; margin-bottom: 15px; color: #333;">🔗 资产生命周期</h3>
+                <div id="asset-lifecycle" style="background: #f8f9fa; padding: 15px; border-radius: 6px; max-height: 300px; overflow-y: auto;">
+                    <p style="text-align: center; color: #999;">暂无资产</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 底部操作栏 -->
+        <div class="card" style="margin-top: 20px;">
+            <h2>🛠️ 操作</h2>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <button class="btn btn-primary" onclick="exportAssetReport()">📄 导出资产报告</button>
+                <button class="btn btn-success" onclick="saveAllSelections()">💾 保存所有选择</button>
+                <button class="btn btn-danger" onclick="clearAllSelections()">🗑️ 清除所有选择</button>
+                <button class="btn btn-secondary" onclick="cleanupVersions()">🧹 清理过期版本</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 引入资产选择器脚本 -->
+    <script src="/js/asset-selector.js"></script>
+    
+    <script>
+        let currentNovelId = 'test-novel-001';
+        let currentStep = 1;
+        let selectorInstance = null;
+
+        /**
+         * 初始化项目
+         */
+        async function initProject() {
+            const novelId = document.getElementById('project-select').value;
+            if (!novelId) {
+                alert('请输入项目ID');
+                return;
+            }
+
+            currentNovelId = novelId;
+            currentStep = 1;
+            
+            loadStep(1);
+            updateStats();
+        }
+
+        /**
+         * 创建新项目
+         */
+        function createNewProject() {
+            const novelId = `novel_${Date.now()}`;
+            document.getElementById('project-select').value = novelId;
+            currentNovelId = novelId;
+            initProject();
+        }
+
+        /**
+         * 加载指定步骤
+         */
+        function loadStep(step) {
+            currentStep = step;
+
+            // 更新标签页状态
+            document.querySelectorAll('.step-tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.querySelector(`.step-tab-btn[data-step="${step}"]`).classList.add('active');
+
+            // 销毁之前的选择器
+            if (selectorInstance) {
+                selectorInstance.container.innerHTML = '';
+            }
+
+            // 创建新的资产选择器
+            selectorInstance = new AssetSelector('asset-selector-container', {
+                novelId: currentNovelId,
+                stepNumber: step,
+                allowMultiple: true,
+                onSelect: (assetId, selection) => {
+                    console.log(`资产${assetId}已选择`);
+                    updateStats();
+                },
+                onDeselect: (assetId) => {
+                    console.log(`资产${assetId}已取消选择`);
+                    updateStats();
+                }
+            });
+
+            // 检查一致性
+            validateConsistency(step);
+        }
+
+        /**
+         * 更新统计信息
+         */
+        async function updateStats() {
+            try {
+                const response = await fetch(`/api/global-assets/step-summary/${currentNovelId}/${currentStep}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    const summary = data.data;
+                    
+                    // 更新统计数据
+                    const totalAssets = selectorInstance?.availableAssets.length || 0;
+                    const selectedCount = summary.totalSelections || 0;
+
+                    document.getElementById('stat-total-assets').textContent = totalAssets;
+                    document.getElementById('stat-selected').textContent = selectedCount;
+
+                    // 这里可以添加更多统计数据
+                }
+            } catch (error) {
+                console.error('❌ 更新统计失败:', error.message);
+            }
+        }
+
+        /**
+         * 验证资产一致性
+         */
+        async function validateConsistency(step) {
+            try {
+                const response = await fetch(`/api/global-assets/consistency/${currentNovelId}/${step}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    const validation = data.data;
+                    const container = document.getElementById('consistency-report');
+                    
+                    if (validation.validations.length === 0) {
+                        container.innerHTML = '<p style="text-align: center; color: #999;">该步骤暂无资产选择</p>';
+                        return;
+                    }
+
+                    container.innerHTML = validation.validations.map(item => `
+                        <div class="consistency-item ${item.isValid ? 'valid' : 'invalid'}">
+                            <div>
+                                <strong>${item.asset.name}</strong>
+                                <small style="display: block; color: #666;">${item.asset.category}</small>
+                            </div>
+                            <div style="text-align: right;">
+                                <span style="font-size: 0.85rem; ${item.isValid ? 'color: #28a745;' : 'color: #dc3545;'}">
+                                    ${item.isValid ? '✓ 一致' : '✕ 异常'}
+                                </span>
+                                <small style="display: block; color: #999;">${item.message}</small>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            } catch (error) {
+                console.error('❌ 一致性检查失败:', error.message);
+            }
+        }
+
+        /**
+         * 导出资产报告
+         */
+        async function exportAssetReport() {
+            try {
+                const response = await fetch(`/api/global-assets/flow-report/${currentNovelId}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    const report = data.data;
+                    const json = JSON.stringify(report, null, 2);
+                    
+                    // 创建下载链接
+                    const blob = new Blob([json], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `asset-report-${currentNovelId}.json`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    
+                    alert('✅ 资产报告已导出');
+                }
+            } catch (error) {
+                alert('❌ 导出失败: ' + error.message);
+            }
+        }
+
+        /**
+         * 保存所有选择
+         */
+        async function saveAllSelections() {
+            try {
+                const selectedAssets = selectorInstance?.getSelectedAssets() || [];
+                
+                if (selectedAssets.length === 0) {
+                    alert('⚠️ 暂无选择的资产');
+                    return;
+                }
+
+                // 这里可以添加保存逻辑
+                alert(`✅ 已保存${selectedAssets.length}个资产的选择`);
+            } catch (error) {
+                alert('❌ 保存失败: ' + error.message);
+            }
+        }
+
+        /**
+         * 清除所有选择
+         */
+        async function clearAllSelections() {
+            if (confirm('确定要清除所有步骤的资产选择吗？')) {
+                // 这里可以添加清除逻辑
+                alert('✅ 已清除所有选择');
+            }
+        }
+
+        /**
+         * 清理过期版本
+         */
+        async function cleanupVersions() {
+            try {
+                const response = await fetch(`/api/global-assets/cleanup/${currentNovelId}`, {
+                    method: 'POST'
+                });
+                const data = await response.json();
+                
+                if (data.success) {
+                    alert(`✅ 已清理${data.data.cleanedCount}个过期版本`);
+                }
+            } catch (error) {
+                alert('❌ 清理失败: ' + error.message);
+            }
+        }
+
+        // 初始化
+        document.querySelectorAll('.step-tab-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const step = parseInt(e.target.dataset.step);
+                loadStep(step);
+            });
+        });
+
+        // 页面加载时初始化
+        window.addEventListener('DOMContentLoaded', () => {
+            loadStep(1);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小说分析 - 小说生成动画片</title>
+    <!-- 💡 ComfyUI任务对话框 -->
+    <script src="/js/comfyui-task-dialog.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .workspace {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* 侧边步骤导航 */
+        .steps-sidebar {
+            width: 280px;
+            background: white;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            padding: 30px 20px;
+        }
+
+        .project-info {
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .project-title {
+            font-size: 1.3rem;
+            color: #333;
+            font-weight: 600;
+            margin-bottom: 10px;
+            word-break: break-word;
+        }
+
+        .back-link {
+            color: #667eea;
+            text-decoration: none;
+            font-size: 0.9rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .back-link:hover {
+            text-decoration: underline;
+        }
+
+        .steps-list {
+            list-style: none;
+        }
+
+        .step-item {
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-left: 4px solid transparent;
+        }
+
+        .step-item:hover {
+            background: #f8f9fa;
+        }
+
+        .step-item.active {
+            background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
+            border-left-color: #667eea;
+        }
+
+        .step-item.completed {
+            color: #28a745;
+        }
+
+        .step-number {
+            font-size: 0.85rem;
+            color: #999;
+            margin-bottom: 5px;
+        }
+
+        .step-name {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        /* 主内容区 */
+        .main-content {
+            flex: 1;
+            padding: 40px;
+            overflow-y: auto;
+        }
+
+        .content-container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .page-header {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .page-title {
+            font-size: 2rem;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .page-description {
+            color: #666;
+            font-size: 1rem;
+            line-height: 1.6;
+        }
+
+        /* 内容卡片 */
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 25px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .card-title {
+            font-size: 1.3rem;
+            color: #333;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        /* 小说预览 */
+        .novel-preview {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            max-height: 300px;
+            overflow-y: auto;
+            line-height: 1.8;
+            color: #333;
+            font-size: 0.95rem;
+        }
+
+        /* API选择器 */
+        .api-selector {
+            margin-bottom: 20px;
+        }
+
+        .api-selector label {
+            display: block;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .api-selector select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+
+        /* 按钮 */
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: white;
+            color: #667eea;
+            border: 2px solid #667eea;
+        }
+
+        .btn-secondary:hover {
+            background: #f0f4ff;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        /* 加载状态 */
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #667eea;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* 分析结果显示 */
+        .analysis-result {
+            display: none;
+        }
+
+        .analysis-result.show {
+            display: block;
+        }
+
+        .result-section {
+            margin-bottom: 30px;
+        }
+
+        .result-section h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+        }
+
+        .result-content {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            line-height: 1.8;
+            color: #333;
+        }
+
+        /* 角色列表 */
+        .characters-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+        }
+
+        .character-card {
+            background: white;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 20px;
+        }
+
+        .character-name {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .character-importance {
+            display: inline-block;
+            padding: 3px 10px;
+            background: #667eea;
+            color: white;
+            border-radius: 15px;
+            font-size: 0.85rem;
+            margin-bottom: 10px;
+        }
+
+        .character-description {
+            color: #666;
+            font-size: 0.95rem;
+            line-height: 1.6;
+        }
+
+        /* 场景列表 */
+        .scenes-list {
+            list-style: none;
+        }
+
+        .scene-item {
+            background: white;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 15px 20px;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: start;
+            gap: 15px;
+        }
+
+        .scene-number {
+            background: #667eea;
+            color: white;
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+
+        .scene-text {
+            flex: 1;
+            color: #333;
+            line-height: 1.6;
+        }
+
+        /* 错误提示 */
+        .error-message {
+            background: #fee;
+            color: #c33;
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid #c33;
+            display: none;
+        }
+
+        .error-message.show {
+            display: block;
+        }
+
+        /* 成功提示 */
+        .success-message {
+            background: #e8f5e9;
+            color: #2e7d32;
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid #4caf50;
+            display: none;
+        }
+
+        .success-message.show {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="workspace">
+        <!-- 侧边步骤导航 -->
+        <div class="steps-sidebar">
+            <div class="project-info">
+                <h2 class="project-title" id="projectTitle">加载中...</h2>
+                <a href="projects.html" class="back-link">← 返回项目列表</a>
+            </div>
+
+            <ul class="steps-list">
+                <li class="step-item" data-step="1">
+                    <div class="step-number">步骤 1</div>
+                    <div class="step-name">小说上传</div>
+                </li>
+                <li class="step-item active" data-step="2">
+                    <div class="step-number">步骤 2</div>
+                    <div class="step-name">小说分析</div>
+                </li>
+                <li class="step-item" data-step="3">
+                    <div class="step-number">步骤 3</div>
+                    <div class="step-name">角色设计</div>
+                </li>
+                <li class="step-item" data-step="4">
+                    <div class="step-number">步骤 4</div>
+                    <div class="step-name">场景设计</div>
+                </li>
+                <li class="step-item" data-step="5">
+                    <div class="step-number">步骤 5</div>
+                    <div class="step-name">分镜头设计</div>
+                </li>
+                <li class="step-item" data-step="6">
+                    <div class="step-number">步骤 6</div>
+                    <div class="step-name">动画生成</div>
+                </li>
+                <li class="step-item" data-step="7">
+                    <div class="step-number">步骤 7</div>
+                    <div class="step-name">配音与导出</div>
+                </li>
+            </ul>
+        </div>
+
+        <!-- 主内容区 -->
+        <div class="main-content">
+            <div class="content-container">
+                <!-- 页面标题 -->
+                <div class="page-header">
+                    <h1 class="page-title">📊 小说分析</h1>
+                    <p class="page-description">
+                        使用AI分析小说内容，自动提取角色、场景和关键信息，为后续的角色设计和场景制作提供基础。
+                    </p>
+                </div>
+
+                <!-- 错误提示 -->
+                <div class="error-message" id="errorMessage"></div>
+
+                <!-- 成功提示 -->
+                <div class="success-message" id="successMessage"></div>
+
+                <!-- 小说内容预览 -->
+                <div class="card">
+                    <h2 class="card-title">📖 小说内容预览</h2>
+                    <div class="novel-preview" id="novelPreview">
+                        加载中...
+                    </div>
+                </div>
+
+                <!-- AI分析控制 -->
+                <div class="card" id="analysisControl">
+                    <h2 class="card-title">🤖 AI分析设置</h2>
+                    
+                    <div class="api-selector">
+                        <label for="apiSelect">选择AI服务（用于文本分析）:</label>
+                        <select id="apiSelect">
+                            <option value="">使用默认配置</option>
+                        </select>
+                    </div>
+
+                    <div class="btn-group">
+                        <button class="btn btn-primary" id="analyzeBtn">
+                            🚀 开始分析
+                        </button>
+                        <button class="btn btn-secondary" id="reAnalyzeBtn" style="display:none;">
+                            🔄 重新分析
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 加载状态 -->
+                <div class="card loading" id="loadingState" style="display:none;">
+                    <div class="spinner"></div>
+                    <p>正在分析小说内容，请稍候...</p>
+                    <p style="color:#999;font-size:0.9rem;margin-top:10px;">这可能需要1-2分钟时间</p>
+                </div>
+
+                <!-- 分析结果 -->
+                <div class="analysis-result" id="analysisResult">
+                    <!-- 故事摘要 -->
+                    <div class="card">
+                        <h2 class="card-title">📝 故事摘要</h2>
+                        <div class="result-content" id="summaryContent"></div>
+                    </div>
+
+                    <!-- 角色列表 -->
+                    <div class="card">
+                        <h2 class="card-title">👥 主要角色</h2>
+                        <div class="characters-grid" id="charactersGrid"></div>
+                    </div>
+
+                    <!-- 关键场景 -->
+                    <div class="card">
+                        <h2 class="card-title">🎬 关键场景</h2>
+                        <ul class="scenes-list" id="scenesList"></ul>
+                    </div>
+
+                    <!-- 改编剧本 -->
+                    <div class="card">
+                        <h2 class="card-title">📜 改编剧本</h2>
+                        <div class="result-content" id="scriptContent" style="white-space: pre-wrap;"></div>
+                    </div>
+
+                    <!-- 下一步按钮 -->
+                    <div class="card">
+                        <div class="btn-group">
+                            <button class="btn btn-primary" onclick="nextStep()">
+                                下一步：角色设计 →
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 从URL获取项目ID
+        const urlParams = new URLSearchParams(window.location.search);
+        const projectId = urlParams.get('id');
+
+        if (!projectId) {
+            showError('未指定项目ID');
+            setTimeout(() => {
+                window.location.href = 'projects.html';
+            }, 2000);
+        }
+
+        let currentNovel = null;
+
+        // 页面加载时获取项目信息
+        async function loadProject() {
+            try {
+                const response = await fetch(`/api/novels/${projectId}`);
+                if (!response.ok) throw new Error('加载项目失败');
+                
+                currentNovel = await response.json();
+                
+                // 更新页面标题
+                document.getElementById('projectTitle').textContent = currentNovel.title;
+                
+                // 显示小说内容预览
+                const preview = currentNovel.content.length > 500 
+                    ? currentNovel.content.substring(0, 500) + '...'
+                    : currentNovel.content;
+                document.getElementById('novelPreview').textContent = preview;
+                
+                // 如果已有分析结果，显示它
+                if (currentNovel.analysis && currentNovel.analysis.summary) {
+                    showAnalysisResult(currentNovel.analysis);
+                    document.getElementById('analyzeBtn').style.display = 'none';
+                    document.getElementById('reAnalyzeBtn').style.display = 'inline-block';
+                }
+                
+                // 加载API配置列表
+                await loadApiConfigs();
+                
+            } catch (error) {
+                console.error('加载项目失败:', error);
+                showError('加载项目失败: ' + error.message);
+            }
+        }
+
+        // 加载可用的API配置
+        async function loadApiConfigs() {
+            try {
+                const response = await fetch('/api/configs?apiType=text2text');
+                if (!response.ok) throw new Error('加载API配置失败');
+                
+                const configs = await response.json();
+                const select = document.getElementById('apiSelect');
+                
+                // configs 是数组
+                if (Array.isArray(configs)) {
+                    configs.filter(c => c.enabled).forEach(config => {
+                        const option = document.createElement('option');
+                        option.value = config.id;
+                        option.textContent = `${config.name} (${config.modelType}${config.modelName ? ' - ' + config.modelName : ''})`;
+                        // 💡 将完整配置保存到 dataset 中
+                        option.dataset.config = JSON.stringify(config);
+                        select.appendChild(option);
+                    });
+                }
+                
+                // 🔧 添加选择变化监听
+                select.addEventListener('change', onApiSelectChange);
+                
+            } catch (error) {
+                console.error('加载API配置失败:', error);
+                // 不影响主流程，继续使用默认配置
+            }
+        }
+
+        // 当前选择的API配置
+        let currentApiConfig = null;
+
+        // 监听API选择变化
+        function onApiSelectChange() {
+            const apiId = document.getElementById('apiSelect').value;
+            if (!apiId) {
+                currentApiConfig = null;
+                return;
+            }
+            
+            // 从选项的dataset中获取配置信息
+            const selectedOption = document.querySelector(`#apiSelect option[value="${apiId}"]`);
+            if (selectedOption && selectedOption.dataset.config) {
+                currentApiConfig = JSON.parse(selectedOption.dataset.config);
+                console.log('✅ 已选择API配置:', currentApiConfig);
+            }
+        }
+
+        /**
+         * 根据AI厂商类型显示参数配置对话框
+         */
+        function showAIParamsDialog(onSubmit, novelContent = '', systemPrompt = '') {
+            if (!currentApiConfig) {
+                alert('请先选择AI服务');
+                return;
+            }
+
+            const modelType = currentApiConfig.modelType;
+            
+            // 根据不同厂商显示不同的参数输入界面
+            if (modelType === 'ComfyUI') {
+                // ComfyUI: 使用现有的 ComfyUITaskDialog
+                if (window.comfyUITaskDialog) {
+                    window.comfyUITaskDialog.showTaskDialog(
+                        'text2text',
+                        currentApiConfig.endpoint,
+                        { id: currentApiConfig.workflowId },
+                        onSubmit,
+                        { prompt: novelContent }
+                    );
+                } else {
+                    alert('ComfyUI对话框未加载，请刷新页面重试');
+                }
+            } else {
+                // 其他AI厂商: 显示通用参数对话框
+                showGenericAIParamsDialog(modelType, onSubmit, novelContent, systemPrompt);
+            }
+        }
+
+        /**
+         * 显示通用AI参数对话框（用于非ComfyUI厂商）
+         */
+        function showGenericAIParamsDialog(modelType, onSubmit, novelContent = '', systemPrompt = '') {
+            const dialogHTML = `
+                <div id="aiParamsDialog" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10000; display: flex; align-items: center; justify-content: center;">
+                    <div style="background: white; border-radius: 12px; padding: 30px; max-width: 800px; width: 90%; max-height: 90vh; overflow-y: auto;">
+                        <h3 style="margin-bottom: 20px; color: #333;">AI参数配置 - ${modelType}</h3>
+                        <form id="aiParamsForm">
+                            <!-- 小说内容 -->
+                            <div style="margin-bottom: 20px;">
+                                <label style="display: block; font-weight: 600; margin-bottom: 8px; color: #555;">📖 小说内容</label>
+                                <textarea id="param_novel_content" style="width: 100%; min-height: 200px; padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 0.9rem; font-family: inherit; line-height: 1.6;" placeholder="小说内容...">${novelContent}</textarea>
+                                <small style="color: #999;">系统将分析此内容</small>
+                            </div>
+                            
+                            <!-- 系统提示词（只读） -->
+                            <div style="margin-bottom: 20px;">
+                                <label style="display: block; font-weight: 600; margin-bottom: 8px; color: #555;">🤖 系统提示词 <span style="font-size: 0.8rem; color: #999; font-weight: 400;">(固定不可修改)</span></label>
+                                <textarea id="param_system_prompt" readonly style="width: 100%; min-height: 150px; padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 0.9rem; font-family: inherit; background-color: #f5f5f5; cursor: not-allowed; color: #666;" placeholder="系统分析要求...">${systemPrompt}</textarea>
+                                <small style="color: #999;">💡 系统提示词由专业预设，确保分析质量和格式一致性</small>
+                            </div>
+                            
+                            <!-- Temperature -->
+                            <div style="margin-bottom: 20px;">
+                                <label style="display: block; font-weight: 600; margin-bottom: 8px; color: #555;">Temperature (0-2)</label>
+                                <div style="display: flex; align-items: center; gap: 10px;">
+                                    <input type="range" id="param_temperature_range" min="0" max="2" step="0.1" value="0.3" style="flex: 1;">
+                                    <input type="number" id="param_temperature" min="0" max="2" step="0.1" value="0.3" style="width: 80px; padding: 8px; border: 2px solid #e0e0e0; border-radius: 8px; text-align: center;">
+                                </div>
+                                <small style="color: #999;">控制输出随机性，值越低越确定（推荐0.3）</small>
+                            </div>
+                            
+                            <!-- Max Tokens -->
+                            <div style="margin-bottom: 25px;">
+                                <label style="display: block; font-weight: 600; margin-bottom: 8px; color: #555;">Max Tokens</label>
+                                <input type="number" id="param_max_tokens" min="500" max="8000" step="100" value="3000" style="width: 100%; padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 0.95rem;">
+                                <small style="color: #999;">最大输出长度（推荐3000-4000）</small>
+                            </div>
+                            
+                            <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                                <button type="button" onclick="closeAIParamsDialog()" style="padding: 10px 24px; border: 2px solid #ddd; background: white; border-radius: 8px; cursor: pointer; font-size: 0.95rem;">取消</button>
+                                <button type="submit" style="padding: 10px 24px; border: none; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 8px; cursor: pointer; font-size: 0.95rem; font-weight: 600;">开始分析</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            `;
+            
+            document.body.insertAdjacentHTML('beforeend', dialogHTML);
+            
+            // 同步滑块和数字输入
+            const rangeInput = document.getElementById('param_temperature_range');
+            const numberInput = document.getElementById('param_temperature');
+            rangeInput.addEventListener('input', (e) => {
+                numberInput.value = e.target.value;
+            });
+            numberInput.addEventListener('input', (e) => {
+                rangeInput.value = e.target.value;
+            });
+            
+            document.getElementById('aiParamsForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const params = {
+                    novelContent: document.getElementById('param_novel_content').value,
+                    systemPrompt: document.getElementById('param_system_prompt').value,
+                    temperature: parseFloat(document.getElementById('param_temperature').value),
+                    max_tokens: parseInt(document.getElementById('param_max_tokens').value)
+                };
+                closeAIParamsDialog();
+                onSubmit(params);
+            });
+        }
+
+        /**
+         * 关闭AI参数对话框
+         */
+        function closeAIParamsDialog() {
+            const dialog = document.getElementById('aiParamsDialog');
+            if (dialog) {
+                dialog.remove();
+            }
+        }
+
+        // 执行分析
+        async function analyzeNovel() {
+            const apiId = document.getElementById('apiSelect').value;
+            
+            if (!currentApiConfig) {
+                alert('请先选择AI服务');
+                return;
+            }
+            
+            // 准备小说内容
+            const novelContent = `小说标题：${currentNovel?.title || ''}
+
+小说内容：
+${(currentNovel?.content || '').substring(0, 3000)}...`;
+            
+            // 固定的系统提示词（不可编辑）
+            const systemPrompt = `你是一位专业的小说分析和动画改编专家，擅长从小说中提取关键信息并将其改编为适合动画表现的内容。
+
+请分析小说内容并提取以下信息：
+
+1. **故事摘要**：用200字以内总结故事主线和核心冲突
+2. **主要角色**：提取3-5个主要角色，每个角色包含：
+   - 名称：角色的姓名
+   - 描述：外貌特征、性格特点、能力特长（50-100字，便于生成角色形象图）
+   - 重要性：1-5评分（5为最重要）
+3. **关键场景**：提取3-5个关键场景，描述场景的环境、氛围和视觉特征（便于生成场景背景图）
+4. **改编剧本**：将小说改写为适合动画的分镜头脚本，包含：
+   - 场景描述（时间、地点、环境）
+   - 镜头运动（远景/近景/特写等）
+   - 角色动作和表情
+   - 对话内容
+
+请严格按照以下JSON格式返回结果（只返回JSON，不要其他说明）：
+{
+  "summary": "故事摘要（200字以内）",
+  "characters": [
+    {
+      "name": "角色名称",
+      "description": "角色描述（包括外貌、性格、特征等，50-100字）",
+      "importance": 5
+    }
+  ],
+  "keyScenes": [
+    "关键场景描述1",
+    "关键场景描述2"
+  ],
+  "adaptedScript": "改编剧本（将小说改写为适合动画的分镜脚本，包含场景、动作、对话等）"
+}`;
+            
+            // 显示参数配置对话框（传递小说内容和系统提示词）
+            showAIParamsDialog(async (params) => {
+                const analyzeBtn = document.getElementById('analyzeBtn');
+                
+                // 显示加载状态
+                document.getElementById('analysisControl').style.display = 'none';
+                document.getElementById('loadingState').style.display = 'block';
+                document.getElementById('errorMessage').classList.remove('show');
+                
+                try {
+                    const requestBody = {
+                        apiId: apiId,
+                        novelContent: params.novelContent,      // 小说内容
+                        systemPrompt: params.systemPrompt,      // 系统提示词
+                        temperature: params.temperature,
+                        max_tokens: params.max_tokens
+                    };
+                    
+                    console.log('📤 发送分析请求:', requestBody);
+                    
+                    const response = await fetch(`/api/novels/${projectId}/analyze`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(requestBody)
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (!response.ok) {
+                        throw new Error(result.message || '分析失败');
+                    }
+                    
+                    // 显示成功消息
+                    showSuccess('分析完成！');
+                    
+                    // 显示分析结果
+                    showAnalysisResult(result.analysis);
+                    
+                    // 更新按钮状态
+                    document.getElementById('analyzeBtn').style.display = 'none';
+                    document.getElementById('reAnalyzeBtn').style.display = 'inline-block';
+                    
+                } catch (error) {
+                    console.error('分析失败:', error);
+                    showError('分析失败: ' + error.message);
+                    // 恢复控制面板
+                    document.getElementById('analysisControl').style.display = 'block';
+                } finally {
+                    // 隐藏加载状态
+                    document.getElementById('loadingState').style.display = 'none';
+                }
+            }, novelContent, systemPrompt);  // 传递小说内容和系统提示词
+        }
+
+        // 显示分析结果
+        function showAnalysisResult(analysis) {
+            // 显示故事摘要
+            document.getElementById('summaryContent').textContent = analysis.summary || '暂无摘要';
+            
+            // 显示角色列表
+            const charactersGrid = document.getElementById('charactersGrid');
+            charactersGrid.innerHTML = '';
+            (analysis.characters || []).forEach(char => {
+                const charCard = document.createElement('div');
+                charCard.className = 'character-card';
+                charCard.innerHTML = `
+                    <div class="character-name">${char.name}</div>
+                    <div class="character-importance">重要性: ${'★'.repeat(char.importance)}</div>
+                    <div class="character-description">${char.description}</div>
+                `;
+                charactersGrid.appendChild(charCard);
+            });
+            
+            // 显示关键场景
+            const scenesList = document.getElementById('scenesList');
+            scenesList.innerHTML = '';
+            (analysis.keyScenes || []).forEach((scene, index) => {
+                const sceneItem = document.createElement('li');
+                sceneItem.className = 'scene-item';
+                sceneItem.innerHTML = `
+                    <div class="scene-number">${index + 1}</div>
+                    <div class="scene-text">${scene}</div>
+                `;
+                scenesList.appendChild(sceneItem);
+            });
+            
+            // 显示改编剧本
+            document.getElementById('scriptContent').textContent = analysis.adaptedScript || '暂无剧本';
+            
+            // 显示结果区域
+            document.getElementById('analysisResult').classList.add('show');
+            document.getElementById('analysisControl').style.display = 'block';
+        }
+
+        // 显示错误消息
+        function showError(message) {
+            const errorEl = document.getElementById('errorMessage');
+            errorEl.textContent = message;
+            errorEl.classList.add('show');
+            
+            // 3秒后自动隐藏
+            setTimeout(() => {
+                errorEl.classList.remove('show');
+            }, 5000);
+        }
+
+        // 显示成功消息
+        function showSuccess(message) {
+            const successEl = document.getElementById('successMessage');
+            successEl.textContent = message;
+            successEl.classList.add('show');
+            
+            // 3秒后自动隐藏
+            setTimeout(() => {
+                successEl.classList.remove('show');
+            }, 3000);
+        }
+
+        // 下一步
+        async function nextStep() {
+            try {
+                // 更新项目步骤
+                await fetch(`/api/novels/${projectId}/step`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ step: 3 })
+                });
+                
+                // 跳转到角色设计页面
+                window.location.href = `project-character.html?id=${projectId}`;
+            } catch (error) {
+                console.error('更新步骤失败:', error);
+                showError('更新步骤失败，但您可以继续操作');
+            }
+        }
+
+        // 事件监听
+        document.getElementById('analyzeBtn').addEventListener('click', analyzeNovel);
+        document.getElementById('reAnalyzeBtn').addEventListener('click', analyzeNovel);
+
+        // 页面加载时初始化
+        loadProject();
+    </script>
+</body>
+</html>

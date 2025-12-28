@@ -1,4 +1,4 @@
-const IntermediateProduct = require('../models/IntermediateProduct');
+const { IntermediateProductDAO } = require('../db/dao');
 
 class IntermediateProductManager {
   constructor() {

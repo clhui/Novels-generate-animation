@@ -1,4 +1,4 @@
-const express = require('express');
+﻿const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const axios = require('axios');
@@ -23,6 +23,15 @@ const PORT = process.env.PORT || 3002;
 // 引入预设管理器
 const PresetManager = require('./src/utils/PresetManager');
 const presetManager = new PresetManager();
+
+// 初始化改编策略表
+const migrationModule = require('./src/db/migrations/002_adaptation_strategy_tables');
+try {
+  migrationModule.up();
+  console.log(`✅ 改编策略表已初始化`);
+} catch (e) {
+  console.log(`⚠️ 改编策略表可能已存在或初始化失败: ${e.message}`);
+}
 
 // 引入工作流管理器
 const WorkflowManager = require('./src/utils/WorkflowManager');
@@ -105,6 +114,18 @@ app.get('/api/files/*', (req, res) => {
 // 工作流管理路由
 const workflowRoutes = require('./src/routes/workflows');
 app.use('/api/workflows', workflowRoutes);
+
+// 小说路由（包含分析功能）
+const novelRoutes = require('./src/routes/novels');
+app.use('/api/novels', novelRoutes);
+
+// 改编策略路由
+const adaptationStrategyRoutes = require('./src/routes/adaptationStrategy');
+app.use('/api/novels', adaptationStrategyRoutes);
+
+// 脚本与分镜头路由（第三步）
+const scriptStoryboardRoutes = require('./src/routes/scriptStoryboard');
+app.use('/api', scriptStoryboardRoutes);
 
 // 适配器路由 (new)
 const adapterRoutes = require('./src/routes/adapters');
@@ -589,6 +610,100 @@ app.post('/api/novels/polish', async (req, res) => {
   }
 });
 
+// 🤖 AI 服务调用接口 - 统一的 AI 调用端点
+app.post('/api/adapters/call-ai-service', async (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    console.log('\n========== AI 服务调用 =========');
+    const { modelType, apiType, content, systemPrompt, temperature, max_tokens, apiConfigId } = req.body;
+    
+    // 验证必填参数
+    if (!content) {
+      return res.status(400).json({
+        success: false,
+        message: '缺少字段: content'
+      });
+    }
+    
+    console.log('📋 请求参数：');
+    console.log('  内容长度:', content.length);
+    console.log('  API类型:', apiType || 'text2text');
+    console.log('  温度:', temperature || 0.7);
+    console.log('  最大Token:', max_tokens || 2000);
+    
+    // 获取配置
+    const { ApiConfigDAO } = require('./src/db/apiConfig');
+    let config;
+    
+    // 优先使用特定的API配置
+    if (apiConfigId) {
+      console.log('🔍 使用指定的 API 配置:', apiConfigId);
+      config = ApiConfigDAO.findById(apiConfigId);
+      if (!config || !config.enabled) {
+        return res.status(400).json({
+          success: false,
+          message: `指定的 API 配置不存在或已禁用: ${apiConfigId}`
+        });
+      }
+    } else {
+      // 会会找到匹配的 API 配置
+      const reqApiType = apiType || 'text2text';
+      console.log('🔍 根据类型查找API配置:', reqApiType);
+      
+      if (modelType) {
+        // 用 modelType 找
+        const configs = ApiConfigDAO.findAll();
+        config = configs.find(cfg => cfg.modelType === modelType && cfg.apiType === reqApiType && cfg.enabled);
+      } else {
+        // 根据 apiType 找
+        const configs = ApiConfigDAO.findByApiType(reqApiType);
+        const enabledConfigs = configs.filter(cfg => cfg.enabled);
+        if (enabledConfigs.length > 0) {
+          config = enabledConfigs[0];  // 优先使用第一个
+        }
+      }
+    }
+    
+    if (!config) {
+      return res.status(400).json({
+        success: false,
+        message: `未找到匹配的 API 配置: modelType=${modelType}, apiType=${apiType}`
+      });
+    }
+    
+    console.log('✅ 已找到匹配的API配置:', config.name);
+    
+    // 调用 AI 服务
+    const AIService = require('./src/utils/aiService');
+    const result = await AIService.callAI(content, {
+      apiType: apiType || 'text2text',
+      apiId: config.id,
+      systemPrompt: systemPrompt,
+      temperature: temperature || 0.7,
+      max_tokens: max_tokens || 2000
+    });
+    
+    console.log('========== AI 调用完成 ==========\n');
+    
+    res.json({
+      success: true,
+      content: result,
+      data: result  // 同时返回 data 字段以兼容不同的前端调用
+    });
+    
+  } catch (error) {
+    console.error('\n❌ AI 调用失败:', error.message);
+    console.error('完整错误:', error);
+    console.log('========== AI 调用异常 ==========\n');
+    
+    res.status(500).json({
+      success: false,
+      message: 'AI 服务调用失败：' + error.message
+    });
+  }
+});
+
 // 获取AI建议
 app.post('/api/novels/suggestions', (req, res) => {
   res.set('Content-Type', 'application/json; charset=utf-8');
@@ -657,15 +772,26 @@ app.put('/api/novels/:id', (req, res) => {
   res.set('Content-Type', 'application/json; charset=utf-8');
   
   try {
-    console.log('Updating novel:', req.params.id, req.body);  // ✅ 直接使用 req.body
+    console.log('\n========== 更新小说 ==========')
+    console.log('📝 小说ID:', req.params.id);
+    console.log('📥 请求体字段:', Object.keys(req.body));
+    console.log('📝 更新数据:', JSON.stringify(req.body, null, 2).substring(0, 500));
+    
     const novel = NovelDAO.update(req.params.id, req.body);
+    
     if (novel) {
+      console.log('✅ 小说更新成功');
+      console.log('========== 更新完成 ==========\n');
       res.json(novel);
     } else {
+      console.log('❌ 小说不存在');
+      console.log('========== 更新失败 ==========\n');
       res.status(404).json({ message: 'Novel not found' });
     }
   } catch (error) {
-    console.error('Error updating novel:', error);
+    console.error('❌ 更新小说失败:', error.message);
+    console.error('完整错误:', error);
+    console.log('========== 更新异常 ==========\n');
     res.status(400).json({ message: 'Invalid request', error: error.message });
   }
 });
@@ -688,9 +814,27 @@ app.delete('/api/novels/:id', (req, res) => {
 // ==================== 素材相关API ====================
 app.get('/api/assets', (req, res) => {
   try {
+    // 禁用缓存，确保总是返回最新数据
+    res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.set('Pragma', 'no-cache');
+    res.set('Expires', '0');
     res.set('Content-Type', 'application/json; charset=utf-8');
+    const { novelId, type } = req.query;
+    
+    // 如果指定了 novelId，按小说和类型过滤
+    if (novelId) {
+      const assets = AssetDAO.findAll().filter(asset => {
+        // 注意：asset.novel_id 是从数据库查出来的原始字段
+        if (asset.novel_id !== novelId) return false;
+        if (type && asset.type !== type) return false;
+        return true;
+      });
+      return res.json({ assets });
+    }
+    
+    // 否则返回全部
     const assets = AssetDAO.findAll();
-    res.json(assets);
+    res.json({ assets });
   } catch (error) {
     console.error('Error fetching assets:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
@@ -1421,18 +1565,22 @@ app.get('/api/configs', (req, res) => {
   try {
     res.set('Content-Type', 'application/json; charset=utf-8');
     const apiType = req.query.apiType;
-    console.log('查询参数 apiType:', apiType);
+    console.log('🔍 查询参数 apiType:', apiType);
+    console.log('🔍 完整 req.query:', req.query);
     
     let configs;
     if (apiType) {
-      console.log('按类型筛选...');
+      console.log('📄 按类型筛选...');
       configs = ApiConfigDAO.findByApiType(apiType) || [];
     } else {
-      console.log('获取所有配置...');
+      console.log('📄 获取所有配置...');
       configs = ApiConfigDAO.findAll() || [];
     }
     
-    console.log('查询结果数量:', configs.length);
+    console.log('📄 最终查询结果数量:', configs.length);
+    if (configs.length > 0) {
+      console.log('📄 第一条配置:', JSON.stringify(configs[0], null, 2));
+    }
     console.log('========== 返回配置列表 =========\n');
     res.json(configs);
   } catch (error) {
@@ -1514,6 +1662,33 @@ app.put('/api/configs/:id', (req, res) => {
     console.log('========== 更新失败 =========\n');
     
     res.status(400).json({ message: 'Invalid request', error: error.message });
+  }
+});
+
+// 🔧 调试接口：查看数据库中所有的 api_type 值
+app.get('/api/debug/config-types', (req, res) => {
+  try {
+    console.log('\n========== 数据库 API 类型统计 =========');
+    const stmt = db.prepare(`
+      SELECT DISTINCT api_type, COUNT(*) as count 
+      FROM api_configs 
+      GROUP BY api_type
+    `);
+    const apiTypes = stmt.all();
+    
+    console.log('各类型记录数:', apiTypes);
+    console.log('=========================================\n');
+    
+    res.json({
+      success: true,
+      message: '数据库中的 API 类型',
+      types: apiTypes
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
   }
 });
 
@@ -1846,10 +2021,6 @@ app.get('/work-detail.html', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'work-detail.html'));
 });
 
-app.get('/episode-split.html', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'episode-split.html'));
-});
-
 app.get('/editor.html', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'editor.html'));
 });
@@ -1913,6 +2084,9 @@ app.get('/api/websocket/client-id', (req, res) => {
 const http = require('http');
 const { getWSMiddleware } = require('./src/middleware/wsMiddleware');
 
+console.log(`✅ SQLite数据库已准备就绪`);
+console.log(`✅ API配置表已初始化`);
+
 const server = http.createServer(app);
 
 // 初始化进度广播中间件（统一处理WebSocket）
@@ -1922,12 +2096,17 @@ wsMiddleware.initialize(server);
 server.listen(PORT, () => {
   const wsMiddleware = getWSMiddleware();
   const clientId = wsMiddleware.getFixedClientId();
-  console.log(`✅ 服务器运行在端口 ${PORT}`);
+  console.log(`\n✅ 服务器运行在端口 ${PORT}`);
   console.log(`📂 数据库文件: ${path.join(dataDir, 'novels.db')}`);
   console.log(`🌐 访问地址: http://localhost:${PORT}`);
   console.log(`🔌 WebSocket地址: ws://localhost:${PORT}/ws-progress`);
   console.log(`🆔 ComfyUI客户端ID: ${clientId}`);
   console.log('💾 使用 SQLite 轻量级数据库');
+  console.log('\n🎬 功能模块：');
+  console.log('  ✓ 小说管理 - /api/novels');
+  console.log('  ✓ IP改编策略 - /api/novels/:novelId/adaptation');
+  console.log('  ✓ ComfyUI集成 - /api/comfyui');
+  console.log('  ✓ 工作流管理 - /api/workflows');
 });
 
 module.exports = app;

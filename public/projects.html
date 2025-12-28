@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>项目仪表盘 - 小说生成动画片</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        h1 {
+            color: #667eea;
+            font-size: 2rem;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 15px;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: white;
+            color: #667eea;
+            border: 2px solid #667eea;
+        }
+
+        .btn-secondary:hover {
+            background: #f0f4ff;
+        }
+
+        .filters {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .filter-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .filter-group label {
+            font-weight: 600;
+            color: #333;
+        }
+
+        select {
+            padding: 8px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 0.95rem;
+            cursor: pointer;
+        }
+
+        .projects-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+
+        .project-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .project-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .project-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 5px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .project-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            margin-bottom: 15px;
+        }
+
+        .project-title {
+            font-size: 1.5rem;
+            color: #333;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .status-badge {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .status-draft {
+            background: #f0f0f0;
+            color: #666;
+        }
+
+        .status-analyzing {
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+
+        .status-designing {
+            background: #fff3e0;
+            color: #f57c00;
+        }
+
+        .status-generating {
+            background: #f3e5f5;
+            color: #7b1fa2;
+        }
+
+        .status-completed {
+            background: #e8f5e9;
+            color: #388e3c;
+        }
+
+        .project-summary {
+            color: #666;
+            font-size: 0.95rem;
+            line-height: 1.6;
+            margin-bottom: 15px;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .progress-section {
+            margin-bottom: 15px;
+        }
+
+        .progress-label {
+            font-size: 0.9rem;
+            color: #666;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .progress-bar {
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.3s ease;
+        }
+
+        .project-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            color: #999;
+            margin-bottom: 15px;
+        }
+
+        .project-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .action-btn {
+            flex: 1;
+            padding: 8px 15px;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .action-btn-view {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .action-btn-delete {
+            background: #ffebee;
+            color: #c62828;
+        }
+
+        .action-btn:hover {
+            transform: scale(1.05);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .empty-state h2 {
+            color: #667eea;
+            font-size: 2rem;
+            margin-bottom: 15px;
+        }
+
+        .empty-state p {
+            color: #666;
+            font-size: 1.1rem;
+            margin-bottom: 30px;
+        }
+
+        /* 创建项目弹窗 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 40px;
+            border-radius: 15px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+        }
+
+        .modal-title {
+            font-size: 1.8rem;
+            color: #667eea;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 2rem;
+            cursor: pointer;
+            color: #999;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-family: inherit;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .form-group textarea {
+            min-height: 200px;
+            resize: vertical;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: white;
+        }
+
+        .loading-spinner {
+            border: 4px solid rgba(255,255,255,0.3);
+            border-top: 4px solid white;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📚 我的项目</h1>
+            <div class="header-actions">
+                <a href="/" class="btn btn-secondary">返回首页</a>
+                <button class="btn btn-primary" onclick="openCreateModal()">
+                    ✨ 创建新项目
+                </button>
+            </div>
+        </header>
+
+        <div class="filters">
+            <div class="filter-group">
+                <label>状态筛选：</label>
+                <select id="statusFilter" onchange="loadProjects()">
+                    <option value="">全部</option>
+                    <option value="draft">草稿</option>
+                    <option value="analyzing">分析中</option>
+                    <option value="designing">设计中</option>
+                    <option value="generating">生成中</option>
+                    <option value="completed">已完成</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>排序方式：</label>
+                <select id="sortFilter" onchange="loadProjects()">
+                    <option value="updatedAt-desc">最近更新</option>
+                    <option value="createdAt-desc">最新创建</option>
+                    <option value="title-asc">标题 A-Z</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="projectsContainer">
+            <div class="loading">
+                <div class="loading-spinner"></div>
+                <p>正在加载项目...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 创建项目弹窗 -->
+    <div id="createModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">创建新项目</h2>
+                <button class="close-btn" onclick="closeCreateModal()">&times;</button>
+            </div>
+            <form id="createForm" onsubmit="createProject(event)">
+                <div class="form-group">
+                    <label for="projectTitle">《项目标题》 *</label>
+                    <input type="text" id="projectTitle" required placeholder="不填写书名号">
+                </div>
+                <div class="form-group">
+                    <label for="projectContent">小说内容 *</label>
+                    <textarea id="projectContent" required placeholder="请粘贴或输入小说内容..."></textarea>
+                </div>
+                <div class="project-actions">
+                    <button type="button" class="action-btn action-btn-delete" onclick="closeCreateModal()">
+                        取消
+                    </button>
+                    <button type="submit" class="action-btn action-btn-view">
+                        创建项目
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const statusLabels = {
+            draft: '草稿',
+            analyzing: '分析中',
+            designing: '设计中',
+            generating: '生成中',
+            completed: '已完成'
+        };
+
+        const stepNames = [
+            '小说上传',
+            '小说分析',
+            '角色设计',
+            '场景设计',
+            '分镜头设计',
+            '动画生成',
+            '配音音效',
+            '合成导出'
+        ];
+
+        // 页面加载时获取项目列表
+        document.addEventListener('DOMContentLoaded', loadProjects);
+
+        async function loadProjects() {
+            const container = document.getElementById('projectsContainer');
+            const statusFilter = document.getElementById('statusFilter').value;
+            const sortFilter = document.getElementById('sortFilter').value;
+            const [sortBy, order] = sortFilter.split('-');
+
+            try {
+                const params = new URLSearchParams();
+                if (statusFilter) params.append('status', statusFilter);
+                params.append('sortBy', sortBy);
+                params.append('order', order);
+
+                const response = await fetch(`/api/novels?${params}`);
+                const projects = await response.json();
+
+                if (projects.length === 0) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <h2>暂无项目</h2>
+                            <p>点击"创建新项目"按钮开始您的创作之旅</p>
+                            <button class="btn btn-primary" onclick="openCreateModal()">
+                                ✨ 创建新项目
+                            </button>
+                        </div>
+                    `;
+                } else {
+                    container.innerHTML = `
+                        <div class="projects-grid">
+                            ${projects.map(project => renderProjectCard(project)).join('')}
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                console.error('加载项目失败:', error);
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <h2>加载失败</h2>
+                        <p>无法获取项目列表，请检查网络连接</p>
+                        <button class="btn btn-primary" onclick="loadProjects()">
+                            重新加载
+                        </button>
+                    </div>
+                `;
+            }
+        }
+
+        function renderProjectCard(project) {
+            const currentStep = project.currentStep || 1;
+            const progress = ((currentStep - 1) / 7 * 100).toFixed(0);
+            const status = project.status || 'draft';
+            const summary = project.analysis?.summary || '暂无摘要';
+            
+            return `
+                <div class="project-card">
+                    <div class="project-header">
+                        <h3 class="project-title">${project.title || '未命名项目'}</h3>
+                        <span class="status-badge status-${status}">${statusLabels[status]}</span>
+                    </div>
+                    <p class="project-summary">${summary}</p>
+                    <div class="progress-section">
+                        <div class="progress-label">
+                            <span>步骤 ${currentStep}/7: ${stepNames[currentStep - 1]}</span>
+                            <span>${progress}%</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: ${progress}%"></div>
+                        </div>
+                    </div>
+                    <div class="project-meta">
+                        <span>创建: ${new Date(project.createdAt).toLocaleDateString()}</span>
+                        <span>更新: ${new Date(project.updatedAt).toLocaleDateString()}</span>
+                    </div>
+                    <div class="project-actions">
+                        <button class="action-btn action-btn-view" onclick="viewProject('${project._id}')">
+                            进入工作台
+                        </button>
+                        <button class="action-btn action-btn-delete" onclick="deleteProject('${project._id}', event)">
+                            删除
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function openCreateModal() {
+            document.getElementById('createModal').classList.add('active');
+        }
+
+        function closeCreateModal() {
+            document.getElementById('createModal').classList.remove('active');
+            document.getElementById('createForm').reset();
+        }
+
+        async function createProject(event) {
+            event.preventDefault();
+            
+            const title = document.getElementById('projectTitle').value;
+            const content = document.getElementById('projectContent').value;
+
+            try {
+                const response = await fetch('/api/novels', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ title, content })
+                });
+
+                if (response.ok) {
+                    const project = await response.json();
+                    closeCreateModal();
+                    // 🎁 创建后跳转到改编页面（第一步）
+                    window.location.href = `/project-novel-upload.html?id=${project.id}`;
+                } else {
+                    alert('项目创建失败，请重试');
+                }
+            } catch (error) {
+                console.error('创建项目失败:', error);
+                alert('项目创建失败，请重试');
+            }
+        }
+
+        function viewProject(id) {
+            // 根据项目当前步骤跳转到对应页面
+            // 步骤1: 小说上传与改编 -> project-novel-upload.html
+            // 步骤2: 小说分析 -> project-novel-analysis.html
+            // 步骤3+: 后续页面（待开发）
+            window.location.href = `/project-novel-upload.html?id=${id}`;
+        }
+
+        async function deleteProject(id, event) {
+            event.stopPropagation();
+            
+            if (!confirm('确定要删除这个项目吗？此操作不可恢复！')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/novels/${id}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    alert('项目删除成功');
+                    loadProjects();
+                } else {
+                    alert('项目删除失败，请重试');
+                }
+            } catch (error) {
+                console.error('删除项目失败:', error);
+                alert('项目删除失败，请重试');
+            }
+        }
+
+        // 点击弹窗外部关闭
+        document.getElementById('createModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeCreateModal();
+            }
+        });
+    </script>
+</body>
+</html>

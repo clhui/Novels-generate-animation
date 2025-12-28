@@ -575,7 +575,7 @@
                     return response.json();
                 })
                 .then(work => {
-                    document.getElementById('title').value = work.title || '';
+                    document.getElementById('title').value = '《' + (work.title || '') + '》';
                     document.getElementById('content').value = work.content || '';
                     updateWordCount();
                 })

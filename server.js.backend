@@ -1,11 +1,12 @@
 const express = require('express');
-const mongoose = require('mongoose');
 const path = require('path');
 require('dotenv').config();
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 3002;
 
+// 初始化SQLite数据库
+const db = require('./src/db/sqlite');
 const { initApiConfigTable } = require('./src/db/apiConfig');
 
 // Middleware
@@ -14,16 +15,20 @@ app.use(express.json());
 // 静态文件服务
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Connect to MongoDB
-mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/noveltoanimation', {
-  useNewUrlParser: true,
-  useUnifiedTopology: true,
-})
-.then(() => console.log('Connected to MongoDB'))
-.catch(err => console.error('MongoDB connection error:', err));
-
-// 初始化API配置表
+// 初始化数据库表
 initApiConfigTable();
+
+// 初始化改编策略表
+const migrationModule = require('./src/db/migrations/002_adaptation_strategy_tables');
+try {
+  migrationModule.up();
+  console.log(`✅ 改编策略表已初始化`);
+} catch (e) {
+  console.log(`⚠️ 改编策略表可能已存在或初始化失败: ${e.message}`);
+}
+
+console.log(`✅ SQLite数据库已准备就绪`);
+console.log(`✅ API配置表已初始化`);
 
 // Routes
 app.get('/', (req, res) => {
@@ -37,6 +42,9 @@ const episodeRoutes = require('./src/routes/episodes');
 const sceneRoutes = require('./src/routes/scenes');
 const intermediateProductRoutes = require('./src/routes/intermediateProducts');
 const apiConfigRoutes = require('./src/routes/apiConfig');
+const adaptationStrategyRoutes = require('./src/routes/adaptationStrategy');
+const globalAssetRoutes = require('./src/routes/globalAssets');
+const assetManagementRoutes = require('./src/routes/assetManagement');
 
 app.use('/api/novels', novelRoutes);
 app.use('/api/assets', assetRoutes);
@@ -44,6 +52,9 @@ app.use('/api/episodes', episodeRoutes);
 app.use('/api/scenes', sceneRoutes);
 app.use('/api/intermediate-products', intermediateProductRoutes);
 app.use('/api/configs', apiConfigRoutes);
+app.use('/api/novels', adaptationStrategyRoutes);
+app.use('/api/global-assets', globalAssetRoutes);
+app.use('/api/asset-management', assetManagementRoutes);
 
 // Start server
 app.listen(PORT, () => {

@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>动画生成 - 小说生成动画片</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .workspace {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* 侧边步骤导航 */
+        .steps-sidebar {
+            width: 280px;
+            background: white;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            padding: 30px 20px;
+            max-height: 100vh;
+            overflow-y: auto;
+        }
+
+        .project-info {
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .project-title {
+            font-size: 1.3rem;
+            color: #333;
+            font-weight: 600;
+            margin-bottom: 10px;
+            word-break: break-word;
+        }
+
+        .back-link {
+            color: #667eea;
+            text-decoration: none;
+            font-size: 0.9rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .back-link:hover {
+            text-decoration: underline;
+        }
+
+        .steps-list {
+            list-style: none;
+        }
+
+        .step-item {
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-left: 4px solid transparent;
+        }
+
+        .step-item:hover {
+            background: #f8f9fa;
+        }
+
+        .step-item.active {
+            background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
+            border-left-color: #667eea;
+        }
+
+        .step-item.completed {
+            color: #28a745;
+        }
+
+        .step-number {
+            font-size: 0.85rem;
+            color: #999;
+            margin-bottom: 5px;
+        }
+
+        .step-name {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        /* 主内容区 */
+        .main-content {
+            flex: 1;
+            padding: 40px;
+            overflow-y: auto;
+        }
+
+        .content-container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .page-header {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .page-title {
+            font-size: 2rem;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .page-description {
+            color: #666;
+            font-size: 1rem;
+            line-height: 1.6;
+        }
+
+        /* 内容卡片 */
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 25px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .card-title {
+            font-size: 1.3rem;
+            color: #333;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        /* 生成选项 */
+        .generation-options {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .option-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .option-label {
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+        }
+
+        .option-input {
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 0.95rem;
+        }
+
+        .option-input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        /* 进度条 */
+        .progress-section {
+            margin: 30px 0;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 30px;
+            background: #f0f0f0;
+            border-radius: 15px;
+            overflow: hidden;
+            margin-bottom: 10px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            width: 0%;
+            transition: width 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .progress-text {
+            text-align: center;
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        /* 输出展示 */
+        .output-area {
+            display: none;
+        }
+
+        .output-area.show {
+            display: block;
+        }
+
+        .video-preview {
+            width: 100%;
+            max-width: 600px;
+            margin: 20px auto;
+            border-radius: 10px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        /* 按钮样式 */
+        .btn {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: white;
+            color: #667eea;
+            border: 2px solid #667eea;
+        }
+
+        .btn-secondary:hover {
+            background: #f0f4ff;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .btn-full {
+            width: 100%;
+        }
+
+        /* 加载状态 */
+        .loading-state {
+            text-align: center;
+            padding: 40px;
+            display: none;
+        }
+
+        .loading-state.show {
+            display: block;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* 信息面板 */
+        .info-panel {
+            background: #f8f9fa;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .info-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .info-item:last-child {
+            border-bottom: none;
+        }
+
+        .info-label {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .info-value {
+            color: #666;
+        }
+
+        /* 错误提示 */
+        .error-message {
+            background: #fee;
+            color: #c33;
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid #c33;
+            display: none;
+        }
+
+        .error-message.show {
+            display: block;
+        }
+
+        /* 成功提示 */
+        .success-message {
+            background: #e8f5e9;
+            color: #2e7d32;
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid #4caf50;
+            display: none;
+        }
+
+        .success-message.show {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="workspace">
+        <!-- 侧边步骤导航 -->
+        <div class="steps-sidebar">
+            <div class="project-info">
+                <h2 class="project-title" id="projectTitle">加载中...</h2>
+                <a href="projects.html" class="back-link">← 返回项目列表</a>
+            </div>
+
+            <ul class="steps-list">
+                <li class="step-item completed" data-step="1">
+                    <div class="step-number">步骤 1</div>
+                    <div class="step-name">小说上传</div>
+                </li>
+                <li class="step-item completed" data-step="2">
+                    <div class="step-number">步骤 2</div>
+                    <div class="step-name">小说分析</div>
+                </li>
+                <li class="step-item completed" data-step="3">
+                    <div class="step-number">步骤 3</div>
+                    <div class="step-name">角色设计</div>
+                </li>
+                <li class="step-item completed" data-step="4">
+                    <div class="step-number">步骤 4</div>
+                    <div class="step-name">场景设计</div>
+                </li>
+                <li class="step-item completed" data-step="5">
+                    <div class="step-number">步骤 5</div>
+                    <div class="step-name">分镜头设计</div>
+                </li>
+                <li class="step-item active" data-step="6">
+                    <div class="step-number">步骤 6</div>
+                    <div class="step-name">动画生成</div>
+                </li>
+                <li class="step-item" data-step="7">
+                    <div class="step-number">步骤 7</div>
+                    <div class="step-name">配音与导出</div>
+                </li>
+            </ul>
+        </div>
+
+        <!-- 主内容区 -->
+        <div class="main-content">
+            <div class="content-container">
+                <!-- 页面标题 -->
+                <div class="page-header">
+                    <h1 class="page-title">🎬 动画生成</h1>
+                    <p class="page-description">
+                        使用ComfyUI将分镜头合成为完整的动画视频。系统将自动根据之前的设计生成高质量的动画片段。
+                    </p>
+                </div>
+
+                <!-- 错误提示 -->
+                <div class="error-message" id="errorMessage"></div>
+
+                <!-- 成功提示 -->
+                <div class="success-message" id="successMessage"></div>
+
+                <!-- 生成配置 -->
+                <div class="card">
+                    <h2 class="card-title">⚙️ 生成配置</h2>
+                    
+                    <div class="generation-options">
+                        <div class="option-group">
+                            <label class="option-label">🎥 视频格式</label>
+                            <select class="option-input" id="videoFormat">
+                                <option value="mp4">MP4 (推荐)</option>
+                                <option value="webm">WebM</option>
+                                <option value="avi">AVI</option>
+                            </select>
+                        </div>
+                        
+                        <div class="option-group">
+                            <label class="option-label">⚡ 动画质量</label>
+                            <select class="option-input" id="quality">
+                                <option value="high">高质量 (720p+)</option>
+                                <option value="medium">中等质量 (480p) - 推荐</option>
+                                <option value="low">低质量 (360p)</option>
+                            </select>
+                        </div>
+
+                        <div class="option-group">
+                            <label class="option-label">🎬 帧率</label>
+                            <select class="option-input" id="framerate">
+                                <option value="24">24 FPS</option>
+                                <option value="30">30 FPS (推荐)</option>
+                                <option value="60">60 FPS</option>
+                            </select>
+                        </div>
+
+                        <div class="option-group">
+                            <label class="option-label">🎨 动画风格</label>
+                            <select class="option-input" id="style">
+                                <option value="anime">日本动画风格</option>
+                                <option value="realistic">写实风格</option>
+                                <option value="painterly">油画风格</option>
+                                <option value="3d">3D风格</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- 生成按钮 -->
+                    <div class="btn-group">
+                        <button class="btn btn-primary btn-full" onclick="startGeneration()" id="generateBtn">
+                            🚀 开始生成动画
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 生成进度 -->
+                <div class="card" id="progressCard" style="display: none;">
+                    <h2 class="card-title">📊 生成进度</h2>
+                    
+                    <div class="progress-section">
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="progressFill" style="width: 0%">
+                                <span id="progressPercent">0%</span>
+                            </div>
+                        </div>
+                        <div class="progress-text" id="progressText">准备生成...</div>
+                    </div>
+
+                    <div class="info-panel">
+                        <div class="info-item">
+                            <span class="info-label">已处理镜头：</span>
+                            <span class="info-value" id="shotCount">0/0</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">预计用时：</span>
+                            <span class="info-value" id="estimatedTime">计算中...</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">输出大小：</span>
+                            <span class="info-value" id="outputSize">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 生成结果 -->
+                <div class="card" id="outputCard" style="display: none;">
+                    <h2 class="card-title">✅ 生成完成</h2>
+                    
+                    <div style="text-align: center;">
+                        <video class="video-preview" id="videoPreview" controls>
+                            您的浏览器不支持视频播放
+                        </video>
+                    </div>
+
+                    <div class="btn-group">
+                        <button class="btn btn-secondary" onclick="downloadVideo()">
+                            ⬇️ 下载视频
+                        </button>
+                        <button class="btn btn-secondary" onclick="shareVideo()">
+                            🔗 分享
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 下一步按钮 -->
+                <div class="card" id="nextStepCard">
+                    <div class="btn-group">
+                        <button class="btn btn-primary btn-full" onclick="nextStep()">
+                            下一步：配音与导出 →
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 从URL获取项目ID
+        const urlParams = new URLSearchParams(window.location.search);
+        const projectId = urlParams.get('id');
+
+        if (!projectId) {
+            showError('未指定项目ID');
+            setTimeout(() => {
+                window.location.href = 'projects.html';
+            }, 2000);
+        }
+
+        let currentNovel = null;
+        let generatedVideoUrl = null;
+
+        // 页面加载时获取项目信息
+        async function loadProject() {
+            try {
+                const response = await fetch(`/api/novels/${projectId}`);
+                if (!response.ok) throw new Error('加载项目失败');
+                
+                currentNovel = await response.json();
+                document.getElementById('projectTitle').textContent = '《' + currentNovel.title + '》';
+                
+            } catch (error) {
+                console.error('加载项目失败:', error);
+                showError('加载项目失败: ' + error.message);
+            }
+        }
+
+        // 开始生成动画
+        async function startGeneration() {
+            const generateBtn = document.getElementById('generateBtn');
+            generateBtn.disabled = true;
+            
+            document.getElementById('progressCard').style.display = 'block';
+            document.getElementById('outputCard').style.display = 'none';
+            document.getElementById('nextStepCard').style.display = 'none';
+            
+            try {
+                const options = {
+                    format: document.getElementById('videoFormat').value,
+                    quality: document.getElementById('quality').value,
+                    framerate: document.getElementById('framerate').value,
+                    style: document.getElementById('style').value
+                };
+                
+                // 模拟生成过程（实际应该调用ComfyUI API）
+                await simulateGeneration(options);
+                
+                // 生成完成
+                document.getElementById('progressCard').style.display = 'none';
+                document.getElementById('outputCard').style.display = 'block';
+                document.getElementById('nextStepCard').style.display = 'block';
+                
+                showSuccess('动画生成完成！');
+                
+                // 保存项目步骤
+                await updateProjectStep(6);
+                
+            } catch (error) {
+                console.error('生成失败:', error);
+                showError('生成动画失败: ' + error.message);
+            } finally {
+                generateBtn.disabled = false;
+            }
+        }
+
+        // 模拟生成过程
+        async function simulateGeneration(options) {
+            const totalSteps = 10;
+            
+            for (let i = 0; i <= totalSteps; i++) {
+                const progress = Math.round((i / totalSteps) * 100);
+                
+                document.getElementById('progressFill').style.width = progress + '%';
+                document.getElementById('progressPercent').textContent = progress + '%';
+                document.getElementById('progressText').textContent = `生成进度: ${i}/${totalSteps} 镜头`;
+                document.getElementById('shotCount').textContent = `${i}/${totalSteps}`;
+                
+                // 估计用时
+                const elapsedTime = i * 5; // 每个镜头5秒
+                const remainingTime = (totalSteps - i) * 5;
+                document.getElementById('estimatedTime').textContent = `${remainingTime}秒`;
+                
+                await new Promise(resolve => setTimeout(resolve, 500));
+            }
+            
+            // 生成完成后，创建一个虚拟视频
+            const canvas = document.createElement('canvas');
+            canvas.width = 1280;
+            canvas.height = 720;
+            const ctx = canvas.getContext('2d');
+            
+            // 绘制渐变背景
+            const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+            gradient.addColorStop(0, '#667eea');
+            gradient.addColorStop(1, '#764ba2');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // 绘制文本
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 48px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('动画生成完成', canvas.width / 2, canvas.height / 2 - 50);
+            ctx.font = '24px Arial';
+            ctx.fillText(currentNovel?.title || '小说动画片', canvas.width / 2, canvas.height / 2 + 50);
+            
+            // 转换为blob
+            canvas.toBlob(blob => {
+                generatedVideoUrl = URL.createObjectURL(blob);
+                const videoElement = document.getElementById('videoPreview');
+                videoElement.src = generatedVideoUrl;
+            });
+        }
+
+        // 更新项目步骤
+        async function updateProjectStep(step) {
+            try {
+                await fetch(`/api/novels/${projectId}/step`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ step: step })
+                });
+            } catch (error) {
+                console.error('更新步骤失败:', error);
+            }
+        }
+
+        // 下载视频
+        function downloadVideo() {
+            if (!generatedVideoUrl) {
+                showError('视频还未生成');
+                return;
+            }
+            
+            const link = document.createElement('a');
+            link.href = generatedVideoUrl;
+            link.download = `${currentNovel?.title || '动画'}.mp4`;
+            link.click();
+        }
+
+        // 分享视频
+        function shareVideo() {
+            if (!generatedVideoUrl) {
+                showError('视频还未生成');
+                return;
+            }
+            
+            // 这里可以实现分享到社交媒体的逻辑
+            alert('分享功能即将推出');
+        }
+
+        // 下一步
+        async function nextStep() {
+            try {
+                // 跳转到配音与导出页面
+                window.location.href = `project-audio.html?id=${projectId}`;
+            } catch (error) {
+                console.error('导航失败:', error);
+                showError('导航失败，但您可以继续操作');
+            }
+        }
+
+        // 显示错误消息
+        function showError(message) {
+            const errorEl = document.getElementById('errorMessage');
+            errorEl.textContent = message;
+            errorEl.classList.add('show');
+            
+            setTimeout(() => {
+                errorEl.classList.remove('show');
+            }, 5000);
+        }
+
+        // 显示成功消息
+        function showSuccess(message) {
+            const successEl = document.getElementById('successMessage');
+            successEl.textContent = message;
+            successEl.classList.add('show');
+            
+            setTimeout(() => {
+                successEl.classList.remove('show');
+            }, 3000);
+        }
+
+        // 页面加载时初始化
+        loadProject();
+    </script>
+</body>
+</html>

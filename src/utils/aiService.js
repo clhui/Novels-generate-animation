@@ -12,8 +12,226 @@ class AIService {
   }
 
   /**
-   * 调用AI进行内容润色
+   * 通用 AI 调用方法
+   * 支持任意的 systemPrompt 和自定义不同的 AI 任务
    */
+  static async callAI(content, options = {}) {
+    try {
+      console.log('📄 callAI 调用参数:', {
+        content: content.substring(0, 50) + '...',
+        apiType: options.apiType,
+        apiId: options.apiId
+      });
+
+      let config;
+      const { apiType = 'text2text', apiId = null, systemPrompt, temperature = 0.7, max_tokens = 2000 } = options;
+      
+      if (apiId) {
+        config = ApiConfigDAO.findById(apiId);
+        if (!config || !config.enabled) {
+          throw new Error('❌ 指定的API配置不存在或已禁用');
+        }
+      } else {
+        const configs = ApiConfigDAO.findByApiType(apiType);
+        const enabledConfigs = configs.filter(c => c.enabled);
+        if (enabledConfigs.length === 0) {
+          throw new Error(`❌ 未找到可用的 ${apiType} 配置`);
+        }
+        config = enabledConfigs[0];
+      }
+      
+      console.log('使用的API配置:', config.name);
+      
+      // 根据 API 类型调用对应的方法
+      switch (config.modelType.toLowerCase()) {
+        case 'deepseek':
+          return await this.callAIWithDeepSeek(content, config, {
+            systemPrompt,
+            temperature,
+            max_tokens
+          });
+        case 'openai':
+        case 'gpt':
+          return await this.callAIWithOpenAI(content, config, {
+            systemPrompt,
+            temperature,
+            max_tokens
+          });
+        case 'alibaba':
+        case 'aliyun':
+          return await this.callAIWithAlibaba(content, config, {
+            systemPrompt,
+            temperature,
+            max_tokens
+          });
+        case 'anthropic':
+        case 'claude':
+          return await this.callAIWithAnthropic(content, config, {
+            systemPrompt,
+            temperature,
+            max_tokens
+          });
+        default:
+          throw new Error(`❌ 不支持的模型类型: ${config.modelType}`);
+      }
+    } catch (error) {
+      console.error('❌ AI调用失败:', error.message);
+      throw error;
+    }
+  }
+
+  /**
+   * 使用 DeepSeek 调用 AI
+   */
+  static async callAIWithDeepSeek(content, config, options = {}) {
+    const { systemPrompt, temperature = 0.7, max_tokens = 2000 } = options;
+    
+    try {
+      console.log('🤖 调用 DeepSeek API...');
+      
+      // 处理 endpoint：如果已经包含 /chat/completions，则直接使用
+      let apiUrl = config.endpoint;
+      if (!apiUrl.endsWith('/chat/completions')) {
+        apiUrl = `${apiUrl}/chat/completions`;
+      }
+      
+      const response = await axios.post(apiUrl, {
+        model: config.modelName || 'deepseek-chat',
+        messages: [
+          ...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []),
+          { role: 'user', content: content }
+        ],
+        temperature: temperature,
+        max_tokens: max_tokens
+      }, {
+        headers: {
+          'Authorization': `Bearer ${config.apiKey}`,
+          'Content-Type': 'application/json'
+        },
+        timeout: 90000  // 90秒超时
+      });
+      
+      if (response.data?.choices?.[0]?.message?.content) {
+        return response.data.choices[0].message.content;
+      } else {
+        throw new Error('DeepSeek API返回格式异常');
+      }
+    } catch (error) {
+      console.error('❌ DeepSeek 调用失败:', error.message);
+      throw error;
+    }
+  }
+
+  /**
+   * 使用 OpenAI 调用 AI
+   */
+  static async callAIWithOpenAI(content, config, options = {}) {
+    const { systemPrompt, temperature = 0.7, max_tokens = 2000 } = options;
+    
+    try {
+      console.log('🔐 调用 OpenAI API...');
+      
+      const response = await axios.post(config.endpoint || 'https://api.openai.com/v1/chat/completions', {
+        model: config.modelName || 'gpt-3.5-turbo',
+        messages: [
+          ...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []),
+          { role: 'user', content: content }
+        ],
+        temperature: temperature,
+        max_tokens: max_tokens
+      }, {
+        headers: {
+          'Authorization': `Bearer ${config.apiKey}`,
+          'Content-Type': 'application/json'
+        },
+        timeout: 30000
+      });
+      
+      if (response.data?.choices?.[0]?.message?.content) {
+        return response.data.choices[0].message.content;
+      } else {
+        throw new Error('OpenAI API返回格式异常');
+      }
+    } catch (error) {
+      console.error('❌ OpenAI 调用失败:', error.message);
+      throw error;
+    }
+  }
+
+  /**
+   * 使用阿里云调用 AI
+   */
+  static async callAIWithAlibaba(content, config, options = {}) {
+    const { systemPrompt, temperature = 0.7, max_tokens = 2000 } = options;
+    
+    try {
+      console.log('✅ 调用阿里云 API...');
+      
+      const response = await axios.post(config.endpoint, {
+        model: config.modelName || 'qwen-turbo',
+        input: {
+          messages: [
+            ...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []),
+            { role: 'user', content: content }
+          ]
+        },
+        parameters: {
+          temperature: temperature
+        }
+      }, {
+        headers: {
+          'Authorization': `Bearer ${config.apiKey}`,
+          'Content-Type': 'application/json'
+        },
+        timeout: 30000
+      });
+      
+      if (response.data?.output?.text) {
+        return response.data.output.text;
+      } else {
+        throw new Error('阿里云 API返回格式异常');
+      }
+    } catch (error) {
+      console.error('❌ 阿里云调用失败:', error.message);
+      throw error;
+    }
+  }
+
+  /**
+   * 使用 Anthropic 调用 AI
+   */
+  static async callAIWithAnthropic(content, config, options = {}) {
+    const { systemPrompt, temperature = 0.7, max_tokens = 2000 } = options;
+    
+    try {
+      console.log('🦉 调用 Anthropic API...');
+      
+      const response = await axios.post(config.endpoint || 'https://api.anthropic.com/v1/messages', {
+        model: config.modelName || 'claude-3-opus-20240229',
+        max_tokens: max_tokens,
+        system: systemPrompt || '你是一个更助的世界笛',
+        messages: [
+          { role: 'user', content: content }
+        ]
+      }, {
+        headers: {
+          'x-api-key': config.apiKey,
+          'anthropic-version': '2023-06-01',
+          'Content-Type': 'application/json'
+        },
+        timeout: 30000
+      });
+      
+      if (response.data?.content?.[0]?.text) {
+        return response.data.content[0].text;
+      } else {
+        throw new Error('Anthropic API返回格式异常');
+      }
+    } catch (error) {
+      console.error('❌ Anthropic 调用失败:', error.message);
+      throw error;
+    }
+  }
   static async polishContent(content, options = {}) {
     try {
       console.log('🔧 polishContent 调用参数:', { content: content.substring(0, 50) + '...', options });
@@ -240,48 +458,82 @@ ${content}
   static async polishContentWithDeepSeek(content, config, options = {}) {
     const axios = require('axios');
     
-    // 构建润色提示词
-    const requirement = options.requirement || '在保留原有意境与情感的基础上，使语言更流畅、节奏更优美、意象更凝练';
+    // 💡 支持新的分开模式：novelContent + systemPrompt
+    const novelContent = options.novelContent || content;
+    const systemPrompt = options.systemPrompt || '请分析以下小说内容';
     const temperature = options.temperature || 0.7;
+    const max_tokens = options.max_tokens || 3000;
     
-    const prompt = `请对以下文本进行润色：
+    // 🔧 兼容旧的润色模式
+    const requirement = options.requirement;
+    
+    let messages;
+    
+    if (requirement) {
+      // 旧模式：润色
+      const prompt = `请对以下文本进行润色：
 
 ${content}
 
 润色要求：${requirement}`;
+      
+      messages = [
+        {
+          role: 'system',
+          content: '你是一个专业的文本润色专家，擅长提升文本的文学性和表达效果。'
+        },
+        {
+          role: 'user',
+          content: prompt
+        }
+      ];
+    } else {
+      // 🆕 新模式：分析（系统提示词 + 小说内容分开）
+      messages = [
+        {
+          role: 'system',
+          content: systemPrompt  // 系统提示词：告诉AI如何分析
+        },
+        {
+          role: 'user',
+          content: novelContent  // 用户内容：小说文本
+        }
+      ];
+    }
     
     try {
-      console.log('📝 调用DeepSeek API进行润色...');
+      console.log('📝 调用DeepSeek API...');
+      console.log('  模型:', config.modelName || 'deepseek-chat');
+      console.log('  Temperature:', temperature);
+      console.log('  Max Tokens:', max_tokens);
+      console.log('  消息数量:', messages.length);
       
       const response = await axios.post(config.endpoint || 'https://api.deepseek.com/v1/chat/completions', {
         model: config.modelName || 'deepseek-chat',
-        messages: [
-          {
-            role: 'system',
-            content: '你是一个专业的文本润色专家，擅長提升文本的文学性和表达效果。'
-          },
-          {
-            role: 'user',
-            content: prompt
-          }
-        ],
+        messages: messages,
         temperature: temperature,
-        max_tokens: 2000
+        max_tokens: max_tokens
       }, {
         headers: {
           'Authorization': `Bearer ${config.apiKey}`,
           'Content-Type': 'application/json'
         },
-        timeout: 30000
+        timeout: 60000  // 分析可能需要更长时间
       });
       
       if (response.data?.choices?.[0]?.message?.content) {
-        return response.data.choices[0].message.content;
+        const result = response.data.choices[0].message.content;
+        console.log('✅ DeepSeek 返回结果长度:', result.length);
+        return result;
       } else {
         throw new Error('DeepSeek API返回格式异常');
       }
     } catch (error) {
-      console.error('❌ DeepSeek润色失败:', error.message);
+      console.error('❌ DeepSeek调用失败:', error.message);
+      if (error.response) {
+        console.error('  响应状态:', error.response.status);
+        console.error('  响应数据:', JSON.stringify(error.response.data, null, 2));
+      }
       throw error;
     }
   }
@@ -516,11 +768,27 @@ ${content}
       console.log('📝 调用ComfyUI文生图 API...');
       
       const comfyUIUrl = config.endpoint || 'http://127.0.0.1:8188';
-      const workflowTemplate = config.workflowTemplate || options.workflowTemplate;
+      let workflowTemplate = options.workflowTemplate || config.workflowTemplate;
+      let workflowId = options.workflowId || config.workflowId;
       const nodeMapping = config.nodeMapping || options.nodeMapping || {};
       
+      // 如果没有提供工作流模板，尝试从数据库加载
+      if (!workflowTemplate && workflowId) {
+        console.log('🔍 尝试从数据库加载工作流 ID:', workflowId);
+        const { CustomWorkflowDAO } = require('../db/customWorkflowDAO');
+        try {
+          const workflow = CustomWorkflowDAO.findById(workflowId);
+          if (workflow && workflow.content) {
+            workflowTemplate = workflow.content;
+            console.log('✅ 从数据库加载工作流成功');
+          }
+        } catch (dbError) {
+          console.warn('⚠️ 从数据库加载工作流失败:', dbError.message);
+        }
+      }
+      
       if (!workflowTemplate) {
-        throw new Error('❌ 未提供工作流模板，无法生成图片');
+        throw new Error('❌ 未提供工作流模板，无法生成图片。请在API配置中设置工作流模板或工作流ID');
       }
       
       // 导入 ComfyUITaskService

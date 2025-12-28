@@ -23,28 +23,57 @@ class NovelDAO {
   }
 
   // 查找所有小说
-  static findAll() {
-    const stmt = db.prepare('SELECT * FROM novels ORDER BY created_at DESC');
-    const novels = stmt.all();
-    return novels.map(novel => ({
-      ...novel,
-      createdAt: novel.created_at,
-      updatedAt: novel.updated_at
-    }));
+  static findAll(filters = {}) {
+    let query = 'SELECT * FROM novels';
+    const conditions = [];
+    const values = [];
+    
+    if (filters.status) {
+      conditions.push('status = ?');
+      values.push(filters.status);
+    }
+    
+    if (conditions.length > 0) {
+      query += ' WHERE ' + conditions.join(' AND ');
+    }
+    
+    // 添加排序
+    const sortBy = filters.sortBy || 'updated_at';
+    const order = filters.order === 'asc' ? 'ASC' : 'DESC';
+    query += ` ORDER BY ${sortBy} ${order}`;
+    
+    const stmt = db.prepare(query);
+    const novels = stmt.all(...values);
+    return novels.map(novel => this._formatNovel(novel));
   }
 
   // 根据ID查找
   static findById(id) {
     const stmt = db.prepare('SELECT * FROM novels WHERE id = ?');
     const novel = stmt.get(id);
-    if (novel) {
-      return {
-        ...novel,
-        createdAt: novel.created_at,
-        updatedAt: novel.updated_at
-      };
+    return novel ? this._formatNovel(novel) : null;
+  }
+  
+  // 格式化小说数据
+  static _formatNovel(novel) {
+    const formatted = {
+      ...novel,
+      _id: novel.id,  // 为前端提供 _id 字段
+      createdAt: novel.created_at,
+      updatedAt: novel.updated_at,
+      currentStep: novel.current_step || 1
+    };
+    
+    // 解析 analysis_data JSON
+    if (novel.analysis_data) {
+      try {
+        formatted.analysis = JSON.parse(novel.analysis_data);
+      } catch (e) {
+        formatted.analysis = {};
+      }
     }
-    return null;
+    
+    return formatted;
   }
 
   // 更新小说
@@ -72,11 +101,53 @@ class NovelDAO {
       fields.push('status = ?');
       values.push(novelData.status);
     }
+    if (novelData.currentStep !== undefined) {
+      fields.push('current_step = ?');
+      values.push(novelData.currentStep);
+    }
+    if (novelData.analysis !== undefined) {
+      fields.push('analysis_data = ?');
+      values.push(JSON.stringify(novelData.analysis));
+    }
+    // 🆕 新增：支持 original_content 字段
+    if (novelData.original_content !== undefined) {
+      fields.push('original_content = ?');
+      values.push(novelData.original_content);
+    }
+    // 🆕 新增：支持 adapted_script 字段
+    if (novelData.adapted_script !== undefined) {
+      fields.push('adapted_script = ?');
+      values.push(novelData.adapted_script);
+    }
+    // 🆕 新增：支持 adaptation_type 字段
+    if (novelData.adaptation_type !== undefined) {
+      fields.push('adaptation_type = ?');
+      values.push(novelData.adaptation_type);
+    }
+    // 🆕 新增：支持小说分析相关字段
+    if (novelData.adaptation_analysis !== undefined) {
+      fields.push('adaptation_analysis = ?');
+      values.push(typeof novelData.adaptation_analysis === 'string' ? novelData.adaptation_analysis : JSON.stringify(novelData.adaptation_analysis));
+    }
+    if (novelData.worldbuilding_data !== undefined) {
+      fields.push('worldbuilding_data = ?');
+      values.push(typeof novelData.worldbuilding_data === 'string' ? novelData.worldbuilding_data : JSON.stringify(novelData.worldbuilding_data));
+    }
+    if (novelData.art_style_data !== undefined) {
+      fields.push('art_style_data = ?');
+      values.push(typeof novelData.art_style_data === 'string' ? novelData.art_style_data : JSON.stringify(novelData.art_style_data));
+    }
+    if (novelData.plot_summary_data !== undefined) {
+      fields.push('plot_summary_data = ?');
+      values.push(typeof novelData.plot_summary_data === 'string' ? novelData.plot_summary_data : JSON.stringify(novelData.plot_summary_data));
+    }
     
     fields.push('updated_at = CURRENT_TIMESTAMP');
     // 递增版本号
     fields.push('version = version + 1');
     values.push(id);
+    
+    console.log(`✅ 更新小说 ${id}:`, Object.keys(novelData).filter(k => novelData[k] !== undefined));
     
     const stmt = db.prepare(`
       UPDATE novels 

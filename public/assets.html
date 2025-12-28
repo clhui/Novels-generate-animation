@@ -874,7 +874,7 @@
                     return response.json();
                 })
                 .then(work => {
-                    document.getElementById('workTitle').textContent = work.title || '未命名作品';
+                    document.getElementById('workTitle').textContent = '《' + (work.title || '未命名作品') + '》';
                 })
                 .catch(error => {
                     console.error('加载作品信息失败:', error);

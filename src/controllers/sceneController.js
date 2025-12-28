@@ -1,4 +1,4 @@
-const Scene = require('../models/Scene');
+const SceneDAO = require('../db/dao/SceneDAO');
 const SceneManager = require('../modules/sceneManager');
 
 const sceneManager = new SceneManager();
@@ -15,15 +15,7 @@ exports.extractScenes = async (req, res) => {
 
 exports.createScene = async (req, res) => {
   try {
-    const { episodeId, sceneData } = req.body;
-    const sceneObj = await sceneManager.createScene(episodeId, sceneData);
-    
-    const scene = new Scene({
-      episodeId,
-      ...sceneData
-    });
-    
-    await scene.save();
+    const scene = SceneDAO.create(req.body);
     res.status(201).json(scene);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -33,8 +25,8 @@ exports.createScene = async (req, res) => {
 exports.getScenes = async (req, res) => {
   try {
     const { episodeId } = req.query;
-    const scenes = await Scene.find({ episodeId }).sort({ sceneNumber: 1 });
-    res.json(scenes);
+    const scenes = episodeId ? SceneDAO.findByEpisodeId(episodeId) : SceneDAO.findAll();
+    res.json({ success: true, scenes });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

@@ -1,5 +1,4 @@
-const Novel = require('../models/Novel');
-const IntermediateProduct = require('../models/IntermediateProduct');
+const { NovelDAO, IntermediateProductDAO } = require('../db/dao');
 const AIService = require('../utils/aiService');
 
 class NovelContentManager {
@@ -15,30 +14,23 @@ class NovelContentManager {
    */
   async createNovel(title, content) {
     try {
-      const novel = new Novel({
+      const novel = NovelDAO.create({
         title,
         content,
-        versions: [{
-          versionNumber: 1,
-          content,
-          createdAt: new Date(),
-          author: 'creator'
-        }]
+        status: 'draft',
+        currentStep: 1
       });
       
-      const savedNovel = await novel.save();
-      
       // 保存中间产物
-      await this.saveIntermediateProduct(savedNovel._id, null, null, 'novel_analysis', 
+      await this.saveIntermediateProduct(novel.id, null, null, 'novel_analysis', 
         `小说创建: ${title}`, '小说创建完成', { title, content }, null, 'json');
       
       return {
-        id: savedNovel._id.toString(),
-        title: savedNovel.title,
-        content: savedNovel.content,
-        createdAt: savedNovel.createdAt,
-        updatedAt: savedNovel.updatedAt,
-        versions: savedNovel.versions
+        id: novel.id,
+        title: novel.title,
+        content: novel.content,
+        createdAt: novel.createdAt,
+        updatedAt: novel.updatedAt
       };
     } catch (error) {
       throw new Error(`Failed to create novel: ${error.message}`);
@@ -52,18 +44,17 @@ class NovelContentManager {
    */
   async getNovel(novelId) {
     try {
-      const novel = await Novel.findById(novelId);
+      const novel = NovelDAO.findById(novelId);
       if (!novel) {
         throw new Error('Novel not found');
       }
       
       return {
-        id: novel._id.toString(),
+        id: novel.id,
         title: novel.title,
         content: novel.content,
         createdAt: novel.createdAt,
-        updatedAt: novel.updatedAt,
-        versions: novel.versions
+        updatedAt: novel.updatedAt
       };
     } catch (error) {
       throw new Error(`Failed to get novel: ${error.message}`);
@@ -78,34 +69,23 @@ class NovelContentManager {
    */
   async updateNovel(novelId, content) {
     try {
-      const novel = await Novel.findById(novelId);
+      const novel = NovelDAO.findById(novelId);
       if (!novel) {
         throw new Error('Novel not found');
       }
       
-      // 添加新版本
-      const versionNumber = novel.versions.length + 1;
-      novel.versions.push({
-        versionNumber,
-        content,
-        createdAt: new Date(),
-        author: 'editor'
-      });
-      
-      novel.content = content;
-      const updatedNovel = await novel.save();
+      const updatedNovel = NovelDAO.update(novelId, { content });
       
       // 保存中间产物
       await this.saveIntermediateProduct(novelId, null, null, 'novel_analysis', 
         `小说更新: ${novel.title}`, '小说内容更新完成', { content }, null, 'json');
       
       return {
-        id: updatedNovel._id.toString(),
+        id: updatedNovel.id,
         title: updatedNovel.title,
         content: updatedNovel.content,
         createdAt: updatedNovel.createdAt,
-        updatedAt: updatedNovel.updatedAt,
-        versions: updatedNovel.versions
+        updatedAt: updatedNovel.updatedAt
       };
     } catch (error) {
       throw new Error(`Failed to update novel: ${error.message}`);
@@ -119,17 +99,13 @@ class NovelContentManager {
    */
   async getVersions(novelId) {
     try {
-      const novel = await Novel.findById(novelId);
+      const novel = NovelDAO.findById(novelId);
       if (!novel) {
         throw new Error('Novel not found');
       }
       
-      return novel.versions.map(version => ({
-        versionNumber: version.versionNumber,
-        content: version.content,
-        createdAt: version.createdAt,
-        author: version.author
-      }));
+      // SQLite版本暂不支持版本历史，返回空数组
+      return [];
     } catch (error) {
       throw new Error(`Failed to get versions: ${error.message}`);
     }
@@ -181,20 +157,15 @@ class NovelContentManager {
    */
   async saveIntermediateProduct(novelId, episodeId, sceneId, type, name, description, content, filePath = null, fileType = null) {
     try {
-      const product = new IntermediateProduct({
-        novelId,
-        episodeId,
-        sceneId,
-        type,
-        name,
-        description,
-        content,
-        filePath,
-        fileType
+      const product = IntermediateProductDAO.create({
+        sourceId: novelId,
+        sourceType: 'novel',
+        productType: type,
+        data: { name, description, content, filePath, fileType },
+        metadata: { episodeId, sceneId }
       });
       
-      const savedProduct = await product.save();
-      return savedProduct;
+      return product;
     } catch (error) {
       throw new Error(`Failed to save intermediate product: ${error.message}`);
     }

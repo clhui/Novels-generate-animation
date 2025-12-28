@@ -1,5 +1,4 @@
-const Asset = require('../models/Asset');
-const AssetCategory = require('../models/AssetCategory');
+const { AssetDAO } = require('../db/dao');
 const AssetManager = require('../modules/assetManager');
 
 const assetManager = new AssetManager();

@@ -1,6 +1,8 @@
-const Asset = require('../models/Asset');
-const AssetCategory = require('../models/AssetCategory');
-const IntermediateProduct = require('../models/IntermediateProduct');
+const { AssetDAO } = require('../db/dao');
+const CostumeDAO = require('../db/dao/CostumeDAO');
+const CharacterPortraitDAO = require('../db/dao/CharacterPortraitDAO');
+const VoiceSampleDAO = require('../db/dao/VoiceSampleDAO');
+const SceneImageDAO = require('../db/dao/SceneImageDAO');
 
 class AssetManager {
   constructor() {
@@ -237,6 +239,252 @@ class AssetManager {
       return products;
     } catch (error) {
       throw new Error(`Failed to get intermediate products: ${error.message}`);
+    }
+  }
+
+  // ==================== 服装管理 ====================
+  
+  /**
+   * 创建服装
+   * @param {string} characterId - 角色ID
+   * @param {Object} costumeData - 服装数据
+   * @returns {Object} 创建的服装
+   */
+  async createCostume(characterId, costumeData) {
+    try {
+      return CostumeDAO.create({
+        character_id: characterId,
+        ...costumeData
+      });
+    } catch (error) {
+      throw new Error(`Failed to create costume: ${error.message}`);
+    }
+  }
+  
+  /**
+   * 获取角色的所有服装
+   * @param {string} characterId - 角色ID
+   * @returns {Array} 服装列表
+   */
+  async getCostumesByCharacter(characterId) {
+    try {
+      return CostumeDAO.findByCharacterId(characterId);
+    } catch (error) {
+      throw new Error(`Failed to get costumes: ${error.message}`);
+    }
+  }
+  
+  /**
+   * 更新服装
+   * @param {string} costumeId - 服装ID
+   * @param {Object} updates - 更新数据
+   * @returns {Object} 更新后的服装
+   */
+  async updateCostume(costumeId, updates) {
+    try {
+      return CostumeDAO.update(costumeId, updates);
+    } catch (error) {
+      throw new Error(`Failed to update costume: ${error.message}`);
+    }
+  }
+  
+  /**
+   * 删除服装
+   * @param {string} costumeId - 服装ID
+   * @returns {boolean} 是否删除成功
+   */
+  async deleteCostume(costumeId) {
+    try {
+      return CostumeDAO.delete(costumeId);
+    } catch (error) {
+      throw new Error(`Failed to delete costume: ${error.message}`);
+    }
+  }
+
+  // ==================== 角色肖像管理 ====================
+  
+  /**
+   * 创建角色肖像
+   * @param {string} characterId - 角色ID
+   * @param {Object} portraitData - 肖像数据
+   * @returns {Object} 创建的肖像
+   */
+  async createPortrait(characterId, portraitData) {
+    try {
+      return CharacterPortraitDAO.create({
+        character_id: characterId,
+        ...portraitData
+      });
+    } catch (error) {
+      throw new Error(`Failed to create portrait: ${error.message}`);
+    }
+  }
+  
+  /**
+   * 获取角色的所有肖像
+   * @param {string} characterId - 角色ID
+   * @returns {Array} 肖像列表
+   */
+  async getPortraitsByCharacter(characterId) {
+    try {
+      return CharacterPortraitDAO.findByCharacterId(characterId);
+    } catch (error) {
+      throw new Error(`Failed to get portraits: ${error.message}`);
+    }
+  }
+  
+  /**
+   * 批量生成角色肖像（多角度、多表情）
+   * @param {string} characterId - 角色ID
+   * @param {string} appearancePrompt - 外貌提示词
+   * @param {Array} angles - 角度列表 ['front', 'profile', 'back']
+   * @param {Array} expressions - 表情列表 ['neutral', 'happy', 'sad', 'angry', 'surprised']
+   * @returns {Array} 生成的肖像列表
+   */
+  async generatePortraits(characterId, appearancePrompt, angles = ['front', 'profile', 'back'], expressions = ['neutral', 'happy']) {
+    try {
+      const portraits = [];
+      for (const angle of angles) {
+        for (const expression of expressions) {
+          // TODO: 调用ComfyUI生成图片
+          const imagePath = null; // 生成后的图片路径
+          const portrait = await this.createPortrait(characterId, {
+            angle,
+            expression,
+            image_path: imagePath,
+            prompt_used: `${appearancePrompt}, ${angle} view, ${expression} expression`
+          });
+          portraits.push(portrait);
+        }
+      }
+      return portraits;
+    } catch (error) {
+      throw new Error(`Failed to generate portraits: ${error.message}`);
+    }
+  }
+
+  // ==================== 语音样例管理 ====================
+  
+  /**
+   * 创建语音样例
+   * @param {string} characterId - 角色ID
+   * @param {Object} voiceData - 语音数据
+   * @returns {Object} 创建的语音样例
+   */
+  async createVoiceSample(characterId, voiceData) {
+    try {
+      return VoiceSampleDAO.create({
+        character_id: characterId,
+        ...voiceData
+      });
+    } catch (error) {
+      throw new Error(`Failed to create voice sample: ${error.message}`);
+    }
+  }
+  
+  /**
+   * 获取角色的所有语音样例
+   * @param {string} characterId - 角色ID
+   * @returns {Array} 语音样例列表
+   */
+  async getVoiceSamplesByCharacter(characterId) {
+    try {
+      return VoiceSampleDAO.findByCharacterId(characterId);
+    } catch (error) {
+      throw new Error(`Failed to get voice samples: ${error.message}`);
+    }
+  }
+  
+  /**
+   * 批量生成角色语音样例
+   * @param {string} characterId - 角色ID
+   * @param {string} voicePrompt - 音色提示词
+   * @param {Array} sampleTypes - 样例类型列表 ['greeting', 'laugh', 'cry', 'characteristic']
+   * @returns {Array} 生成的语音样例列表
+   */
+  async generateVoiceSamples(characterId, voicePrompt, sampleTypes = ['greeting', 'characteristic']) {
+    try {
+      const samples = [];
+      const sampleTexts = {
+        greeting: '你好，很高兴见到你。',
+        laugh: '哈哈哈哈！',
+        cry: '呜呜呜...',
+        characteristic: '这是我的特色台词。'
+      };
+      
+      for (const type of sampleTypes) {
+        // TODO: 调用TTS API生成语音
+        const audioPath = null; // 生成后的音频路径
+        const sample = await this.createVoiceSample(characterId, {
+          sample_type: type,
+          text_content: sampleTexts[type] || '',
+          audio_path: audioPath,
+          voice_prompt_used: voicePrompt
+        });
+        samples.push(sample);
+      }
+      return samples;
+    } catch (error) {
+      throw new Error(`Failed to generate voice samples: ${error.message}`);
+    }
+  }
+
+  // ==================== 场景参考图管理 ====================
+  
+  /**
+   * 创建场景参考图
+   * @param {string} sceneId - 场景ID
+   * @param {Object} imageData - 参考图数据
+   * @returns {Object} 创建的参考图
+   */
+  async createSceneImage(sceneId, imageData) {
+    try {
+      return SceneImageDAO.create({
+        scene_id: sceneId,
+        ...imageData
+      });
+    } catch (error) {
+      throw new Error(`Failed to create scene image: ${error.message}`);
+    }
+  }
+  
+  /**
+   * 获取场景的所有参考图
+   * @param {string} sceneId - 场景ID
+   * @returns {Array} 参考图列表
+   */
+  async getSceneImagesByScene(sceneId) {
+    try {
+      return SceneImageDAO.findBySceneId(sceneId);
+    } catch (error) {
+      throw new Error(`Failed to get scene images: ${error.message}`);
+    }
+  }
+  
+  /**
+   * 批量生成场景参考图（多角度）
+   * @param {string} sceneId - 场景ID
+   * @param {string} scenePrompt - 场景整体提示词
+   * @param {Array} angles - 角度列表 ['front', 'side', 'top', 'special']
+   * @returns {Array} 生成的参考图列表
+   */
+  async generateSceneImages(sceneId, scenePrompt, angles = ['front', 'side', 'top']) {
+    try {
+      const images = [];
+      for (const angle of angles) {
+        // TODO: 调用ComfyUI生成图片
+        const imagePath = null; // 生成后的图片路径
+        const image = await this.createSceneImage(sceneId, {
+          angle,
+          description: `${angle} view of the scene`,
+          image_path: imagePath,
+          prompt_used: `${scenePrompt}, ${angle} view`
+        });
+        images.push(image);
+      }
+      return images;
+    } catch (error) {
+      throw new Error(`Failed to generate scene images: ${error.message}`);
     }
   }
 }

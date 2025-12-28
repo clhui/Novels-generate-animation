@@ -1,5 +1,4 @@
-const Scene = require('../models/Scene');
-const IntermediateProduct = require('../models/IntermediateProduct');
+const SceneDAO = require('../db/dao/SceneDAO');
 
 class SceneManager {
   constructor() {
@@ -318,6 +317,184 @@ class SceneManager {
       return products;
     } catch (error) {
       throw new Error(`Failed to get intermediate products: ${error.message}`);
+    }
+  }
+
+  // ==================== 镜头级资产选择功能 ====================
+  
+  /**
+   * 设置镜头选择的角色
+   * @param {string} sceneId - 镜头ID
+   * @param {string} characterId - 角色ID
+   * @returns {Object} 更新后的镜头
+   */
+  async setSceneCharacter(sceneId, characterId) {
+    try {
+      return SceneDAO.update(sceneId, {
+        selected_character_id: characterId
+      });
+    } catch (error) {
+      throw new Error(`Failed to set scene character: ${error.message}`);
+    }
+  }
+  
+  /**
+   * 设置镜头选择的服装
+   * @param {string} sceneId - 镜头ID
+   * @param {string} costumeId - 服装ID
+   * @returns {Object} 更新后的镜头
+   */
+  async setSceneCostume(sceneId, costumeId) {
+    try {
+      return SceneDAO.update(sceneId, {
+        selected_costume_id: costumeId
+      });
+    } catch (error) {
+      throw new Error(`Failed to set scene costume: ${error.message}`);
+    }
+  }
+  
+  /**
+   * 设置镜头选择的场景
+   * @param {string} sceneId - 镜头ID
+   * @param {string} sceneAssetId - 场景资产ID
+   * @returns {Object} 更新后的镜头
+   */
+  async setSceneLocation(sceneId, sceneAssetId) {
+    try {
+      return SceneDAO.update(sceneId, {
+        selected_scene_id: sceneAssetId
+      });
+    } catch (error) {
+      throw new Error(`Failed to set scene location: ${error.message}`);
+    }
+  }
+  
+  /**
+   * 设置镜头的原始文本和台词
+   * @param {string} sceneId - 镜头ID
+   * @param {string} originalText - 原小说文本
+   * @param {string} dialogueText - 台词
+   * @returns {Object} 更新后的镜头
+   */
+  async setSceneText(sceneId, originalText, dialogueText) {
+    try {
+      return SceneDAO.update(sceneId, {
+        original_text: originalText,
+        dialogue_text: dialogueText
+      });
+    } catch (error) {
+      throw new Error(`Failed to set scene text: ${error.message}`);
+    }
+  }
+  
+  /**
+   * 设置镜头的情感和画面提示词
+   * @param {string} sceneId - 镜头ID
+   * @param {string} emotionPrompt - 情感描述提示词
+   * @param {string} visualPrompt - 画面提示词
+   * @returns {Object} 更新后的镜头
+   */
+  async setScenePrompts(sceneId, emotionPrompt, visualPrompt) {
+    try {
+      return SceneDAO.update(sceneId, {
+        emotion_prompt: emotionPrompt,
+        visual_prompt: visualPrompt
+      });
+    } catch (error) {
+      throw new Error(`Failed to set scene prompts: ${error.message}`);
+    }
+  }
+  
+  /**
+   * 设置镜头的角色表情和动作
+   * @param {string} sceneId - 镜头ID
+   * @param {string} expression - 表情
+   * @param {string} action - 动作
+   * @returns {Object} 更新后的镜头
+   */
+  async setCharacterAction(sceneId, expression, action) {
+    try {
+      return SceneDAO.update(sceneId, {
+        character_expression: expression,
+        character_action: action
+      });
+    } catch (error) {
+      throw new Error(`Failed to set character action: ${error.message}`);
+    }
+  }
+  
+  /**
+   * 设置镜头的场景物品和光线风格
+   * @param {string} sceneId - 镜头ID
+   * @param {Array} sceneObjects - 场景物品列表
+   * @param {string} lightingStyle - 光线风格
+   * @returns {Object} 更新后的镜头
+   */
+  async setSceneDetails(sceneId, sceneObjects, lightingStyle) {
+    try {
+      return SceneDAO.update(sceneId, {
+        scene_objects: JSON.stringify(sceneObjects),
+        lighting_style: lightingStyle
+      });
+    } catch (error) {
+      throw new Error(`Failed to set scene details: ${error.message}`);
+    }
+  }
+  
+  /**
+   * 设置镜头生成的媒体文件路径
+   * @param {string} sceneId - 镜头ID
+   * @param {Object} mediaPaths - 媒体文件路径对象
+   * @returns {Object} 更新后的镜头
+   */
+  async setSceneMedia(sceneId, mediaPaths) {
+    try {
+      const updates = {};
+      if (mediaPaths.firstFrameImage) updates.first_frame_image = mediaPaths.firstFrameImage;
+      if (mediaPaths.videoClip) updates.video_clip_path = mediaPaths.videoClip;
+      if (mediaPaths.voiceAudio) updates.voice_audio_path = mediaPaths.voiceAudio;
+      if (mediaPaths.composedVideo) updates.composed_video_path = mediaPaths.composedVideo;
+      
+      return SceneDAO.update(sceneId, updates);
+    } catch (error) {
+      throw new Error(`Failed to set scene media: ${error.message}`);
+    }
+  }
+  
+  /**
+   * 获取镜头的完整资产配置
+   * @param {string} sceneId - 镜头ID
+   * @returns {Object} 资产配置信息
+   */
+  async getSceneAssetConfig(sceneId) {
+    try {
+      const scene = SceneDAO.findById(sceneId);
+      if (!scene) {
+        throw new Error('Scene not found');
+      }
+      
+      return {
+        characterId: scene.selected_character_id,
+        costumeId: scene.selected_costume_id,
+        sceneId: scene.selected_scene_id,
+        originalText: scene.original_text,
+        dialogueText: scene.dialogue_text,
+        emotionPrompt: scene.emotion_prompt,
+        visualPrompt: scene.visual_prompt,
+        expression: scene.character_expression,
+        action: scene.character_action,
+        sceneObjects: scene.scene_objects ? JSON.parse(scene.scene_objects) : [],
+        lightingStyle: scene.lighting_style,
+        media: {
+          firstFrameImage: scene.first_frame_image,
+          videoClip: scene.video_clip_path,
+          voiceAudio: scene.voice_audio_path,
+          composedVideo: scene.composed_video_path
+        }
+      };
+    } catch (error) {
+      throw new Error(`Failed to get scene asset config: ${error.message}`);
     }
   }
 }
