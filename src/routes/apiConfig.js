@@ -18,10 +18,18 @@ router.get('/', (req, res) => {
     }
     
     console.log('📄 [路由] 查询结果数量:', configs?.length || 0);
-    res.json(configs);
+    
+    // ✨ 返回统一格式：{ success: true, data: [...] }
+    res.json({
+      success: true,
+      data: configs
+    });
   } catch (error) {
     console.error('获取API配置失败:', error);
-    res.status(500).json({ error: '获取API配置失败' });
+    res.status(500).json({ 
+      success: false,
+      message: '获取API配置失败: ' + error.message 
+    });
   }
 });
 

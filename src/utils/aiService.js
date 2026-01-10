@@ -766,11 +766,18 @@ ${content}
   static async generateImageWithComfyUI(prompt, config, options = {}) {
     try {
       console.log('📝 调用ComfyUI文生图 API...');
+      console.log('📝 接收到的 prompt:', prompt.substring(0, 100));
+      console.log('📝 接收到的 options:', JSON.stringify(options, null, 2));
+      console.log('📝 配置信息:', {
+        endpoint: config.endpoint,
+        workflowId: config.workflowId,
+        nodeMapping: config.nodeMapping
+      });
       
       const comfyUIUrl = config.endpoint || 'http://127.0.0.1:8188';
       let workflowTemplate = options.workflowTemplate || config.workflowTemplate;
       let workflowId = options.workflowId || config.workflowId;
-      const nodeMapping = config.nodeMapping || options.nodeMapping || {};
+      let nodeMapping = config.nodeMapping || options.nodeMapping || {};
       
       // 如果没有提供工作流模板，尝试从数据库加载
       if (!workflowTemplate && workflowId) {
@@ -781,6 +788,12 @@ ${content}
           if (workflow && workflow.content) {
             workflowTemplate = workflow.content;
             console.log('✅ 从数据库加载工作流成功');
+            
+            // ✨ 关键修复：同时加载 nodeMapping
+            if (workflow.nodeMapping && Object.keys(nodeMapping).length === 0) {
+              nodeMapping = workflow.nodeMapping;
+              console.log('✅ 从工作流加载节点映射:', Object.keys(nodeMapping));
+            }
           }
         } catch (dbError) {
           console.warn('⚠️ 从数据库加载工作流失败:', dbError.message);
@@ -823,15 +836,10 @@ ${content}
         throw new Error('❌ 图片输出中不包含有效的 URL');
       }
       
-      console.log(`📥 从 ComfyUI 下载生成的图片`);
-      const axios = require('axios');
-      const imageResponse = await axios.get(imageUrl, {
-        responseType: 'arraybuffer',
-        timeout: 30000
-      });
+      console.log(`✅ ComfyUI 文生图成功:`, imageUrl);
       
-      console.log(`✅ 图片下载成功，大小: ${imageResponse.data.length} 字节`);
-      return Buffer.from(imageResponse.data);
+      // 直接返回图片URL，而不是下载图片内容
+      return imageUrl;
       
     } catch (error) {
       console.error('❌ ComfyUI文生图失败:', error.message);
@@ -947,48 +955,63 @@ ${content}
       
       console.log('📥 API响应类型:', typeof response.data);
       console.log('📥 API响应内容:', JSON.stringify(response.data).substring(0, 200));
-      
-      // 处理响应数据
-      // 情况1: 如果响应是Buffer或Uint8Array，直接返回
+            
+      // 处理响应数据 - ✨ 修复：将Buffer保存为文件并返回URL
+      let audioBuffer = null;
+            
+      // 情兵1: 如果响应是Buffer或Uint8Array，直接使用
       if (Buffer.isBuffer(response.data) || response.data instanceof Uint8Array) {
         console.log('✅ 返回二进制音频数据');
-        return Buffer.from(response.data);
+        audioBuffer = Buffer.from(response.data);
       }
-      
-      // 情况2: 如果响应是对象，提取音频URL或base64数据
-      if (typeof response.data === 'object') {
-        // 尝试从Listen不同位置提取音频URL
+      // 情兵2: 如果响应是对象，提取音频URL或base64数据
+      else if (typeof response.data === 'object') {
         const audioData = response.data?.output?.audio?.url || 
                          response.data?.output?.audio_url || 
                          response.data?.output?.audio || 
                          response.data?.output?.data;
-        
-        
+              
         if (audioData) {
-          // 如果返回的是URL，需要下载音频数据
+          // 如果返回的是URL，直接返回URL
           if (typeof audioData === 'string' && audioData.startsWith('http')) {
-            console.log(`📥 从URL下载音频: ${audioData}`);
-            const audioResponse = await axios.get(audioData, {
-              responseType: 'arraybuffer',
-              timeout: 30000
-            });
-            return Buffer.from(audioResponse.data);
+            console.log(`✨ 直接返回URL: ${audioData}`);
+            return audioData; // 直接返回URL
           } else if (typeof audioData === 'string') {
             // Base64 编码的音频数据
             console.log('✅ 返回Base64编码的音频数据');
-            return Buffer.from(audioData, 'base64');
+            audioBuffer = Buffer.from(audioData, 'base64');
           }
         }
       }
-      
-      // 如果是字符串且是URL
-      if (typeof response.data === 'string' && response.data.startsWith('http')) {
-        console.log(`📥 从URL下载音频: ${response.data}`);
-        const audioResponse = await axios.get(response.data, {
-          responseType: 'arraybuffer',
-          timeout: 30000
-        });
-        return Buffer.from(audioResponse.data);
+      // 情兵3: 如果是字符串且是URL
+      else if (typeof response.data === 'string' && response.data.startsWith('http')) {
+        console.log(`✨ 直接返回URL: ${response.data}`);
+        return response.data; // 直接返回URL
+      }
+            
+      // 如果有audioBuffer，保存到文件并返回URL
+      if (audioBuffer) {
+        const fs = require('fs');
+        const path = require('path');
+              
+        // 创建uploads目录
+        const uploadsDir = path.join(__dirname, '../../uploads/audio');
+        if (!fs.existsSync(uploadsDir)) {
+          fs.mkdirSync(uploadsDir, { recursive: true });
+        }
+              
+        // 生成文件名
+        const filename = `audio_${Date.now()}.wav`;
+        const filePath = path.join(uploadsDir, filename);
+              
+        // 保存文件
+        fs.writeFileSync(filePath, audioBuffer);
+        console.log(`✅ 音频已保存: ${filePath}`);
+              
+        // 返回访问URL
+        const audioUrl = `/uploads/audio/${filename}`;
+        console.log(`✨ 返回音频URL: ${audioUrl}`);
+        return audioUrl;
       }
       
     // 返回模拟的MP3文件（用于测试）
@@ -1723,6 +1746,21 @@ ${novelContent}`;
     }
     
     return assets.slice(0, 15);
+  }
+  
+  /**
+   * 生成音频（从文本）
+   */
+  static async generateAudioFromText(text, options = {}) {
+    try {
+      console.log('🎵 生成音频从文本:', text.substring(0, 50));
+      
+      // 调用生成音频的方法，将文本作为提示词
+      return await this.generateAudioFromPrompt(text, options);
+    } catch (error) {
+      console.error('❌ 音频生成失败:', error.message);
+      throw error;
+    }
   }
 }
 

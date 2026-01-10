@@ -344,17 +344,61 @@ class AssetManager {
   async generatePortraits(characterId, appearancePrompt, angles = ['front', 'profile', 'back'], expressions = ['neutral', 'happy']) {
     try {
       const portraits = [];
+      const AIService = require('../utils/aiService');
+      
       for (const angle of angles) {
         for (const expression of expressions) {
-          // TODO: 调用ComfyUI生成图片
-          const imagePath = null; // 生成后的图片路径
-          const portrait = await this.createPortrait(characterId, {
-            angle,
-            expression,
-            image_path: imagePath,
-            prompt_used: `${appearancePrompt}, ${angle} view, ${expression} expression`
-          });
-          portraits.push(portrait);
+          try {
+            // 构建针对角度和表情的提示词
+            const prompt = `${appearancePrompt}, ${angle} view, ${expression} expression, detailed character portrait, high quality, 2D animation style`;
+            
+            // 调用AI服务生成图片
+            const imageBuffer = await AIService.generateImageFromPrompt(prompt, {
+              size: '1024x1024',
+              temperature: 0.7
+            });
+            
+            // 保存图片到服务器
+            const fs = require('fs');
+            const path = require('path');
+            const uploadDir = path.join(__dirname, '..', '..', 'public', 'uploads');
+            
+            // 确保目录存在
+            if (!fs.existsSync(uploadDir)) {
+              fs.mkdirSync(uploadDir, { recursive: true });
+            }
+            
+            // 生成唯一的文件名
+            const fileName = `portrait_${characterId}_${angle}_${expression}_${Date.now()}.png`;
+            const filePath = path.join(uploadDir, fileName);
+            
+            // 保存图片
+            fs.writeFileSync(filePath, imageBuffer);
+            
+            // 使用相对路径存储
+            const imagePath = `/uploads/${fileName}`;
+            
+            const portrait = await this.createPortrait(characterId, {
+              angle,
+              expression,
+              image_path: imagePath,
+              prompt_used: `${appearancePrompt}, ${angle} view, ${expression} expression`
+            });
+            
+            portraits.push(portrait);
+          } catch (imageError) {
+            console.error(`Failed to generate portrait for ${angle} ${expression}:`, imageError);
+            
+            // 即使生成失败也创建记录，但image_path为null
+            const portrait = await this.createPortrait(characterId, {
+              angle,
+              expression,
+              image_path: null,
+              prompt_used: `${appearancePrompt}, ${angle} view, ${expression} expression`
+            });
+            
+            portraits.push(portrait);
+          }
         }
       }
       return portraits;
@@ -413,15 +457,58 @@ class AssetManager {
       };
       
       for (const type of sampleTypes) {
-        // TODO: 调用TTS API生成语音
-        const audioPath = null; // 生成后的音频路径
-        const sample = await this.createVoiceSample(characterId, {
-          sample_type: type,
-          text_content: sampleTexts[type] || '',
-          audio_path: audioPath,
-          voice_prompt_used: voicePrompt
-        });
-        samples.push(sample);
+        try {
+          // 获取要转换的文本
+          const text = sampleTexts[type] || '这是语音样例。';
+          
+          // 调用AI服务生成语音
+          const AIService = require('../utils/aiService');
+          const audioBuffer = await AIService.generateAudioFromText(text, {
+            voicePrompt: voicePrompt,
+            sampleType: type
+          });
+          
+          // 保存音频到服务器
+          const fs = require('fs');
+          const path = require('path');
+          const uploadDir = path.join(__dirname, '..', '..', 'public', 'uploads');
+          
+          // 确保目录存在
+          if (!fs.existsSync(uploadDir)) {
+            fs.mkdirSync(uploadDir, { recursive: true });
+          }
+          
+          // 生成唯一的文件名
+          const fileName = `voice_${characterId}_${type}_${Date.now()}.wav`;
+          const filePath = path.join(uploadDir, fileName);
+          
+          // 保存音频
+          fs.writeFileSync(filePath, audioBuffer);
+          
+          // 使用相对路径存储
+          const audioPath = `/uploads/${fileName}`;
+          
+          const sample = await this.createVoiceSample(characterId, {
+            sample_type: type,
+            text_content: text,
+            audio_path: audioPath,
+            voice_prompt_used: voicePrompt
+          });
+          
+          samples.push(sample);
+        } catch (audioError) {
+          console.error(`Failed to generate voice sample for ${type}:`, audioError);
+          
+          // 即使生成失败也创建记录，但audio_path为null
+          const sample = await this.createVoiceSample(characterId, {
+            sample_type: type,
+            text_content: sampleTexts[type] || '',
+            audio_path: null,
+            voice_prompt_used: voicePrompt
+          });
+          
+          samples.push(sample);
+        }
       }
       return samples;
     } catch (error) {

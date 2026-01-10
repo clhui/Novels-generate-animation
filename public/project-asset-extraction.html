@@ -514,9 +514,6 @@
                                 <button class="btn btn-success btn-sm" id="extractCharactersBtn" onclick="extractCharactersByAI()" style="margin-right: 10px;">
                                     🤖 AI一键提取
                                 </button>
-                                <select id="aiServiceSelect" class="form-control" style="width: 200px; display: inline-block; margin-right: 10px;">
-                                    <option value="">-- 自动选择 (DeepSeek) --</option>
-                                </select>
                                 <button class="btn btn-primary btn-sm" onclick="showAddCharacterModal()">
                                     + 添加角色
                                 </button>
@@ -625,9 +622,29 @@
                 </div>
                 <div style="display: flex; gap: 10px; justify-content: flex-end;">
                     <button type="button" class="btn btn-secondary" onclick="closeModal('addCharacterModal')">取消</button>
+                    <button type="button" class="btn btn-secondary" onclick="openPromptGeneratorModal()" style="background: #e8eaf6; color: #667eea;">🤖 AI生成提示词</button>
                     <button type="submit" class="btn btn-primary">保存</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- AI提示词生成器模态框 -->
+    <div id="promptGeneratorModal" class="modal">
+        <div class="modal-content" style="max-width: 600px;">
+            <div class="modal-header">
+                <h3 class="modal-title">🤖 AI提示词生成器</h3>
+                <button class="close-btn" onclick="closeModal('promptGeneratorModal')">&times;</button>
+            </div>
+            <div style="padding: 20px;">
+                <div id="promptGeneratorContent">
+                    <!-- 加载中的消息 -->
+                    <div style="text-align: center; padding: 20px;">
+                        <div style="margin-bottom: 10px;">🤔 正在为你的角色生成提示词...</div>
+                        <div style="font-size: 12px; color: #999;">这可能需要几秒钟</div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -695,9 +712,6 @@
             // 加载项目信息
             await loadProjectInfo();
             
-            // 加载可用的 AI 配置
-            await loadAIConfigs();
-            
             // 加载角色列表
             await loadCharacters();
         });
@@ -716,42 +730,9 @@
             }
         }
 
-        // 加载可用的 AI 配置
-        async function loadAIConfigs() {
-            try {
-                const response = await fetch('/api/configs');
-                if (!response.ok) throw new Error('Failed to load configs');
-                
-                const configs = await response.json();
-                const selectElement = document.getElementById('aiServiceSelect');
-                
-                // 筛选 text2text 类型的 API 配置
-                const text2textConfigs = configs.filter(cfg => cfg.apiType === 'text2text');
-                
-                console.log('可用的 AI 配置:', text2textConfigs.length);
-                
-                if (text2textConfigs.length > 0) {
-                    // 清理选项（除了第一个）
-                    while (selectElement.options.length > 1) {
-                        selectElement.remove(1);
-                    }
-                    
-                    // 添加配置选项
-                    text2textConfigs.forEach(cfg => {
-                        const option = document.createElement('option');
-                        option.value = cfg.id;
-                        option.textContent = `${cfg.name} (${cfg.modelType})`;
-                        selectElement.appendChild(option);
-                    });
-                }
-            } catch (error) {
-                console.error('加载 AI 配置失败:', error);
-            }
-        }
-
         // 显示 API 选择弹窗
         async function showApiSelectionDialog(extractType) {
-            return new Promise((resolve) => {
+            return new Promise(async (resolve) => {
                 const modal = document.createElement('div');
                 modal.style.cssText = `
                     position: fixed;
@@ -810,21 +791,32 @@
                 defaultOption.textContent = '-- 请选择 --';
                 selectElement.appendChild(defaultOption);
                 
-                // 填充 API 配置选项
-                currentCharacters.forEach((char, index) => {
-                    // 这里应该从已加载的配置中获取，但为了演示，我们直接从 select 元素获取
-                });
-                
-                // 从页面上的 aiServiceSelect 获取已有的选项
-                const pageSelect = document.getElementById('aiServiceSelect');
-                if (pageSelect) {
-                    Array.from(pageSelect.options).forEach((opt, index) => {
-                        if (index === 0) return; // 跳过默认选项
-                        const option = document.createElement('option');
-                        option.value = opt.value;
-                        option.textContent = opt.textContent;
-                        selectElement.appendChild(option);
-                    });
+                // 直接从 API 加载配置选项
+                try {
+                    const response = await fetch('/api/configs');
+                    if (response.ok) {
+                        const configs = await response.json();
+                        // 根据提取类型筛选对应的 API
+                        const apiType = extractType === 'character' || extractType === 'costume' || extractType === 'scene' ? 'text2text' : 'text2text';
+                        const filteredConfigs = configs.filter(cfg => cfg.apiType === apiType && cfg.enabled);
+                        
+                        filteredConfigs.forEach(cfg => {
+                            const option = document.createElement('option');
+                            option.value = cfg.id;
+                            option.textContent = `${cfg.name} (${cfg.modelType})`;
+                            selectElement.appendChild(option);
+                        });
+                        
+                        if (filteredConfigs.length === 0) {
+                            const noOption = document.createElement('option');
+                            noOption.value = '';
+                            noOption.textContent = '没有可用的AI配置，请先配置';
+                            noOption.disabled = true;
+                            selectElement.appendChild(noOption);
+                        }
+                    }
+                } catch (error) {
+                    console.error('加载API配置失败:', error);
                 }
                 
                 formGroup.appendChild(selectElement);
@@ -1137,8 +1129,42 @@
                     
                     const description = document.createElement('div');
                     description.textContent = char.description || '—';
-                    description.style.cssText = 'color: #666; font-size: 0.9rem; line-height: 1.5;';
+                    description.style.cssText = 'color: #666; font-size: 0.9rem; line-height: 1.5; margin-bottom: 8px;';
                     info.appendChild(description);
+                    
+                    // 显示提示词预览（折叠显示）
+                    if (char.appearance_prompt || char.voice_prompt || char.personality_prompt) {
+                        const promptsDiv = document.createElement('div');
+                        promptsDiv.style.cssText = 'margin-top: 8px; padding: 8px; background: #f5f5f5; border-radius: 5px; font-size: 0.85rem;';
+                        
+                        const promptsTitle = document.createElement('div');
+                        promptsTitle.textContent = '🤖 AI生成的提示词：';
+                        promptsTitle.style.cssText = 'font-weight: 600; color: #667eea; margin-bottom: 5px;';
+                        promptsDiv.appendChild(promptsTitle);
+                        
+                        if (char.appearance_prompt) {
+                            const p1 = document.createElement('div');
+                            p1.innerHTML = `<strong>📸 外貌:</strong> ${(char.appearance_prompt || char.appearancePrompt || '').substring(0, 60)}...`;
+                            p1.style.cssText = 'color: #555; margin-bottom: 3px;';
+                            promptsDiv.appendChild(p1);
+                        }
+                        
+                        if (char.voice_prompt) {
+                            const p2 = document.createElement('div');
+                            p2.innerHTML = `<strong>🎵 音色:</strong> ${(char.voice_prompt || char.voicePrompt || '').substring(0, 60)}...`;
+                            p2.style.cssText = 'color: #555; margin-bottom: 3px;';
+                            promptsDiv.appendChild(p2);
+                        }
+                        
+                        if (char.personality_prompt) {
+                            const p3 = document.createElement('div');
+                            p3.innerHTML = `<strong>💭 性格:</strong> ${(char.personality_prompt || char.personalityPrompt || '').substring(0, 60)}...`;
+                            p3.style.cssText = 'color: #555;';
+                            promptsDiv.appendChild(p3);
+                        }
+                        
+                        info.appendChild(promptsDiv);
+                    }
                     
                     item.appendChild(number);
                     item.appendChild(info);
@@ -1197,30 +1223,44 @@
                             try {
                                 // 检查是否已经存在同名的角色
                                 const existingChar = currentCharacters.find(c => c.name === char.name);
+                                let shouldProceed = true;
+                                let isUpdate = false;
+                                let targetId = null;
+                                
                                 if (existingChar) {
                                     const shouldReplace = await showReplaceConfirmDialog('character', existingChar, char);
                                     if (!shouldReplace) {
                                         continue; // 跳过此项
                                     }
+                                    // 用户选择替换，使用 PUT 方法更新
+                                    isUpdate = true;
+                                    targetId = existingChar.id;
                                 }
                                 
-                                const response = await fetch('/api/assets', {
-                                    method: 'POST',
-                                    headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({
-                                        novelId: novelId,
-                                        type: 'character',
-                                        category: 'character',
-                                        name: char.name,
-                                        description: char.description || '',
-                                        appearance_prompt: char.appearance_prompt || '',
-                                        voice_prompt: char.voice_prompt || '',
-                                        personality_prompt: char.personality_prompt || ''
-                                    })
-                                });
+                                const characterData = {
+                                    novelId: novelId,
+                                    type: 'character',
+                                    category: 'character',
+                                    name: char.name,
+                                    description: char.description || '',
+                                    // 使用AI生成的实际提示词，而不是模板文本
+                                    appearance_prompt: char.appearance_prompt || char.appearancePrompt || '',
+                                    voice_prompt: char.voice_prompt || char.voicePrompt || '',
+                                    personality_prompt: char.personality_prompt || char.personalityPrompt || ''
+                                };
+                                
+                                const response = await fetch(
+                                    isUpdate ? `/api/assets/${targetId}` : '/api/assets',
+                                    {
+                                        method: isUpdate ? 'PUT' : 'POST',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify(characterData)
+                                    }
+                                );
                                 
                                 if (response.ok) {
                                     savedCount++;
+                                    console.log(`✅ ${isUpdate ? '更新' : '创建'}角色成功: ${char.name}`);
                                 }
                             } catch (e) {
                                 console.error('保存角色失败:', char.name, e);
@@ -1376,32 +1416,44 @@
                             try {
                                 // 检查是否已经存在同名的服装
                                 const existingCostume = currentCostumes.find(c => c.name === costume.name);
+                                let isUpdate = false;
+                                let targetId = null;
+                                
                                 if (existingCostume) {
                                     const shouldReplace = await showReplaceConfirmDialog('costume', existingCostume, costume);
                                     if (!shouldReplace) {
                                         continue; // 跳过此项
                                     }
+                                    // 用户选择替换，使用 PUT 方法更新
+                                    isUpdate = true;
+                                    targetId = existingCostume.id;
                                 }
                                 
-                                const response = await fetch('/api/assets', {
-                                    method: 'POST',
-                                    headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({
-                                        novelId: novelId,
-                                        type: 'costume',
-                                        category: 'costume',
-                                        name: costume.name,
-                                        description: costume.description || '',
-                                        prompt: costume.designPrompt || '',
-                                        metadata: {
-                                            characterName: costume.characterName,
-                                            occasions: costume.occasions || []
-                                        }
-                                    })
-                                });
+                                const costumeData = {
+                                    novelId: novelId,
+                                    type: 'costume',
+                                    category: 'costume',
+                                    name: costume.name,
+                                    description: costume.description || '',
+                                    prompt: costume.designPrompt || '',
+                                    metadata: {
+                                        characterName: costume.characterName,
+                                        occasions: costume.occasions || []
+                                    }
+                                };
+                                
+                                const response = await fetch(
+                                    isUpdate ? `/api/assets/${targetId}` : '/api/assets',
+                                    {
+                                        method: isUpdate ? 'PUT' : 'POST',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify(costumeData)
+                                    }
+                                );
                                 
                                 if (response.ok) {
                                     savedCount++;
+                                    console.log(`✅ ${isUpdate ? '更新' : '创建'}服装成功: ${costume.name}`);
                                 }
                             } catch (e) {
                                 console.error('保存服装失败:', costume.name, e);
@@ -1557,33 +1609,45 @@
                             try {
                                 // 检查是否已经存在同名的场景
                                 const existingScene = currentSceneAssets.find(s => s.name === scene.name);
+                                let isUpdate = false;
+                                let targetId = null;
+                                
                                 if (existingScene) {
                                     const shouldReplace = await showReplaceConfirmDialog('scene', existingScene, scene);
                                     if (!shouldReplace) {
                                         continue; // 跳过此项
                                     }
+                                    // 用户选择替换，使用 PUT 方法更新
+                                    isUpdate = true;
+                                    targetId = existingScene.id;
                                 }
                                 
-                                const response = await fetch('/api/assets', {
-                                    method: 'POST',
-                                    headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({
-                                        novelId: novelId,
-                                        type: 'scene',
-                                        category: 'scene',
-                                        name: scene.name,
-                                        description: scene.description || '',
-                                        prompt: scene.designPrompt || '',
-                                        metadata: {
-                                            location: scene.location,
-                                            timeOfDay: scene.timeOfDay,
-                                            atmosphere: scene.atmosphere
-                                        }
-                                    })
-                                });
+                                const sceneData = {
+                                    novelId: novelId,
+                                    type: 'scene',
+                                    category: 'scene',
+                                    name: scene.name,
+                                    description: scene.description || '',
+                                    prompt: scene.designPrompt || '',
+                                    metadata: {
+                                        location: scene.location,
+                                        timeOfDay: scene.timeOfDay,
+                                        atmosphere: scene.atmosphere
+                                    }
+                                };
+                                
+                                const response = await fetch(
+                                    isUpdate ? `/api/assets/${targetId}` : '/api/assets',
+                                    {
+                                        method: isUpdate ? 'PUT' : 'POST',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify(sceneData)
+                                    }
+                                );
                                 
                                 if (response.ok) {
                                     savedCount++;
+                                    console.log(`✅ ${isUpdate ? '更新' : '创建'}场景成功: ${scene.name}`);
                                 }
                             } catch (e) {
                                 console.error('保存场景失败:', scene.name, e);
@@ -1652,12 +1716,6 @@
                 return;
             }
 
-            // 获取选择的 API 配置文本
-            const selectElement = document.getElementById('aiServiceSelect');
-            const selectedConfigText = selectElement.options[selectElement.selectedIndex].text;
-            
-            console.log('选择的API:', selectedConfigText, 'ID:', selectedConfigId);
-
             const btn = document.getElementById('extractCharactersBtn');
             const progressDiv = document.getElementById('extractCharactersProgress');
             
@@ -1674,7 +1732,11 @@
 要求：
 1. 只提取真实的角色，排除路人、配角群体等
 2. 只提取在故事中有实际作用的核心角色
-3. 对每个角色提供描述和外貌提示词
+3. 对每个角色提供：
+   - 角色描述
+   - 外貌提示词（用于生成角色肖像）
+   - 音色提示词（用于生成角色语音）
+   - 性格提示词（用于生成角色行为表现）
 4. 按重要性从高到低排列
 
 请返回 JSON 格式：
@@ -1683,7 +1745,9 @@
     {
       "name": "角色名字",
       "description": "角色描述",
-      "appearance_prompt": "外貌提示词，用于生成角色舒像"
+      "appearance_prompt": "角色外貌提示词，包含发型、发色、眼睛颜色、体型、服装风格等详细描述，用于AI生成角色肖像",
+      "voice_prompt": "角色音色提示词，包含音调、语速、语调变化、说话习惯等，用于AI生成角色语音",
+      "personality_prompt": "角色性格提示词，包含性格类型、行为习惯、情感表达方式、语言风格等，用于AI生成符合角色性格的表现"
     }
   ]
 }`,
@@ -1712,20 +1776,32 @@
                 
                 // 解析 AI 返回的 JSON
                 let extractedData;
-                const content = result.content || result.data || '';
+                const rawResult = result.result || result.content || result.data || '';  // ✨ 优先从 result.result 提取
                 
-                // 尝试从 Markdown 代码块中提取 JSON
-                let jsonStr = content;
-                const jsonMatch = content.match(/```(?:json)?\s*([\s\S]*?)```/);
-                if (jsonMatch) {
-                    jsonStr = jsonMatch[1];
-                }
+                console.log('📝 AI返回的原始数据类型:', typeof rawResult);
+                console.log('📝 AI返回的原始数据:', rawResult);
                 
-                try {
-                    extractedData = JSON.parse(jsonStr);
-                } catch (e) {
-                    console.error('JSON 解析失败:', e);
-                    throw new Error('AI 返回数据格式不正确');
+                // ✨ 如果后端已经解析成JSON对象，直接使用
+                if (typeof rawResult === 'object' && rawResult !== null) {
+                    extractedData = rawResult;
+                    console.log('✅ 后端已返回JSON对象，直接使用');
+                } else {
+                    // 如果是字符串，尝试从 Markdown 代码块中提取 JSON
+                    let jsonStr = rawResult;
+                    const jsonMatch = rawResult.match(/```(?:json)?\s*([\s\S]*?)```/);
+                    if (jsonMatch) {
+                        jsonStr = jsonMatch[1];
+                        console.log('✅ 从 Markdown 代码块中提取到 JSON');
+                    }
+                    
+                    try {
+                        extractedData = JSON.parse(jsonStr);
+                        console.log('✅ JSON 解析成功:', extractedData);
+                    } catch (e) {
+                        console.error('❌ JSON 解析失败:', e);
+                        console.error('尝试解析的内容:', jsonStr.substring(0, 500));
+                        throw new Error('AI 返回数据格式不正确：' + e.message);
+                    }
                 }
                 
                 if (!extractedData.characters || !Array.isArray(extractedData.characters)) {
@@ -1768,9 +1844,6 @@
                 alert('请先上传小说内容');
                 return;
             }
-
-            const selectElement = document.getElementById('aiServiceSelect');
-            const selectedConfigText = selectElement.options[selectElement.selectedIndex].text;
 
             const btn = document.getElementById('extractCostumesBtn');
             const progressDiv = document.getElementById('extractCostumesProgress');
@@ -1823,19 +1896,30 @@
                 
                 const result = await response.json();
                 let extractedData;
-                const content = result.content || result.data || '';
+                const rawResult = result.result || result.content || result.data || '';  // ✨ 优先从 result.result 提取
                 
-                let jsonStr = content;
-                const jsonMatch = content.match(/```(?:json)?\s*([\s\S]*?)```/);
-                if (jsonMatch) {
-                    jsonStr = jsonMatch[1];
-                }
+                console.log('👔 服装提取 - AI返回的原始数据类型:', typeof rawResult);
                 
-                try {
-                    extractedData = JSON.parse(jsonStr);
-                } catch (e) {
-                    console.error('JSON 解析失败:', e);
-                    throw new Error('AI 返回数据格式不正确');
+                // ✨ 如果后端已经解析成JSON对象，直接使用
+                if (typeof rawResult === 'object' && rawResult !== null) {
+                    extractedData = rawResult;
+                    console.log('✅ 后端已返回JSON对象，直接使用');
+                } else {
+                    let jsonStr = rawResult;
+                    const jsonMatch = rawResult.match(/```(?:json)?\s*([\s\S]*?)```/);
+                    if (jsonMatch) {
+                        jsonStr = jsonMatch[1];
+                        console.log('✅ 从 Markdown 代码块中提取到 JSON');
+                    }
+                    
+                    try {
+                        extractedData = JSON.parse(jsonStr);
+                        console.log('✅ JSON 解析成功:', extractedData);
+                    } catch (e) {
+                        console.error('❌ JSON 解析失败:', e);
+                        console.error('尝试解析的内容:', jsonStr.substring(0, 500));
+                        throw new Error('AI 返回数据格式不正确：' + e.message);
+                    }
                 }
                 
                 if (!extractedData.costumes || !Array.isArray(extractedData.costumes)) {
@@ -1877,9 +1961,6 @@
                 alert('请先上传小说内容');
                 return;
             }
-
-            const selectElement = document.getElementById('aiServiceSelect');
-            const selectedConfigText = selectElement.options[selectElement.selectedIndex].text;
 
             const btn = document.getElementById('extractScenesBtn');
             const progressDiv = document.getElementById('extractScenesProgress');
@@ -1934,19 +2015,30 @@
                 
                 const result = await response.json();
                 let extractedData;
-                const content = result.content || result.data || '';
+                const rawResult = result.result || result.content || result.data || '';  // ✨ 优先从 result.result 提取
                 
-                let jsonStr = content;
-                const jsonMatch = content.match(/```(?:json)?\s*([\s\S]*?)```/);
-                if (jsonMatch) {
-                    jsonStr = jsonMatch[1];
-                }
+                console.log('🏞️ 场景提取 - AI返回的原始数据类型:', typeof rawResult);
                 
-                try {
-                    extractedData = JSON.parse(jsonStr);
-                } catch (e) {
-                    console.error('JSON 解析失败:', e);
-                    throw new Error('AI 返回数据格式不正确');
+                // ✨ 如果后端已经解析成JSON对象，直接使用
+                if (typeof rawResult === 'object' && rawResult !== null) {
+                    extractedData = rawResult;
+                    console.log('✅ 后端已返回JSON对象，直接使用');
+                } else {
+                    let jsonStr = rawResult;
+                    const jsonMatch = rawResult.match(/```(?:json)?\s*([\s\S]*?)```/);
+                    if (jsonMatch) {
+                        jsonStr = jsonMatch[1];
+                        console.log('✅ 从 Markdown 代码块中提取到 JSON');
+                    }
+                    
+                    try {
+                        extractedData = JSON.parse(jsonStr);
+                        console.log('✅ JSON 解析成功:', extractedData);
+                    } catch (e) {
+                        console.error('❌ JSON 解析失败:', e);
+                        console.error('尝试解析的内容:', jsonStr.substring(0, 500));
+                        throw new Error('AI 返回数据格式不正确：' + e.message);
+                    }
                 }
                 
                 if (!extractedData.scenes || !Array.isArray(extractedData.scenes)) {
@@ -2012,9 +2104,6 @@
                                     <button class="btn btn-sm btn-primary" onclick="viewCharacterDetails('${char.id}')">
                                         查看详情
                                     </button>
-                                    <button class="btn btn-sm btn-success" onclick="generatePortraits('${char.id}')">
-                                        生成肖像
-                                    </button>
                                     <button class="btn btn-sm btn-danger" onclick="deleteCharacter('${char.id}', '${char.name.replace(/'/g, "\\'")}')">
                                         🗑️ 删除
                                     </button>
@@ -2028,68 +2117,23 @@
 
         // 删除角色
         async function deleteCharacter(characterId, characterName) {
-            if (!confirm(`确定要删除角色"${characterName}"吗？\n此操作不可撤销。`)) {
-                return;
-            }
-            
-            try {
-                const response = await fetch(`/api/assets/${characterId}`, {
-                    method: 'DELETE',
-                    headers: { 'Content-Type': 'application/json' }
-                });
-                
-                if (!response.ok) throw new Error('删除失败');
-                
-                alert('✅ 角色删除成功');
+            showDeleteConfirmDialog('角色', characterId, characterName, '/api/assets', async () => {
                 await loadCharacters();  // 重新加载列表
-            } catch (error) {
-                console.error('删除失败:', error);
-                alert('❌ 删除失败: ' + error.message);
-            }
+            });
         }
 
         // 删除服装
         async function deleteCostume(costumeId, costumeName) {
-            if (!confirm(`确定要删除服装"${costumeName}"吗？\n此操作不可撤销。`)) {
-                return;
-            }
-            
-            try {
-                const response = await fetch(`/api/assets/${costumeId}`, {
-                    method: 'DELETE',
-                    headers: { 'Content-Type': 'application/json' }
-                });
-                
-                if (!response.ok) throw new Error('删除失败');
-                
-                alert('✅ 服装删除成功');
+            showDeleteConfirmDialog('服装', costumeId, costumeName, '/api/assets', async () => {
                 await loadCostumes();  // 重新加载列表
-            } catch (error) {
-                console.error('删除失败:', error);
-                alert('❌ 删除失败: ' + error.message);
-            }
+            });
         }
 
         // 删除场景
         async function deleteScene(sceneId, sceneName) {
-            if (!confirm(`确定要删除场景"${sceneName}"吗？\n此操作不可撤销。`)) {
-                return;
-            }
-            
-            try {
-                const response = await fetch(`/api/assets/${sceneId}`, {
-                    method: 'DELETE',
-                    headers: { 'Content-Type': 'application/json' }
-                });
-                
-                if (!response.ok) throw new Error('删除失败');
-                
-                alert('✅ 场景删除成功');
+            showDeleteConfirmDialog('场景', sceneId, sceneName, '/api/assets', async () => {
                 await loadSceneAssets();  // 重新加载列表
-            } catch (error) {
-                console.error('删除失败:', error);
-                alert('❌ 删除失败: ' + error.message);
-            }
+            });
         }
 
         // 加载服装列表
@@ -2247,12 +2291,21 @@
             const characterData = {
                 novelId: novelId,
                 type: 'character',
+                category: 'character',
                 name: formData.get('name'),
                 description: formData.get('description'),
                 appearance_prompt: formData.get('appearance_prompt'),
                 voice_prompt: formData.get('voice_prompt'),
                 personality_prompt: formData.get('personality_prompt')
             };
+            
+            console.log('=== 提交角色数据 ===');
+            console.log('角色名称:', characterData.name);
+            console.log('角色描述:', characterData.description?.substring(0, 50) + '...');
+            console.log('外貌提示词:', characterData.appearance_prompt?.substring(0, 50) + '...');
+            console.log('音色提示词:', characterData.voice_prompt?.substring(0, 50) + '...');
+            console.log('性格提示词:', characterData.personality_prompt?.substring(0, 50) + '...');
+            console.log('完整数据:', JSON.stringify(characterData, null, 2));
 
             try {
                 const response = await fetch('/api/assets', {
@@ -2262,6 +2315,9 @@
                 });
 
                 if (!response.ok) throw new Error('Failed to create character');
+                
+                const result = await response.json();
+                console.log('✅ 角色创建成功:', result);
 
                 alert('角色创建成功！');
                 closeModal('addCharacterModal');
@@ -2352,71 +2408,441 @@
         }
 
         // 生成功能（调用后端API）
-        async function generatePortraits(characterId) {
-            const character = currentCharacters.find(c => c.id === characterId);
-            if (!character || !character.appearance_prompt) {
-                alert('请先为角色设置外貌提示词');
-                return;
-            }
-
-            if (!confirm('确定要批量生成该角色的肖像吗？')) return;
-
-            try {
-                const response = await fetch('/api/asset-management/portraits/generate', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        characterId: characterId,
-                        appearancePrompt: character.appearance_prompt,
-                        angles: ['front', 'profile', 'back'],
-                        expressions: ['neutral', 'happy']
-                    })
-                });
-
-                if (!response.ok) throw new Error('Failed to generate portraits');
-
-                const data = await response.json();
-                alert(`成功生成 ${data.data.length} 个肖像！`);
-            } catch (error) {
-                console.error('Error generating portraits:', error);
-                alert('生成失败: ' + error.message);
-            }
-        }
-
         async function generateSceneImages(sceneId) {
             const scene = currentSceneAssets.find(s => s.id === sceneId);
             if (!scene || !scene.scene_overview_prompt) {
-                alert('请先为场景设置整体提示词');
+                showSuccess('请先为场景设置整体提示词');
                 return;
             }
 
-            if (!confirm('确定要批量生成该场景的参考图吗？')) return;
+            showGenerateConfirmDialog('场景参考图', async () => {
+                try {
+                    const response = await fetch('/api/asset-management/scene-images/generate', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            sceneId: sceneId,
+                            scenePrompt: scene.scene_overview_prompt,
+                            angles: ['front', 'side', 'top']
+                        })
+                    });
 
-            try {
-                const response = await fetch('/api/asset-management/scene-images/generate', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        sceneId: sceneId,
-                        scenePrompt: scene.scene_overview_prompt,
-                        angles: ['front', 'side', 'top']
-                    })
-                });
+                    if (!response.ok) throw new Error('Failed to generate scene images');
 
-                if (!response.ok) throw new Error('Failed to generate scene images');
-
-                const data = await response.json();
-                alert(`成功生成 ${data.data.length} 个场景参考图！`);
-            } catch (error) {
-                console.error('Error generating scene images:', error);
-                alert('生成失败: ' + error.message);
-            }
+                    const data = await response.json();
+                    showSuccess(`成功生成 ${data.data.length} 个场景参考图！`);
+                } catch (error) {
+                    console.error('Error generating scene images:', error);
+                    showError('生成失败: ' + error.message);
+                }
+            });
         }
 
         // 导航函数
         function navigateToStep(stepNumber) {
             // TODO: 根据步骤编号跳转到对应页面
             console.log('Navigate to step:', stepNumber);
+        }
+        
+        // 显示成功消息
+        function showSuccess(message) {
+            // 移除现有的消息框（如果存在）
+            const existing = document.querySelector('.message-box');
+            if (existing) existing.remove();
+            
+            const messageBox = document.createElement('div');
+            messageBox.className = 'message-box';
+            messageBox.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                padding: 15px 20px;
+                background: #2ecc71;
+                color: white;
+                border-radius: 8px;
+                box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+                z-index: 3000;
+                font-weight: 600;
+            `;
+            messageBox.textContent = message;
+            document.body.appendChild(messageBox);
+            
+            // 3秒后自动移除
+            setTimeout(() => {
+                if (messageBox.parentNode) {
+                    messageBox.remove();
+                }
+            }, 3000);
+        }
+        
+        // 显示错误消息
+        function showError(message) {
+            // 移除现有的消息框（如果存在）
+            const existing = document.querySelector('.message-box');
+            if (existing) existing.remove();
+            
+            const messageBox = document.createElement('div');
+            messageBox.className = 'message-box';
+            messageBox.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                padding: 15px 20px;
+                background: #e74c3c;
+                color: white;
+                border-radius: 8px;
+                box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+                z-index: 3000;
+                font-weight: 600;
+            `;
+            messageBox.textContent = message;
+            document.body.appendChild(messageBox);
+            
+            // 3秒后自动移除
+            setTimeout(() => {
+                if (messageBox.parentNode) {
+                    messageBox.remove();
+                }
+            }, 3000);
+        }
+        
+        // 显示删除确认对话框
+        async function showDeleteConfirmDialog(itemType, itemId, itemName, apiEndpoint, onSuccessfulDelete) {
+            // 创建模态框
+            const modal = document.createElement('div');
+            modal.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0,0,0,0.5);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                z-index: 2000;
+            `;
+            
+            // 模态框内容
+            const content = document.createElement('div');
+            content.style.cssText = `
+                background: white;
+                border-radius: 15px;
+                padding: 30px;
+                max-width: 500px;
+                width: 90%;
+                box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            `;
+            
+            // 标题
+            const title = document.createElement('h2');
+            title.textContent = '⚠️ 确认删除';
+            title.style.cssText = 'color: #333; margin-bottom: 15px; font-size: 1.3rem;';
+            content.appendChild(title);
+            
+            // 描述
+            const desc = document.createElement('p');
+            desc.textContent = `确定要删除${itemType}"${itemName}"吗？此操作不可撤销。`;
+            desc.style.cssText = 'color: #666; margin-bottom: 25px; line-height: 1.6;';
+            content.appendChild(desc);
+            
+            // 按钮容器
+            const buttonContainer = document.createElement('div');
+            buttonContainer.style.cssText = 'display: flex; gap: 10px; justify-content: flex-end;';
+            
+            // 取消按钮
+            const cancelBtn = document.createElement('button');
+            cancelBtn.textContent = '❌ 取消';
+            cancelBtn.style.cssText = `
+                padding: 12px 24px;
+                border: 2px solid #ddd;
+                background: white;
+                color: #666;
+                border-radius: 8px;
+                cursor: pointer;
+                font-weight: 600;
+                font-size: 0.95rem;
+            `;
+            cancelBtn.onmouseover = () => cancelBtn.style.background = '#f5f5f5';
+            cancelBtn.onmouseout = () => cancelBtn.style.background = 'white';
+            cancelBtn.onclick = () => {
+                modal.remove();
+            };
+            
+            // 确认删除按钮
+            const deleteBtn = document.createElement('button');
+            deleteBtn.textContent = '🗑️ 确认删除';
+            deleteBtn.style.cssText = `
+                padding: 12px 24px;
+                background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+                color: white;
+                border: none;
+                border-radius: 8px;
+                cursor: pointer;
+                font-weight: 600;
+                font-size: 0.95rem;
+            `;
+            deleteBtn.onmouseover = () => deleteBtn.style.opacity = '0.9';
+            deleteBtn.onmouseout = () => deleteBtn.style.opacity = '1';
+            deleteBtn.onclick = async () => {
+                try {
+                    deleteBtn.disabled = true;
+                    deleteBtn.textContent = '删除中...';
+                    
+                    const response = await fetch(`${apiEndpoint}/${itemId}`, {
+                        method: 'DELETE',
+                        headers: { 'Content-Type': 'application/json' }
+                    });
+                    
+                    if (!response.ok) throw new Error('删除失败');
+                    
+                    modal.remove();
+                    showSuccess(`✅ ${itemType}删除成功`);
+                    
+                    // 执行成功删除后的回调
+                    if (onSuccessfulDelete) {
+                        await onSuccessfulDelete();
+                    }
+                } catch (error) {
+                    deleteBtn.disabled = false;
+                    deleteBtn.textContent = '🗑️ 确认删除';
+                    console.error('删除失败:', error);
+                    showSuccess(`❌ 删除失败: ${error.message}`);
+                }
+            };
+            
+            buttonContainer.appendChild(cancelBtn);
+            buttonContainer.appendChild(deleteBtn);
+            content.appendChild(buttonContainer);
+            
+            modal.appendChild(content);
+            document.body.appendChild(modal);
+        }
+        
+        // 显示生成确认对话框
+        function showGenerateConfirmDialog(itemType, onConfirm) {
+            // 创建模态框
+            const modal = document.createElement('div');
+            modal.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0,0,0,0.5);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                z-index: 2000;
+            `;
+            
+            // 模态框内容
+            const content = document.createElement('div');
+            content.style.cssText = `
+                background: white;
+                border-radius: 15px;
+                padding: 30px;
+                max-width: 500px;
+                width: 90%;
+                box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            `;
+            
+            // 标题
+            const title = document.createElement('h2');
+            title.textContent = '🔄 确认生成';
+            title.style.cssText = 'color: #333; margin-bottom: 15px; font-size: 1.3rem;';
+            content.appendChild(title);
+            
+            // 描述
+            const desc = document.createElement('p');
+            desc.textContent = `确定要批量生成${itemType}吗？此操作可能需要一些时间。`;
+            desc.style.cssText = 'color: #666; margin-bottom: 25px; line-height: 1.6;';
+            content.appendChild(desc);
+            
+            // 按钮容器
+            const buttonContainer = document.createElement('div');
+            buttonContainer.style.cssText = 'display: flex; gap: 10px; justify-content: flex-end;';
+            
+            // 取消按钮
+            const cancelBtn = document.createElement('button');
+            cancelBtn.textContent = '❌ 取消';
+            cancelBtn.style.cssText = `
+                padding: 12px 24px;
+                border: 2px solid #ddd;
+                background: white;
+                color: #666;
+                border-radius: 8px;
+                cursor: pointer;
+                font-weight: 600;
+                font-size: 0.95rem;
+            `;
+            cancelBtn.onmouseover = () => cancelBtn.style.background = '#f5f5f5';
+            cancelBtn.onmouseout = () => cancelBtn.style.background = 'white';
+            cancelBtn.onclick = () => {
+                modal.remove();
+            };
+            
+            // 确认生成按钮
+            const generateBtn = document.createElement('button');
+            generateBtn.textContent = '🚀 确认生成';
+            generateBtn.style.cssText = `
+                padding: 12px 24px;
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                color: white;
+                border: none;
+                border-radius: 8px;
+                cursor: pointer;
+                font-weight: 600;
+                font-size: 0.95rem;
+            `;
+            generateBtn.onmouseover = () => generateBtn.style.opacity = '0.9';
+            generateBtn.onmouseout = () => generateBtn.style.opacity = '1';
+            generateBtn.onclick = async () => {
+                modal.remove();
+                await onConfirm();
+            };
+            
+            buttonContainer.appendChild(cancelBtn);
+            buttonContainer.appendChild(generateBtn);
+            content.appendChild(buttonContainer);
+            
+            modal.appendChild(content);
+            document.body.appendChild(modal);
+        }
+        
+        // AI提示词生成器
+        async function openPromptGeneratorModal() {
+            // 获取表单数据
+            const characterName = document.querySelector('#addCharacterForm input[name="name"]').value;
+            const characterDesc = document.querySelector('#addCharacterForm textarea[name="description"]').value;
+            
+            if (!characterName.trim()) {
+                alert('请先填写角色名称');
+                return;
+            }
+            
+            // 打开模态框
+            const modal = document.getElementById('promptGeneratorModal');
+            modal.classList.add('show');
+            
+            // 调用API生成提示词
+            try {
+                const response = await fetch('/api/generate-prompts', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        characterName: characterName,
+                        characterDescription: characterDesc
+                    })
+                });
+                
+                if (!response.ok) {
+                    throw new Error('生成失败: ' + response.statusText);
+                }
+                
+                const result = await response.json();
+                
+                // ✅ 自动应用提示词到表单（不需要用户再点击“应用”按钮）
+                const appearancePrompt = result.appearancePrompt || '';
+                const voicePrompt = result.voicePrompt || '';
+                const personalityPrompt = result.personalityPrompt || '';
+                
+                console.log('✅ AI生成成功，自动应用到表单');
+                console.log('外貌提示词:', appearancePrompt.substring(0, 100) + '...');
+                console.log('音色提示词:', voicePrompt.substring(0, 100) + '...');
+                console.log('性格提示词:', personalityPrompt.substring(0, 100) + '...');
+                
+                // 直接填充到主表单字段
+                const appearanceField = document.querySelector('#addCharacterForm textarea[name="appearance_prompt"]');
+                const voiceField = document.querySelector('#addCharacterForm input[name="voice_prompt"]');
+                const personalityField = document.querySelector('#addCharacterForm input[name="personality_prompt"]');
+                
+                if (appearanceField) appearanceField.value = appearancePrompt;
+                if (voiceField) voiceField.value = voicePrompt;
+                if (personalityField) personalityField.value = personalityPrompt;
+                
+                // 更新模态框内容展示结果（仅供预览）
+                const contentDiv = document.getElementById('promptGeneratorContent');
+                contentDiv.innerHTML = `
+                    <div style="background: #e8f5e9; padding: 15px; border-radius: 8px; margin-bottom: 15px; border-left: 4px solid #4caf50;">
+                        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                            <span style="font-size: 24px;">✅</span>
+                            <strong style="color: #2e7d32;">提示词生成成功！</strong>
+                        </div>
+                        <p style="margin: 0; color: #555; font-size: 14px;">提示词已自动填充到表单，您可以关闭此窗口并点击“保存”。</p>
+                    </div>
+                    <div style="max-height: 400px; overflow-y: auto;">
+                        <div class="form-group">
+                            <label style="font-weight: 600; margin-bottom: 8px; display: block;">📸 外貌提示词</label>
+                            <textarea readonly style="width: 100%; height: 100px; padding: 10px; border: 1px solid #ddd; border-radius: 5px; font-family: 'Segoe UI', sans-serif; background: #f9f9f9;">${appearancePrompt}</textarea>
+                        </div>
+                        <div class="form-group">
+                            <label style="font-weight: 600; margin-bottom: 8px; display: block;">🎵 音色提示词</label>
+                            <textarea readonly style="width: 100%; height: 80px; padding: 10px; border: 1px solid #ddd; border-radius: 5px; font-family: 'Segoe UI', sans-serif; background: #f9f9f9;">${voicePrompt}</textarea>
+                        </div>
+                        <div class="form-group">
+                            <label style="font-weight: 600; margin-bottom: 8px; display: block;">💭 性格提示词</label>
+                            <textarea readonly style="width: 100%; height: 80px; padding: 10px; border: 1px solid #ddd; border-radius: 5px; font-family: 'Segoe UI', sans-serif; background: #f9f9f9;">${personalityPrompt}</textarea>
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
+                        <button type="button" class="btn btn-primary" onclick="closeModal('promptGeneratorModal')">✓ 关闭</button>
+                    </div>
+                `;
+            } catch (error) {
+                console.error('生成提示词失败:', error);
+                const contentDiv = document.getElementById('promptGeneratorContent');
+                contentDiv.innerHTML = `
+                    <div style="color: #d32f2f; padding: 20px; text-align: center;">
+                        <div style="margin-bottom: 10px;">❌ 生成失败</div>
+                        <div style="font-size: 14px; margin-bottom: 20px;">${error.message}</div>
+                        <button type="button" class="btn btn-primary" onclick="closeModal('promptGeneratorModal')">关闭</button>
+                    </div>
+                `;
+            }
+        }
+        
+        // 应用生成的提示词到表单
+        function applyGeneratedPrompts() {
+            const appearance = document.getElementById('genAppearance').value;
+            const voice = document.getElementById('genVoice').value;
+            const personality = document.getElementById('genPersonality').value;
+            
+            console.log('=== 应用生成的提示词 ===');
+            console.log('外貌提示词:', appearance.substring(0, 100) + '...');
+            console.log('音色提示词:', voice.substring(0, 100) + '...');
+            console.log('性格提示词:', personality.substring(0, 100) + '...');
+            
+            // 填充表单字段
+            const appearanceField = document.querySelector('#addCharacterForm textarea[name="appearance_prompt"]');
+            const voiceField = document.querySelector('#addCharacterForm input[name="voice_prompt"]');
+            const personalityField = document.querySelector('#addCharacterForm input[name="personality_prompt"]');
+            
+            if (appearanceField) {
+                appearanceField.value = appearance;
+                console.log('✅ 外貌提示词已填充');
+            } else {
+                console.error('❌ 找不到外貌提示词字段');
+            }
+            
+            if (voiceField) {
+                voiceField.value = voice;
+                console.log('✅ 音色提示词已填充');
+            } else {
+                console.error('❌ 找不到音色提示词字段');
+            }
+            
+            if (personalityField) {
+                personalityField.value = personality;
+                console.log('✅ 性格提示词已填充');
+            } else {
+                console.error('❌ 找不到性格提示词字段');
+            }
+            
+            console.log('=== 提示词填充完成 ===');
+            
+            closeModal('promptGeneratorModal');
+            alert('✓ 提示词已填充到表单，请检查内容后保存');
         }
     </script>
 </body>

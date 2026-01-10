@@ -38,7 +38,7 @@ router.get('/:id', async (req, res) => {
 router.post('/', async (req, res) => {
   try {
     const asset = AssetDAO.create(req.body);
-    res.json({ success: true, ...asset });
+    res.json({ success: true, asset });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
   }
@@ -76,5 +76,8 @@ router.get('/categories/:categoryId', assetController.getAssetsByCategory);
 
 // 生成媒体文件
 router.post('/generate', assetController.generateMedia);
+
+// 生成角色提示词
+router.post('/generate-prompts', assetController.generateCharacterPrompts);
 
 module.exports = router;

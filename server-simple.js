@@ -13,6 +13,7 @@ if (!fs.existsSync(dataDir)) {
 // 引入数据库DAO
 const { NovelDAO, AssetDAO, EpisodeDAO, SceneDAO, IntermediateProductDAO } = require('./src/db/dao');
 const { ApiConfigDAO } = require('./src/db/apiConfig');
+const db = require('./src/db/sqlite');  // ✨ 添加数据库连接引用
 const ApiSelector = require('./src/modules/apiSelector');
 const AdapterFactory = require('./src/utils/adapters/AdapterFactory');
 
@@ -77,6 +78,7 @@ const uploadMiddleware = multer({
 // 静态文件服务（必须在其他路由之前）
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/comfyui_workflows', express.static(path.join(__dirname, 'comfyui_workflows')));
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));  // ✨ 添加uploads目录静态访问
 
 // 本地文件访问路由 (new)
 app.get('/api/files/*', (req, res) => {
@@ -129,6 +131,10 @@ app.use('/api', scriptStoryboardRoutes);
 // 适配器路由 (new)
 const adapterRoutes = require('./src/routes/adapters');
 app.use('/api/adapters', adapterRoutes);
+
+// API配置路由 (new) ✨
+ const apiConfigRoutes = require('./src/routes/apiConfig');
+app.use('/api/api-configs', apiConfigRoutes);
 
 // 场景适配器路由 (new)
 const scenarioRoutes = require('./src/routes/scenarios');
@@ -672,23 +678,69 @@ app.post('/api/adapters/call-ai-service', async (req, res) => {
     }
     
     console.log('✅ 已找到匹配的API配置:', config.name);
+    console.log('📋 调用类型:', apiType || 'text2text');
     
-    // 调用 AI 服务
+    // 根据 apiType 调用不同的 AI 服务方法
     const AIService = require('./src/utils/aiService');
-    const result = await AIService.callAI(content, {
-      apiType: apiType || 'text2text',
-      apiId: config.id,
-      systemPrompt: systemPrompt,
-      temperature: temperature || 0.7,
-      max_tokens: max_tokens || 2000
-    });
+    let result;
+    
+    const requestApiType = apiType || 'text2text';
+    
+    switch(requestApiType) {
+      case 'text2text':
+        // 文生文
+        result = await AIService.callAI(content, {
+          apiType: 'text2text',
+          apiId: config.id,
+          systemPrompt: systemPrompt,
+          temperature: temperature || 0.7,
+          max_tokens: max_tokens || 2000
+        });
+        break;
+        
+      case 'text2image':
+        // 文生图
+        result = await AIService.generateImageFromPrompt(content, {
+          configId: config.id,
+          systemPrompt: systemPrompt,
+          temperature: temperature || 0.7
+        });
+        break;
+        
+      case 'text2audio':
+      case 'text2voice':  // ✨ 兼容 text2voice
+        // 文生音
+        result = await AIService.generateAudioFromPrompt(content, {
+          configId: config.id,
+          systemPrompt: systemPrompt,
+          temperature: temperature || 0.7
+        });
+        break;
+        
+      default:
+        throw new Error(`❗ 不支持的 API 类型: ${requestApiType}`);
+    }
     
     console.log('========== AI 调用完成 ==========\n');
     
+    // ✨ 添加数据清洗：如果是text2text且返回的是包含Markdown代码块的JSON，尝试提取
+    if (requestApiType === 'text2text' && typeof result === 'string') {
+      // 尝试从 Markdown 代码块中提取 JSON
+      const jsonMatch = result.match(/```(?:json)?\s*([\s\S]*?)```/);
+      if (jsonMatch) {
+        try {
+          const extractedJson = JSON.parse(jsonMatch[1]);
+          console.log('✅ 检测到Markdown代码块，已提取JSON对象');
+          result = extractedJson;  // 直接返回JSON对象
+        } catch (e) {
+          console.log('⚠️ 无法解析为JSON，保持原始文本');
+        }
+      }
+    }
+    
     res.json({
       success: true,
-      content: result,
-      data: result  // 同时返回 data 字段以兼容不同的前端调用
+      result: result  // 统一使用 result 字段，对于 text2image 和 text2audio 是 URL，对于 text2text 可能是文本或JSON对象
     });
     
   } catch (error) {
@@ -865,7 +917,7 @@ app.post('/api/assets', (req, res) => {
     console.log('📎 素材ID:', asset?.id);
     console.log('========== 创建完成 =========\n');
     
-    res.status(201).json(asset);
+    res.status(201).json({ success: true, asset: asset });
   } catch (error) {
     console.error('❌ 创建素材失败:', error.message);
     console.error('完整错误:', error);
@@ -887,6 +939,198 @@ app.get('/api/assets/:id', (req, res) => {
   } catch (error) {
     console.error('Error fetching asset:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
+  }
+});
+
+// 保存角色肖像
+app.post('/api/characters/:characterId/portraits', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    console.log('\n========== 保存角色肖像 ========='  );
+    const { characterId } = req.params;
+    const { angle, expression, imagePath, promptUsed } = req.body;
+    
+    const id = Date.now().toString();
+    
+    const stmt = db.prepare(`
+      INSERT INTO character_portraits (id, character_id, angle, expression, image_path, prompt_used, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+    `);
+    
+    stmt.run(id, characterId, angle || 'front', expression || 'neutral', imagePath, promptUsed || '');
+    
+    console.log('✅ 肖像保存成功, ID:', id);
+    
+    res.json({
+      success: true,
+      id: id,
+      message: '肖像保存成功'
+    });
+    
+  } catch (error) {
+    console.error('❌ 保存肖像失败:', error.message);
+    res.status(500).json({ 
+      success: false, 
+      message: '保存肖像失败: ' + error.message 
+    });
+  }
+});
+
+// 保存角色语音样本
+app.post('/api/characters/:characterId/voice-samples', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    console.log('\n========== 保存语音样本 ========='  );
+    const { characterId } = req.params;
+    const { sampleType, textContent, audioPath, voicePromptUsed } = req.body;
+    
+    const id = Date.now().toString();
+    
+    const stmt = db.prepare(`
+      INSERT INTO character_voice_samples (id, character_id, sample_type, text_content, audio_path, voice_prompt_used, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+    `);
+    
+    stmt.run(id, characterId, sampleType || 'general', textContent || '', audioPath, voicePromptUsed || '');
+    
+    console.log('✅ 语音样本保存成功, ID:', id);
+    
+    res.json({
+      success: true,
+      id: id,
+      message: '语音样本保存成功'
+    });
+    
+  } catch (error) {
+    console.error('❌ 保存语音样本失败:', error.message);
+    res.status(500).json({ 
+      success: false, 
+      message: '保存语音样本失败: ' + error.message 
+    });
+  }
+});
+
+// 获取角色的所有肖像
+app.get('/api/characters/:characterId/portraits', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    const { characterId } = req.params;
+    
+    const stmt = db.prepare(`
+      SELECT * FROM character_portraits 
+      WHERE character_id = ? 
+      ORDER BY created_at DESC
+    `);
+    
+    const portraits = stmt.all(characterId);
+    
+    res.json({
+      success: true,
+      data: portraits
+    });
+    
+  } catch (error) {
+    console.error('❌ 获取肖像失败:', error.message);
+    res.status(500).json({ 
+      success: false, 
+      message: '获取肖像失败: ' + error.message 
+    });
+  }
+});
+
+// 获取角色的所有语音样本
+app.get('/api/characters/:characterId/voice-samples', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    const { characterId } = req.params;
+    
+    const stmt = db.prepare(`
+      SELECT * FROM character_voice_samples 
+      WHERE character_id = ? 
+      ORDER BY created_at DESC
+    `);
+    
+    const samples = stmt.all(characterId);
+    
+    res.json({
+      success: true,
+      data: samples
+    });
+    
+  } catch (error) {
+    console.error('❌ 获取语音样本失败:', error.message);
+    res.status(500).json({ 
+      success: false, 
+      message: '获取语音样本失败: ' + error.message 
+    });
+  }
+});
+
+// 删除肖像
+app.delete('/api/characters/:characterId/portraits/:portraitId', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    const { portraitId } = req.params;
+    
+    const stmt = db.prepare(`DELETE FROM character_portraits WHERE id = ?`);
+    const result = stmt.run(portraitId);
+    
+    if (result.changes > 0) {
+      console.log('✅ 肖像删除成功, ID:', portraitId);
+      res.json({
+        success: true,
+        message: '肖像删除成功'
+      });
+    } else {
+      res.status(404).json({
+        success: false,
+        message: '肖像不存在'
+      });
+    }
+    
+  } catch (error) {
+    console.error('❌ 删除肖像失败:', error.message);
+    res.status(500).json({ 
+      success: false, 
+      message: '删除肖像失败: ' + error.message 
+    });
+  }
+});
+
+// 删除语音样本
+app.delete('/api/characters/:characterId/voice-samples/:sampleId', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    const { sampleId } = req.params;
+    
+    const stmt = db.prepare(`DELETE FROM character_voice_samples WHERE id = ?`);
+    const result = stmt.run(sampleId);
+    
+    if (result.changes > 0) {
+      console.log('✅ 语音样本删除成功, ID:', sampleId);
+      res.json({
+        success: true,
+        message: '语音样本删除成功'
+      });
+    } else {
+      res.status(404).json({
+        success: false,
+        message: '语音样本不存在'
+      });
+    }
+    
+  } catch (error) {
+    console.error('❌ 删除语音样本失败:', error.message);
+    res.status(500).json({ 
+      success: false, 
+      message: '删除语音样本失败: ' + error.message 
+    });
   }
 });
 
@@ -1211,6 +1455,150 @@ app.post('/api/assets/:assetId/regenerate-prompt', async (req, res) => {
       success: false,
       message: error.message || '重新生成失败，请检查AI配置',
       error: process.env.NODE_ENV === 'development' ? error.message : undefined
+    });
+  }
+});
+
+// 生成角色提示词API
+app.post('/api/generate-prompts', async (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    const { characterName, characterDescription } = req.body;
+    
+    if (!characterName || !characterName.trim()) {
+      return res.status(400).json({ 
+        success: false, 
+        error: '角色名称不能为空' 
+      });
+    }
+    
+    console.log(`\n========== 开始生成角色提示词 =========`);
+    console.log(`角色名称: ${characterName}`);
+    console.log(`角色描述: ${characterDescription?.substring(0, 100) || '未提供'}...`);
+    
+    // 调用AI服务生成提示词
+    const AIService = require('./src/utils/aiService');
+    
+    // 构建系统提示
+    const systemPrompt = `你是一个专业的角色设定专家。你需要为一个角色生成三种类型的详细提示词，用于AI绘画、语音生成和性格刻画。
+
+请为以下角色生成三种提示词。返回结果必须是有效的JSON格式，包含三个字段：
+- appearancePrompt: 详细的外貌描述提示词（用于生成肖像）
+- voicePrompt: 声音特征描述提示词（用于语音生成）
+- personalityPrompt: 性格特征描述提示词（用于角色表现）
+
+每个提示词都应该：
+1. 详细具体
+2. 包含关键特征
+3. 易于AI理解和执行
+4. 保持风格一致性
+
+请返回有效的JSON，不要包含任何其他文字。`;
+    
+    const userPrompt = `角色名称：${characterName}
+${characterDescription ? `角色描述：${characterDescription}` : ''}
+
+请基于以上信息生成三种提示词。必须返回有效的JSON格式。`;
+    
+    // 调用AI生成提示词
+    const result = await AIService.callAI(userPrompt, {
+      apiType: 'text2text',
+      systemPrompt: systemPrompt,
+      temperature: 0.8,
+      max_tokens: 2000
+    });
+    
+    console.log(`AI返回结果（首100字）: ${result.substring(0, 100)}...`);
+    
+    // 解析LLM返回的JSON
+    let promptData = {
+      appearancePrompt: '',
+      voicePrompt: '',
+      personalityPrompt: ''
+    };
+    
+    try {
+      // 尝试从返回内容中提取JSON
+      // DeepSeek可能返回```json ... ```格式
+      let jsonText = result;
+      
+      // 移除markdown代码块标记
+      if (jsonText.includes('```json')) {
+        const match = jsonText.match(/```json\s*([\s\S]*?)```/);
+        if (match && match[1]) {
+          jsonText = match[1].trim();
+        }
+      } else if (jsonText.includes('```')) {
+        const match = jsonText.match(/```\s*([\s\S]*?)```/);
+        if (match && match[1]) {
+          jsonText = match[1].trim();
+        }
+      }
+      
+      // 解析JSON
+      const parsedData = JSON.parse(jsonText);
+      console.log(`✅ 成功解析JSON格式的提示词`);
+      
+      // 处理两种可能的返回格式：
+      // 1. { characters: [ {...}, {...} ] } - 多个角色的数组
+      // 2. { appearancePrompt: ..., voicePrompt: ..., personalityPrompt: ... } - 单个角色
+      
+      if (parsedData.characters && Array.isArray(parsedData.characters)) {
+        // 找到匹配的角色（按名称匹配）
+        const matchedCharacter = parsedData.characters.find(c => c.name === characterName);
+        
+        if (matchedCharacter) {
+          // 找到匹配的角色，使用其提示词
+          promptData.appearancePrompt = matchedCharacter.appearance_prompt || matchedCharacter.appearancePrompt || '';
+          promptData.voicePrompt = matchedCharacter.voice_prompt || matchedCharacter.voicePrompt || '';
+          promptData.personalityPrompt = matchedCharacter.personality_prompt || matchedCharacter.personalityPrompt || '';
+          console.log(`✅ 找到匹配的角色: ${characterName}`);
+        } else if (parsedData.characters.length > 0) {
+          // 没找到匹配的，使用第一个角色
+          const firstChar = parsedData.characters[0];
+          promptData.appearancePrompt = firstChar.appearance_prompt || firstChar.appearancePrompt || '';
+          promptData.voicePrompt = firstChar.voice_prompt || firstChar.voicePrompt || '';
+          promptData.personalityPrompt = firstChar.personality_prompt || firstChar.personalityPrompt || '';
+          console.log(`⚠️ 未找到匹配的角色，使用第一个: ${firstChar.name}`);
+        }
+      } else if (parsedData.appearancePrompt || parsedData.appearance_prompt) {
+        // 单个角色的格式
+        promptData.appearancePrompt = parsedData.appearance_prompt || parsedData.appearancePrompt || '';
+        promptData.voicePrompt = parsedData.voice_prompt || parsedData.voicePrompt || '';
+        promptData.personalityPrompt = parsedData.personality_prompt || parsedData.personalityPrompt || '';
+        console.log(`✅ 使用单个角色格式的提示词`);
+      } else {
+        // 其他格式，尝试直接使用解析的对象
+        promptData = {
+          appearancePrompt: parsedData.appearancePrompt || '',
+          voicePrompt: parsedData.voicePrompt || '',
+          personalityPrompt: parsedData.personalityPrompt || ''
+        };
+        console.log(`⚠️ 使用默认格式解析`);
+      }
+    } catch (parseError) {
+      // 如果JSON解析失败，使用默认格式
+      console.warn(`⚠️ JSON解析失败: ${parseError.message}，使用默认格式`);
+      promptData.appearancePrompt = result.substring(0, 500);
+      promptData.voicePrompt = `基于${characterName}的性格特征和角色设定生成语音：${characterDescription?.substring(0, 100) || '未提供'}`;
+      promptData.personalityPrompt = `${characterName}的性格特征：${characterDescription?.substring(0, 100) || '未提供'}`;
+    }
+    
+    console.log(`✅ 提示词生成成功`);
+    console.log(`========== 生成完成 =========\n`);
+    
+    res.json({
+      success: true,
+      appearancePrompt: promptData.appearancePrompt || '',
+      voicePrompt: promptData.voicePrompt || '',
+      personalityPrompt: promptData.personalityPrompt || ''
+    });
+  } catch (error) {
+    console.error('生成提示词失败:', error);
+    res.status(500).json({ 
+      success: false,
+      error: error.message || '生成提示词失败' 
     });
   }
 });

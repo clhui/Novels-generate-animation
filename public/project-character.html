@@ -520,7 +520,11 @@
 1. 只提取真实的角色，排除路人、配角群体等
 2. 只提取在故事中有实际作用的核心角色
 3. 对每个角色评估重要性（1-5星，5星最重要）
-4. 提供简洁的角色描述（性格、作用、特点等）
+4. 提供角色信息，包括：
+   - 角色描述（性格、作用、特点等）
+   - 外貌提示词（用于生成角色肖像）
+   - 音色提示词（用于生成角色语音）
+   - 性格提示词（用于生成角色行为表现）
 5. 按重要性从高到低排列
 
 请返回JSON格式：
@@ -530,7 +534,10 @@
       "name": "角色名字",
       "importance": 5,
       "description": "角色描述",
-      "role": "角色类型（主角/配角/反派等）"
+      "role": "角色类型（主角/配角/反派等）",
+      "appearance_prompt": "角色外貌提示词，包含发型、发色、眼睛颜色、体型、服装风格等详细描述，用于AI生成角色肖像",
+      "voice_prompt": "角色音色提示词，包含音调、语速、语调变化、说话习惯等，用于AI生成角色语音",
+      "personality_prompt": "角色性格提示词，包含性格类型、行为习惯、情感表达方式、语言风格等，用于AI生成符合角色性格的表现"
     }
   ]
 }`,
@@ -686,14 +693,101 @@
 
         // 删除角色
         function deleteCharacterByIndex(index, characterName) {
-            if (!confirm(`确定要删除角色"${characterName}"吗？\n此操作不可撤销。`)) {
-                return;
-            }
+            showDeleteConfirmDialog(index, characterName);
+        }
+        
+        // 显示删除确认对话框
+        function showDeleteConfirmDialog(index, characterName) {
+            // 创建模态框
+            const modal = document.createElement('div');
+            modal.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0,0,0,0.5);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                z-index: 2000;
+            `;
             
-            // 从数组中移除
-            currentCharacters.splice(index, 1);
-            renderCharacters();
-            showSuccess('✅ 角色删除成功');
+            // 模态框内容
+            const content = document.createElement('div');
+            content.style.cssText = `
+                background: white;
+                border-radius: 15px;
+                padding: 30px;
+                max-width: 500px;
+                width: 90%;
+                box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            `;
+            
+            // 标题
+            const title = document.createElement('h2');
+            title.textContent = '⚠️ 确认删除';
+            title.style.cssText = 'color: #333; margin-bottom: 15px; font-size: 1.3rem;';
+            content.appendChild(title);
+            
+            // 描述
+            const desc = document.createElement('p');
+            desc.textContent = `确定要删除角色"${characterName}"吗？此操作不可撤销。`;
+            desc.style.cssText = 'color: #666; margin-bottom: 25px; line-height: 1.6;';
+            content.appendChild(desc);
+            
+            // 按钮容器
+            const buttonContainer = document.createElement('div');
+            buttonContainer.style.cssText = 'display: flex; gap: 10px; justify-content: flex-end;';
+            
+            // 取消按钮
+            const cancelBtn = document.createElement('button');
+            cancelBtn.textContent = '❌ 取消';
+            cancelBtn.style.cssText = `
+                padding: 12px 24px;
+                border: 2px solid #ddd;
+                background: white;
+                color: #666;
+                border-radius: 8px;
+                cursor: pointer;
+                font-weight: 600;
+                font-size: 0.95rem;
+            `;
+            cancelBtn.onmouseover = () => cancelBtn.style.background = '#f5f5f5';
+            cancelBtn.onmouseout = () => cancelBtn.style.background = 'white';
+            cancelBtn.onclick = () => {
+                modal.remove();
+            };
+            
+            // 确认删除按钮
+            const deleteBtn = document.createElement('button');
+            deleteBtn.textContent = '🗑️ 确认删除';
+            deleteBtn.style.cssText = `
+                padding: 12px 24px;
+                background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+                color: white;
+                border: none;
+                border-radius: 8px;
+                cursor: pointer;
+                font-weight: 600;
+                font-size: 0.95rem;
+            `;
+            deleteBtn.onmouseover = () => deleteBtn.style.opacity = '0.9';
+            deleteBtn.onmouseout = () => deleteBtn.style.opacity = '1';
+            deleteBtn.onclick = () => {
+                // 从数组中移除
+                currentCharacters.splice(index, 1);
+                renderCharacters();
+                modal.remove();
+                showSuccess('✅ 角色删除成功');
+            };
+            
+            buttonContainer.appendChild(cancelBtn);
+            buttonContainer.appendChild(deleteBtn);
+            content.appendChild(buttonContainer);
+            
+            modal.appendChild(content);
+            document.body.appendChild(modal);
         }
 
         // 保存角色数据
@@ -884,7 +978,11 @@
                             importance: char.importance || 3,
                             description: char.description || '',
                             role: char.role || '配角',
-                            imageUrl: null
+                            imageUrl: null,
+                            // 生成角色提示词
+                            appearancePrompt: `角色外貌提示词：${char.name}的外观特征，包括发型、发色、眼睛颜色、体型、服装风格等详细描述，用于AI生成角色肖像`,
+                            voicePrompt: `角色音色提示词：${char.name}的声音特征，包括音调、语速、语调变化、说话习惯等，用于AI生成角色语音`,
+                            personalityPrompt: `角色性格提示词：${char.name}的性格特征，包括性格类型、行为习惯、情感表达方式、语言风格等，用于AI生成符合角色性格的表现`
                         }));
                         
                         const response = await fetch(`/api/novels/${projectId}/characters`, {

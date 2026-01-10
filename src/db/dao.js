@@ -22,6 +22,7 @@ class NovelDAO {
     return this.findById(id);
   }
 
+  
   // 查找所有小说
   static findAll(filters = {}) {
     let query = 'SELECT * FROM novels';
@@ -178,8 +179,12 @@ class AssetDAO {
   // 创建素材
   static create(assetData) {
     const stmt = db.prepare(`
-      INSERT INTO assets (id, novel_id, type, category, name, description, prompt, file_path, metadata)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO assets (
+        id, novel_id, type, category, name, description, prompt, file_path, metadata,
+        appearance_prompt, voice_prompt, personality_prompt, costume_prompt,
+        scene_overview_prompt, scene_objects_prompt
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     
     const id = Date.now().toString();
@@ -195,7 +200,13 @@ class AssetDAO {
       assetData.description || '',
       assetData.prompt || '',
       assetData.filePath || '',
-      JSON.stringify(assetData.metadata || {})
+      JSON.stringify(assetData.metadata || {}),
+      assetData.appearance_prompt || assetData.appearancePrompt || null,
+      assetData.voice_prompt || assetData.voicePrompt || null,
+      assetData.personality_prompt || assetData.personalityPrompt || null,
+      assetData.costume_prompt || assetData.costumePrompt || null,
+      assetData.scene_overview_prompt || assetData.sceneOverviewPrompt || null,
+      assetData.scene_objects_prompt || assetData.sceneObjectsPrompt || null
     );
     
     return this.findById(id);
