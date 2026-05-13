@@ -51,6 +51,10 @@ class EpisodeDAO {
     const fields = [];
     const values = [];
 
+    console.log('\n[EpisodeDAO.update] 开始更新');
+    console.log('ID:', id);
+    console.log('更新数据:', JSON.stringify(updates, null, 2));
+
     const fieldMap = {
       title: 'title',
       content: 'content',
@@ -67,18 +71,27 @@ class EpisodeDAO {
     };
 
     for (const [key, value] of Object.entries(updates)) {
+      console.log(`处理字段: ${key}, 值类型: ${typeof value}, 值:`, value);
       const dbField = fieldMap[key];
       if (dbField) {
         fields.push(`${dbField} = ?`);
         if (['main_characters', 'main_scenes', 'main_costumes'].includes(dbField) && typeof value === 'object') {
+          console.log(`  -> 字段 ${dbField} 是对象，JSON.stringify`);
           values.push(JSON.stringify(value));
         } else {
+          console.log(`  -> 字段 ${dbField} 直接使用`);
           values.push(value);
         }
+      } else {
+        console.log(`  -> 字段 ${key} 不在 fieldMap 中，忽略`);
       }
     }
 
+    console.log('构造的 fields:', fields);
+    console.log('构造的 values:', values);
+
     if (fields.length === 0) {
+      console.log('没有字段需要更新，直接返回');
       return this.findById(id);
     }
 
@@ -86,7 +99,11 @@ class EpisodeDAO {
     values.push(new Date().toISOString());
     values.push(id);
 
-    const stmt = db.prepare(`UPDATE episodes SET ${fields.join(', ')} WHERE id = ?`);
+    const sql = `UPDATE episodes SET ${fields.join(', ')} WHERE id = ?`;
+    console.log('SQL:', sql);
+    console.log('[EpisodeDAO.update] 完成\n');
+
+    const stmt = db.prepare(sql);
     stmt.run(...values);
 
     return this.findById(id);

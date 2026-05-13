@@ -212,6 +212,43 @@
             box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
         }
 
+        /* 自定义滚动条样式 */
+        .material-preview-container::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .material-preview-container::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+
+        .material-preview-container::-webkit-scrollbar-thumb {
+            background: #667eea;
+            border-radius: 4px;
+        }
+
+        .material-preview-container::-webkit-scrollbar-thumb:hover {
+            background: #5568d3;
+        }
+
+        /* Firefox 滚动条 */
+        .material-preview-container {
+            scrollbar-width: thin;
+            scrollbar-color: #667eea #f1f1f1;
+            max-height: 500px;
+            overflow-y: auto;
+            padding: 10px;
+            border: 1px solid #eee;
+            border-radius: 10px;
+            background: #fafafa;
+        }
+
+        .material-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+        }
+
         .btn-secondary {
             background: #f0f0f0;
             color: #333;
@@ -240,6 +277,22 @@
         @keyframes spin {
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes slideUp {
+            from { 
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to { 
+                opacity: 1;
+                transform: translateY(0);
+            }
         }
 
         .error {
@@ -530,6 +583,14 @@
                 await loadAvailableApis(); // 加载可用的 API 配置
                 renderCharacterDetail(); // ✨ 先渲染页面，创建 DOM 元素
                 await loadSavedMaterials(); // ✨ 再加载已保存的材料
+                
+                // 添加温度滑块事件监听
+                const tempSlider = document.getElementById('temperatureSlider');
+                if (tempSlider) {
+                    tempSlider.addEventListener('input', function() {
+                        document.getElementById('tempValueDisplay').textContent = this.value;
+                    });
+                }
             } catch (error) {
                 console.error('初始化失败:', error);
                 showError('加载失败: ' + error.message);
@@ -595,43 +656,50 @@
         // 显示肖像列表
         function displayPortraitsList(portraits) {
             console.log('🖌️ 开始显示肖像列表, 数量:', portraits.length);
-            console.log('🖌️ 肖像数据:', portraits);
             
             const previewDiv = document.getElementById('appearanceMaterialPreview');
-            console.log('🖌️ 预览区元素:', previewDiv);
-            
-            if (!previewDiv) {
-                console.error('❌ 找不到 appearanceMaterialPreview 元素');
-                return;
-            }
+            if (!previewDiv) return;
             
             if (portraits.length === 0) {
-                previewDiv.innerHTML = '<div class="empty-preview">暂无肖像</div>';
+                previewDiv.innerHTML = '<div class="empty-preview" style="display: flex; align-items: center; justify-content: center; min-height: 200px; color: #999;">暂无肖像</div>';
                 return;
             }
             
-            let html = '<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px;">';
+            // 显示统计
+            let html = `<div style="grid-column: 1 / -1; margin-bottom: 10px; padding: 10px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 8px; text-align: center; font-weight: 600; font-size: 0.9rem;">
+                🎨 共有 ${portraits.length} 个角色形象
+            </div>`;
+            
+            html += '<div class="material-grid">';
             
             portraits.forEach((portrait, index) => {
                 const isLatest = index === 0;
+                const seed = portrait.seed || portrait.metadata?.seed || '';
                 html += `
-                    <div style="border: 2px solid ${isLatest ? '#667eea' : '#e0e0e0'}; border-radius: 10px; padding: 10px; position: relative; background: white;">
-                        ${isLatest ? '<div style="position: absolute; top: 5px; right: 5px; background: #667eea; color: white; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem;">最新</div>' : ''}
+                    <div style="border: 2px solid ${isLatest ? '#667eea' : '#e0e0e0'}; border-radius: 10px; padding: 8px; position: relative; background: white; transition: transform 0.2s ease;"
+                         onmouseover="this.style.transform='scale(1.02)'" 
+                         onmouseout="this.style.transform='scale(1)'">
+                        ${isLatest ? '<div style="position: absolute; top: 5px; right: 5px; background: #667eea; color: white; padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; z-index: 1;">最新</div>' : ''}
                         <img src="${portrait.image_path}" 
                              alt="肖像" 
-                             style="width: 100%; height: 150px; object-fit: cover; border-radius: 8px; cursor: pointer;"
+                             style="width: 100%; height: 160px; object-fit: cover; border-radius: 6px; cursor: pointer;"
                              onclick="selectPortrait('${portrait.id}', '${portrait.image_path}')">
-                        <div style="margin-top: 8px; font-size: 0.85rem; color: #666;">
-                            <div>🎭 ${portrait.angle || 'front'} | 😊 ${portrait.expression || 'neutral'}</div>
+                        <div style="margin-top: 6px; font-size: 0.75rem; color: #666;">
+                            <div style="font-weight: 600;">🎭 ${portrait.angle || 'front'} | 😊 ${portrait.expression || 'neutral'}</div>
                             <div>📅 ${new Date(portrait.created_at).toLocaleString('zh-CN', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</div>
+                            ${seed ? `<div style="color: #999;">🎲 种子: ${seed}</div>` : ''}
                         </div>
-                        <div style="display: flex; gap: 5px; margin-top: 8px;">
+                        <div style="display: flex; gap: 4px; margin-top: 6px;">
                             <button onclick="selectPortrait('${portrait.id}', '${portrait.image_path}')" 
-                                    style="flex: 1; padding: 6px; background: #667eea; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 0.85rem;">
+                                    style="flex: 1; padding: 5px; background: #667eea; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.75rem;">
                                 👁️ 查看
                             </button>
+                            <button onclick="setAsMainPortrait('${portrait.id}', '${portrait.image_path}')" 
+                                    style="flex: 1; padding: 5px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.75rem;">
+                                ⭐ 主头像
+                            </button>
                             <button onclick="deletePortrait('${portrait.id}')" 
-                                    style="padding: 6px 12px; background: #ef4444; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 0.85rem;">
+                                    style="padding: 5px 8px; background: #ef4444; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.75rem;">
                                 🗑️
                             </button>
                         </div>
@@ -640,11 +708,7 @@
             });
             
             html += '</div>';
-            console.log('🖌️ 生成的HTML长度:', html.length);
-            console.log('🖌️ HTML内容片段:', html.substring(0, 200));
-            
             previewDiv.innerHTML = html;
-            console.log('✅ 肖像列表已设置到 DOM');
         }
         
         // 显示语音样本列表
@@ -653,31 +717,46 @@
             if (!previewDiv) return;
             
             if (samples.length === 0) {
-                previewDiv.innerHTML = '<div class="empty-preview">暂无语音样本</div>';
+                previewDiv.innerHTML = '<div class="empty-preview" style="display: flex; align-items: center; justify-content: center; min-height: 200px; color: #999;">暂无语音样本</div>';
                 return;
             }
             
-            let html = '<div style="display: flex; flex-direction: column; gap: 15px;">';
+            // 显示统计
+            let html = `<div style="margin-bottom: 15px; padding: 10px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 8px; text-align: center; font-weight: 600; font-size: 0.9rem;">
+                🔊 共有 ${samples.length} 个语音样例
+            </div>`;
+            
+            html += '<div style="display: flex; flex-direction: column; gap: 15px;">';
             
             samples.forEach((sample, index) => {
                 const isLatest = index === 0;
                 html += `
-                    <div style="border: 2px solid ${isLatest ? '#667eea' : '#e0e0e0'}; border-radius: 10px; padding: 15px; position: relative; background: white;">
-                        ${isLatest ? '<div style="position: absolute; top: 10px; right: 10px; background: #667eea; color: white; padding: 4px 12px; border-radius: 6px; font-size: 0.85rem;">最新</div>' : ''}
-                        <div style="margin-bottom: 10px;">
-                            <audio controls style="width: 100%;">
+                    <div style="border: 2px solid ${isLatest ? '#667eea' : '#e0e0e0'}; border-radius: 10px; padding: 12px; position: relative; background: white; transition: transform 0.2s ease;"
+                         onmouseover="this.style.transform='translateX(5px)'" 
+                         onmouseout="this.style.transform='translateX(0)'">
+                        ${isLatest ? '<div style="position: absolute; top: 10px; right: 10px; background: #667eea; color: white; padding: 3px 10px; border-radius: 5px; font-size: 0.75rem; z-index: 1;">最新</div>' : ''}
+                        <div style="margin-bottom: 8px;">
+                            <audio controls style="width: 100%; height: 35px;">
                                 <source src="${sample.audio_path}" type="audio/wav">
                             </audio>
                         </div>
-                        <div style="font-size: 0.9rem; color: #666; margin-bottom: 8px;">
-                            <div>📝 ${sample.text_content || '无文本'}</div>
-                            <div>🎭 ${sample.sample_type || 'general'}</div>
-                            <div>📅 ${new Date(sample.created_at).toLocaleString('zh-CN')}</div>
+                        <div style="font-size: 0.8rem; color: #666; margin-bottom: 8px;">
+                            <div style="color: #333; font-weight: 600; margin-bottom: 4px;">📝 ${sample.text_content || '无文本'}</div>
+                            <div style="display: flex; gap: 10px;">
+                                <span>🎭 ${sample.sample_type || 'general'}</span>
+                                <span>📅 ${new Date(sample.created_at).toLocaleString('zh-CN')}</span>
+                            </div>
                         </div>
-                        <button onclick="deleteVoiceSample('${sample.id}')" 
-                                style="width: 100%; padding: 8px; background: #ef4444; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;">
-                            🗑️ 删除该样本
-                        </button>
+                        <div style="display: flex; gap: 8px;">
+                            <button onclick="setAsMainVoice('${sample.id}', '${sample.audio_path}')" 
+                                    style="flex: 2; padding: 6px; background: #28a745; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 0.85rem; font-weight: 600;">
+                                ⭐ 设为主语音
+                            </button>
+                            <button onclick="deleteVoiceSample('${sample.id}')" 
+                                    style="flex: 1; padding: 6px; background: #ef4444; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 0.85rem; font-weight: 600;">
+                                🗑️ 删除
+                            </button>
+                        </div>
                     </div>
                 `;
             });
@@ -717,6 +796,90 @@
             document.body.appendChild(modal);
         }
         
+        // 设置为主头像
+        async function setAsMainPortrait(portraitId, imagePath) {
+            console.log('\n========== [前端] 设置主头像流程开始 =========');
+            console.log('[前端] Step 1: 准备数据');
+            console.log('[前端] - 角色ID:', currentCharacter.id);
+            console.log('[前端] - 肖像ID:', portraitId);
+            console.log('[前端] - 图片路径:', imagePath);
+            
+            if (!confirm('确认将此肖像设为角色主头像？')) {
+                console.log('[前端] 用户取消操作');
+                return;
+            }
+            
+            try {
+                console.log('\n[前端] Step 2: 发送 API 请求');
+                const requestBody = { file_path: imagePath };
+                console.log('[前端] - API URL:', `/api/assets/${currentCharacter.id}`);
+                console.log('[前端] - 请求方法: PUT');
+                console.log('[前端] - 请求体:', JSON.stringify(requestBody, null, 2));
+                
+                const startTime = Date.now();
+                const response = await fetch(`/api/assets/${currentCharacter.id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(requestBody)
+                });
+                const endTime = Date.now();
+                
+                console.log('\n[前端] Step 3: 收到 API 响应');
+                console.log('[前端] - 响应状态:', response.status, response.statusText);
+                console.log('[前端] - 耗时:', endTime - startTime, 'ms');
+                
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({}));
+                    console.error('[前端] API 请求失败:', errorData);
+                    throw new Error(errorData.message || '设置主头像失败');
+                }
+                
+                const result = await response.json();
+                console.log('\n[前端] Step 4: 解析响应数据');
+                console.log('[前端] - 完整响应:', result);
+                console.log('[前端] - result.success:', result.success);
+                console.log('[前端] - result.asset:', result.asset);
+                console.log('[前端] - result.asset.file_path:', result.asset?.file_path);
+                
+                console.log('\n[前端] Step 5: 更新本地数据');
+                console.log('[前端] - 更新前 currentCharacter.file_path:', currentCharacter.file_path);
+                console.log('[前端] - 更新前 currentCharacter.imageUrl:', currentCharacter.imageUrl);
+                currentCharacter.file_path = imagePath;
+                currentCharacter.imageUrl = imagePath;
+                console.log('[前端] - 更新后 currentCharacter.file_path:', currentCharacter.file_path);
+                console.log('[前端] - 更新后 currentCharacter.imageUrl:', currentCharacter.imageUrl);
+                
+                console.log('\n[前端] Step 6: 更新 DOM 显示');
+                const headerImageEl = document.querySelector('.character-image img');
+                if (headerImageEl) {
+                    console.log('[前端] - 找到头像 <img> 元素');
+                    console.log('[前端] - 更新前 src:', headerImageEl.src);
+                    headerImageEl.src = imagePath;
+                    console.log('[前端] - 更新后 src:', headerImageEl.src);
+                } else {
+                    console.log('[前端] - 未找到 <img>，创建新元素');
+                    const headerImageDiv = document.querySelector('.character-image');
+                    if (headerImageDiv) {
+                        headerImageDiv.innerHTML = `<img src="${imagePath}" alt="${currentCharacter.name}">`;
+                        console.log('[前端] - 已创建新 <img> 元素');
+                    } else {
+                        console.warn('[前端] - 未找到 .character-image 容器！');
+                    }
+                }
+                
+                console.log('\n[前端] Step 7: 显示成功提示');
+                showSuccess('✅ 已设为主头像！');
+                console.log('========== [前端] 设置主头像流程结束 =========\n');
+                
+            } catch (error) {
+                console.error('\n========== [前端] 错误 =========');
+                console.error('[前端] 错误信息:', error.message);
+                console.error('[前端] 错误堆栈:', error.stack);
+                console.error('========== [前端] 错误结束 =========\n');
+                showError('设置失败：' + error.message);
+            }
+        }
+        
         // 删除肖像
         async function deletePortrait(portraitId) {
             if (!confirm('确认删除该肖像？')) return;
@@ -737,6 +900,59 @@
             } catch (error) {
                 console.error('删除肖像失败:', error);
                 showError('删除失败');
+            }
+        }
+        
+        // 设置为主语音
+        async function setAsMainVoice(sampleId, audioPath) {
+            if (!confirm('确认将此语音样本设为角色主语音？')) return;
+            
+            try {
+                console.log('📄 开始设置主语音:', { characterId: currentCharacter.id, audioPath });
+                
+                // 更新角色的 voice_sample_path
+                const response = await fetch(`/api/assets/${currentCharacter.id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        voice_sample_path: audioPath,
+                        main_voice_sample_id: sampleId
+                    })
+                });
+                
+                console.log('📡 API响应状态:', response.status);
+                
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({}));
+                    throw new Error(errorData.message || '设置主语音失败');
+                }
+                
+                const result = await response.json();
+                console.log('✅ API返回数据:', result);
+                
+                // 更新本地数据
+                currentCharacter.voice_sample_path = audioPath;
+                currentCharacter.main_voice_sample_id = sampleId;
+                
+                // 更新头部语音播放器
+                const mainVoicePlayer = document.getElementById('mainVoicePlayer');
+                if (mainVoicePlayer) {
+                    mainVoicePlayer.innerHTML = `
+                        <div style="background: #f8f9fa; padding: 10px; border-radius: 8px; border: 1px solid #e0e0e0;">
+                            <div style="font-size: 0.85rem; color: #666; margin-bottom: 6px; text-align: center;">🎵 主语音</div>
+                            <audio controls style="width: 100%; height: 32px;">
+                                <source src="${audioPath}" type="audio/wav">
+                            </audio>
+                        </div>
+                    `;
+                    console.log('✅ 已更新头部语音播放器');
+                }
+                
+                showSuccess('✅ 已设为主语音！');
+                console.log('✅ 已将语音样本设为主语音:', audioPath);
+            } catch (error) {
+                console.error('❌ 设置主语音失败:', error);
+                showError('设置失败：' + error.message);
             }
         }
         
@@ -768,27 +984,33 @@
             try {
                 let character = null;
         
-                // 先尝试从 localStorage 获取角色数据
-                const storageKey = `character_${characterId || characterIndex}`;
-                const stored = localStorage.getItem(storageKey);
-                        
-                if (stored) {
-                    character = JSON.parse(stored);
-                    console.log('从 localStorage 加载了角色数据:', character);
-                } else if (characterId) {
+                // 优先从 API 加轾最新数据
+                if (characterId) {
                     // 从服务器的 assets API 加载角色数据
                     try {
+                        console.log('🔄 从 API 加载角色数据...');
                         const response = await fetch(`/api/assets/${characterId}`);
                         if (!response.ok) throw new Error('从资产API加载角色失败');
                         const data = await response.json();
                         // 提取asset字段，如果不存在则直接使用整个响应
                         character = data.asset || data;
-                        console.log('从资产API加载了角色数据:', character);
+                        console.log('📦 从资产API加载了角色数据:', character);
+                        console.log('🖼️ 角色头像字段:', {
+                            file_path: character.file_path,
+                            imageUrl: character.imageUrl
+                        });
                     } catch (apiError) {
-                        console.warn('从资产API加载失败，尝试从旧API加载:', apiError.message);
+                        console.warn('从资产API加载失败，尝试从 localStorage 或旧API加载:', apiError.message);
                         
-                        // 如果从资产API加载失败，尝试从旧的novel characters API加载
-                        if (projectId || novelId) {
+                        // 尝试从 localStorage 获取角色数据
+                        const storageKey = `character_${characterId}`;
+                        const stored = localStorage.getItem(storageKey);
+                                
+                        if (stored) {
+                            character = JSON.parse(stored);
+                            console.log('从 localStorage 加载了角色数据:', character);
+                        } else if (projectId || novelId) {
+                            // 如果从资产API加载失败，尝试从旧的novel characters API加载
                             const url = projectId 
                                 ? `/api/novels/${projectId}/characters`
                                 : `/api/novels/${novelId}/characters`;
@@ -835,13 +1057,25 @@
         
                 // 确保字段映射兼容性
                 if (character && character.type === 'character') {
-                    // 从assets表获取的数据，映射字段到角色显示所需格式
+                    // 从 assets表获取的数据，映射字段到角色显示所需格式
                     character.name = character.name || character.characterName;
                     character.description = character.description || character.characterDescription;
                     character.appearancePrompt = character.appearance_prompt || character.appearancePrompt;
                     character.voicePrompt = character.voice_prompt || character.voicePrompt;
                     character.personalityPrompt = character.personality_prompt || character.personalityPrompt;
+                    character.voiceSamplePath = character.voice_sample_path || character.voiceSamplePath;
+                    character.voice_sample_path = character.voice_sample_path || character.voiceSamplePath;
+                    // 🔑 关键：同时设置 imageUrl 和 file_path
                     character.imageUrl = character.file_path || character.imageUrl;
+                    character.file_path = character.file_path || character.imageUrl;
+                                    
+                    console.log('🔍 角色数据映射后:', {
+                        id: character.id,
+                        name: character.name,
+                        imageUrl: character.imageUrl,
+                        file_path: character.file_path,
+                        voice_sample_path: character.voice_sample_path
+                    });
                 }
         
                 currentCharacter = character;
@@ -878,11 +1112,20 @@
                         <!-- 头像 -->
                         <div class="character-image-section">
                             <div class="character-image">
-                                ${character.imageUrl ? `<img src="${character.imageUrl}" alt="${character.name}">` : '👤'}
+                                ${character.imageUrl || character.file_path ? `<img src="${character.imageUrl || character.file_path}" alt="${character.name}">` : '👤'}
                             </div>
-                            <button class="generate-image-btn" onclick="generateImage()">
-                                🎨 生成/更新图像
-                            </button>
+                        </div>
+                        
+                        <!-- 主语音播放条 -->
+                        <div id="mainVoicePlayer" style="margin-top: 10px;">
+                            ${character.voice_sample_path ? `
+                                <div style="background: #f8f9fa; padding: 10px; border-radius: 8px; border: 1px solid #e0e0e0;">
+                                    <div style="font-size: 0.85rem; color: #666; margin-bottom: 6px; text-align: center;">🎵 主语音</div>
+                                    <audio controls style="width: 100%; height: 32px;">
+                                        <source src="${character.voice_sample_path}" type="audio/wav">
+                                    </audio>
+                                </div>
+                            ` : ''}
                         </div>
                     </div>
                     
@@ -900,6 +1143,14 @@
                             <textarea id="scriptDescription" 
                                       placeholder="请输入角色的剧本描述...\n\n可以包含：角色背景、性格特点、外貌特征、职业身份、年龄性别等基本信息"
                                       style="width: 100%; min-height: 110px; padding: 12px; border: 1px solid #e0e0e0; border-radius: 6px; font-size: 0.9rem; resize: vertical; font-family: inherit; line-height: 1.6;">${character.description || ''}</textarea>
+                            <div style="display: flex; gap: 10px; margin-top: 10px;">
+                                <button class="btn btn-secondary" onclick="openEditDialog('script')" style="flex: 1; padding: 8px; font-size: 0.9rem; background: #6c757d; color: white; border: none; border-radius: 6px;">
+                                    ✏️ AI编辑
+                                </button>
+                                <button class="btn btn-primary" onclick="saveScriptDescription()" style="flex: 1; padding: 8px; font-size: 0.9rem; background: #667eea; color: white; border: none; border-radius: 6px;">
+                                    💾 保存
+                                </button>
+                            </div>
                         </div>
                         
                         <!-- 角色性格描述 -->
@@ -910,16 +1161,14 @@
                             <textarea id="personalityPrompt" 
                                       placeholder="请输入角色性格描述...\n\n包括：性格特征、行为习惯、情感表达、说话方式等"
                                       style="width: 100%; min-height: 110px; padding: 12px; border: 1px solid #e0e0e0; border-radius: 6px; font-size: 0.9rem; resize: vertical; font-family: inherit; line-height: 1.6;">${character.personalityPrompt || character.personality || ''}</textarea>
-                        </div>
-                        
-                        <!-- 编辑按钮 -->
-                        <div style="display: flex; gap: 10px;">
-                            <button class="btn btn-primary" onclick="openEditDialog('script')" style="flex: 1; padding: 10px; font-size: 0.95rem;">
-                                ✏️ AI编辑剧本描述
-                            </button>
-                            <button class="btn btn-primary" onclick="openEditDialog('personality')" style="flex: 1; padding: 10px; font-size: 0.95rem;">
-                                ✏️ AI编辑性格描述
-                            </button>
+                            <div style="display: flex; gap: 10px; margin-top: 10px;">
+                                <button class="btn btn-secondary" onclick="openEditDialog('personality')" style="flex: 1; padding: 8px; font-size: 0.9rem; background: #6c757d; color: white; border: none; border-radius: 6px;">
+                                    ✏️ AI编辑
+                                </button>
+                                <button class="btn btn-primary" onclick="savePersonalityDescription()" style="flex: 1; padding: 8px; font-size: 0.9rem; background: #667eea; color: white; border: none; border-radius: 6px;">
+                                    💾 保存
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -936,13 +1185,22 @@
                         <div class="prompt-left">
                             <textarea id="appearancePrompt" class="prompt-textarea" placeholder="请输入角色外貌描述提示词...">${character.appearancePrompt || ''}</textarea>
                             <small class="prompt-hint">用于生成角色的肖像图像，包括发型、发色、眼睛、体型、服装等</small>
-                            <button class="btn btn-primary" onclick="savePrompt('appearance')" style="margin-top: 10px;">💾 保存提示词</button>
+                            <div style="display: flex; gap: 10px; margin-top: 10px;">
+                                <button class="btn btn-secondary" onclick="generateAppearancePrompt()" style="flex: 1; padding: 10px; background: #6c757d; color: white; border: none; border-radius: 8px; font-size: 0.95rem;">
+                                    ✏️ AI生成提示词
+                                </button>
+                                <button class="btn btn-primary" onclick="savePrompt('appearance')" style="flex: 1; padding: 10px; background: #667eea; color: white; border: none; border-radius: 8px; font-size: 0.95rem;">
+                                    💾 保存提示词
+                                </button>
+                            </div>
                         </div>
                         <div class="prompt-right">
-                            <div class="material-preview" id="appearanceMaterialPreview">
+                            <div class="material-preview-container" id="appearanceMaterialPreview">
                                 ${character.imageUrl ? `<img src="${character.imageUrl}" alt="角色形象">` : '<div class="empty-preview">暂无形象</div>'}
                             </div>
-                            <button class="btn btn-secondary" onclick="openGenerateModal('appearance', 'appearancePrompt')" style="margin-top: 10px;">🎨 生成角色形象</button>
+                            <button class="btn btn-secondary" onclick="openGenerateModal('appearance', 'appearancePrompt')" style="margin-top: 15px; width: 100%; padding: 12px; background: #28a745; color: white; border: none; border-radius: 8px; font-size: 1rem; cursor: pointer; font-weight: 600;">
+                                🎨 生成角色形象
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -954,13 +1212,22 @@
                         <div class="prompt-left">
                             <textarea id="voicePrompt" class="prompt-textarea" placeholder="请输入角色音色描述提示词...">${character.voicePrompt || ''}</textarea>
                             <small class="prompt-hint">用于生成角色的语音，包括音调、语速、口音等特征</small>
-                            <button class="btn btn-primary" onclick="savePrompt('voice')" style="margin-top: 10px;">💾 保存提示词</button>
+                            <div style="display: flex; gap: 10px; margin-top: 10px;">
+                                <button class="btn btn-secondary" onclick="generateVoicePrompt()" style="flex: 1; padding: 10px; background: #6c757d; color: white; border: none; border-radius: 8px; font-size: 0.95rem;">
+                                    ✏️ AI生成提示词
+                                </button>
+                                <button class="btn btn-primary" onclick="savePrompt('voice')" style="flex: 1; padding: 10px; background: #667eea; color: white; border: none; border-radius: 8px; font-size: 0.95rem;">
+                                    💾 保存提示词
+                                </button>
+                            </div>
                         </div>
                         <div class="prompt-right">
-                            <div class="material-preview" id="voiceMaterialPreview">
+                            <div class="material-preview-container" id="voiceMaterialPreview">
                                 <div class="empty-preview">暂无语音样例</div>
                             </div>
-                            <button class="btn btn-secondary" onclick="openGenerateModal('voice', 'voicePrompt')" style="margin-top: 10px;">🎤 生成语音样例</button>
+                            <button class="btn btn-secondary" onclick="openGenerateModal('voice', 'voicePrompt')" style="margin-top: 15px; width: 100%; padding: 12px; background: #28a745; color: white; border: none; border-radius: 8px; font-size: 1rem; cursor: pointer; font-weight: 600;">
+                                🎤 生成语音样例
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -1119,52 +1386,49 @@
 
         // 显示生成中状态
         function showGeneratingState() {
-            const modal = document.getElementById('generationResultModal');
-            const content = document.getElementById('generationResultContent');
-            content.innerHTML = `
-                <div style="text-align: center;">
-                    <div style="width: 50px; height: 50px; border: 4px solid #f0f0f0; border-top: 4px solid #667eea; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 20px;"></div>
-                    <h3 style="margin: 0 0 10px 0; color: #333;">正在生成中...</h3>
-                    <p style="margin: 0; color: #999; font-size: 0.9rem;">请稍候，这可能需要一些时间</p>
+            const previewId = currentMaterialType === 'voice' ? 'voiceMaterialPreview' : 'appearanceMaterialPreview';
+            const previewDiv = document.getElementById(previewId);
+            if (!previewDiv) return;
+            
+            const typeName = currentMaterialType === 'voice' ? '语音样例' : '角色形象';
+            
+            previewDiv.innerHTML = `
+                <div style="grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 250px; padding: 40px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 10px; color: white;">
+                    <div style="width: 60px; height: 60px; border: 4px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 20px;"></div>
+                    <div style="font-size: 1.1rem; font-weight: 600; margin-bottom: 8px;">🎨 AI 正在生成${typeName}...</div>
+                    <div style="font-size: 0.85rem; opacity: 0.8;">请稍候，系统正在为您精心创作</div>
                 </div>
+                <style>
+                    @keyframes spin {
+                        0% { transform: rotate(0deg); }
+                        100% { transform: rotate(360deg); }
+                    }
+                </style>
             `;
-            modal.style.display = 'flex';
         }
 
-        // 显示生成成功五保存按钮
+        // 已经不需要这个模态框显示了，改为在预览区显示，但为了兼容性保留空函数或清理相关引用
         function showGenerationSuccess(imageUrl) {
-            const modal = document.getElementById('generationResultModal');
-            const content = document.getElementById('generationResultContent');
-            content.innerHTML = `
-                <div style="text-align: center;">
-                    <div style="font-size: 3rem; margin-bottom: 15px;">✅</div>
-                    <h3 style="margin: 0 0 10px 0; color: #333; font-size: 1.5rem;">生成成功！</h3>
-                    <p style="margin: 10px 0; color: #666; font-size: 0.9rem;">请点击下方按钮保存你的作品</p>
-                    <img src="${imageUrl}" style="max-width: 100%; max-height: 300px; border-radius: 10px; margin: 20px 0;">
-                    <div style="display: flex; gap: 10px;">
-                        <button onclick="closeGenerationResultModal()" style="flex: 1; padding: 12px; background: #f0f0f0; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;">继续编辑</button>
-                        <button onclick="saveGeneratedImage()" style="flex: 1; padding: 12px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;">保存并使用</button>
-                    </div>
-                </div>
-            `;
-            modal.style.display = 'flex';
+            loadSavedMaterials();
         }
 
         // 显示生成失败
         function showGenerationError(errorMsg) {
-            const modal = document.getElementById('generationResultModal');
-            const content = document.getElementById('generationResultContent');
-            content.innerHTML = `
-                <div style="text-align: center;">
-                    <div style="font-size: 3rem; margin-bottom: 15px;">❌</div>
-                    <h3 style="margin: 0 0 10px 0; color: #d32f2f; font-size: 1.5rem;">生成失败</h3>
-                    <p style="margin: 10px 0; color: #666; font-size: 0.9rem;">${errorMsg}</p>
-                    <div style="margin-top: 20px;">
-                        <button onclick="closeGenerationResultModal()" style="padding: 12px 30px; background: #667eea; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;">了解</button>
-                    </div>
+            const previewId = currentMaterialType === 'voice' ? 'voiceMaterialPreview' : 'appearanceMaterialPreview';
+            const previewDiv = document.getElementById(previewId);
+            if (!previewDiv) {
+                showError(errorMsg);
+                return;
+            }
+            
+            previewDiv.innerHTML = `
+                <div style="grid-column: 1 / -1; padding: 40px; text-align: center; color: #f44336; background: #fff1f0; border-radius: 10px; border: 1px solid #ffa39e;">
+                    <div style="font-size: 2rem; margin-bottom: 10px;">❌</div>
+                    <div style="font-weight: 600;">生成失败</div>
+                    <div style="font-size: 0.9rem; margin-top: 5px;">${errorMsg}</div>
+                    <button onclick="loadSavedMaterials()" style="margin-top: 15px; padding: 8px 20px; background: #667eea; color: white; border: none; border-radius: 5px; cursor: pointer;">返回列表</button>
                 </div>
             `;
-            modal.style.display = 'flex';
         }
 
         // 关闭gen结果模态框
@@ -1176,6 +1440,8 @@
         
         let currentMaterialType = null; // 当前生成的材料类型
         let currentGeneratedContent = null; // 当前生成的内容
+        let tempGenerationData = null; // 用于存储生成后待确认的数据
+        let tempPromptGeneration = null; // 用于存储生成的提示词待确认
         
         // 打开生成模型选择弹窗
         async function openGenerateModal(materialType, promptFieldId) {
@@ -1187,16 +1453,36 @@
             }
             
             // 获取当前提示词
-            const promptValue = document.getElementById(promptFieldId).value;
+            const promptValue = document.getElementById(promptFieldId)?.value || '';
             
             // 设置弹窗内容
             const modal = document.getElementById('materialGenerateModal');
-            document.getElementById('materialTypeName').textContent = getMaterialTypeName(materialType);
-            document.getElementById('materialPromptInput').value = promptValue;
+            
+            // 确保弹窗处于原始状态（如果之前被修改过）
+            if (modal.dataset.originalContent) {
+                const modalContent = modal.querySelector('div[style*="background: white"]');
+                if (modalContent) {
+                    modalContent.innerHTML = modal.dataset.originalContent;
+                }
+            }
+            
+            // 设置标题和内容
+            const typeNameElement = document.getElementById('materialTypeName');
+            if (typeNameElement) {
+                typeNameElement.textContent = getMaterialTypeName(materialType);
+            }
+            
+            const promptInput = document.getElementById('materialPromptInput');
+            if (promptInput) {
+                promptInput.value = promptValue;
+            }
             
             // 设置默认系统提示词
             const systemPrompt = getSystemPrompt(materialType);
-            document.getElementById('systemPromptInput').value = systemPrompt;
+            const systemInput = document.getElementById('systemPromptInput');
+            if (systemInput) {
+                systemInput.value = systemPrompt;
+            }
             
             // 加载API选项
             await loadApiOptions(materialType);
@@ -1207,7 +1493,134 @@
         
         // 关闭生成弹窗
         function closeMaterialGenerateModal() {
-            document.getElementById('materialGenerateModal').style.display = 'none';
+            const modal = document.getElementById('materialGenerateModal');
+            modal.style.display = 'none';
+            
+            // 恢复原始内容（如果有保存）
+            if (modal.dataset.originalContent) {
+                const modalContent = modal.querySelector('div[style*="background: white"]');
+                if (modalContent) {
+                    modalContent.innerHTML = modal.dataset.originalContent;
+                }
+            }
+        }
+        
+        // 在弹窗内显示生成中状态
+        function showModalGenerating() {
+            const modal = document.getElementById('materialGenerateModal');
+            const modalContent = modal.querySelector('div[style*="background: white"]');
+            
+            // 保存原始内容，以便错误时恢复
+            if (!modal.dataset.originalContent) {
+                modal.dataset.originalContent = modalContent.innerHTML;
+            }
+            
+            modalContent.innerHTML = `
+                <div style="text-align: center; padding: 60px 40px;">
+                    <div style="width: 80px; height: 80px; border: 5px solid #f3f3f3; border-top: 5px solid #667eea; border-radius: 50%; margin: 0 auto 30px; animation: spin 1s linear infinite;"></div>
+                    <h3 style="color: #667eea; margin: 0 0 15px 0; font-size: 1.3rem;">🤖 AI 正在生成...</h3>
+                    <p style="color: #999; margin: 0; font-size: 0.95rem;">请稍候，这可能需要几秒钟</p>
+                </div>
+            `;
+        }
+        
+        // 在弹窗内显示生成结果
+        function showModalResult(content) {
+            const modal = document.getElementById('materialGenerateModal');
+            const modalContent = modal.querySelector('div[style*="background: white"]');
+            
+            const typeName = currentMaterialType === 'appearance_prompt' ? '外貌提示词' : '声音提示词';
+            
+            modalContent.innerHTML = `
+                <div style="padding: 30px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                        <h2 style="margin: 0; color: #667eea; font-size: 1.3rem;">✨ 生成结果</h2>
+                        <button onclick="closeMaterialGenerateModal()" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #999;">&times;</button>
+                    </div>
+                    
+                    <div style="background: #f8f9fa; border-radius: 10px; padding: 20px; margin: 20px 0; max-height: 400px; overflow-y: auto; border: 2px solid #667eea;">
+                        <div style="color: #666; font-size: 0.85rem; margin-bottom: 10px; font-weight: 600;">${typeName}</div>
+                        <pre style="white-space: pre-wrap; word-wrap: break-word; margin: 0; font-family: inherit; font-size: 0.95rem; line-height: 1.8; color: #333;">${content}</pre>
+                    </div>
+                    
+                    <div style="background: #fff3cd; border-radius: 8px; padding: 15px; margin: 20px 0; border-left: 4px solid #ffc107;">
+                        <div style="color: #856404; font-size: 0.9rem;">
+                            💡 <strong>提示：</strong>请仔细检查生成的内容，确认后将应用到输入框
+                        </div>
+                    </div>
+                    
+                    <div style="display: flex; gap: 15px; margin-top: 30px;">
+                        <button onclick="rejectPromptAndClose()" 
+                                style="flex: 1; padding: 14px; background: #f0f0f0; border: none; border-radius: 8px; cursor: pointer; color: #666; font-weight: 600; font-size: 1rem; transition: all 0.2s;"
+                                onmouseover="this.style.background='#e0e0e0'"
+                                onmouseout="this.style.background='#f0f0f0'">
+                            🗑️ 放弃
+                        </button>
+                        <button onclick="confirmApplyPromptFromModal()" 
+                                style="flex: 2; padding: 14px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 1rem; box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4); transition: all 0.2s;"
+                                onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 6px 20px rgba(102, 126, 234, 0.5)'"
+                                onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 4px 15px rgba(102, 126, 234, 0.4)'">
+                            ✅ 确认应用
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+        
+        // 放弃并关闭弹窗
+        function rejectPromptAndClose() {
+            tempPromptGeneration = null;
+            closeMaterialGenerateModal();
+        }
+        
+        // 在弹窗内显示错误
+        function showModalError(errorMessage) {
+            const modal = document.getElementById('materialGenerateModal');
+            const modalContent = modal.querySelector('div[style*="background: white"]');
+            
+            modalContent.innerHTML = `
+                <div style="padding: 40px; text-align: center;">
+                    <div style="font-size: 4rem; margin-bottom: 20px;">❌</div>
+                    <h3 style="color: #ef4444; margin: 0 0 15px 0; font-size: 1.3rem;">生成失败</h3>
+                    <p style="color: #666; margin: 0 0 30px 0; font-size: 0.95rem;">${errorMessage}</p>
+                    <button onclick="closeMaterialGenerateModal()" 
+                            style="padding: 12px 40px; background: #667eea; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 1rem;">
+                        关闭
+                    </button>
+                </div>
+            `;
+        }
+        
+        // 从弹窗确认应用提示词
+        function confirmApplyPromptFromModal() {
+            if (!tempPromptGeneration) return;
+            
+            try {
+                const { type, content } = tempPromptGeneration;
+                
+                // 根据类型填充到对应的输入框
+                if (type === 'appearance_prompt') {
+                    const input = document.getElementById('appearancePrompt');
+                    if (input) {
+                        input.value = content;
+                        showSuccess('✅ 外貌提示词已应用！请保存角色信息。');
+                    }
+                } else if (type === 'voice_prompt') {
+                    const input = document.getElementById('voicePrompt');
+                    if (input) {
+                        input.value = content;
+                        showSuccess('✅ 声音提示词已应用！请保存角色信息。');
+                    }
+                }
+                
+                // 关闭弹窗
+                closeMaterialGenerateModal();
+                tempPromptGeneration = null;
+                
+            } catch (error) {
+                console.error('应用提示词失败:', error);
+                showError('应用失败：' + error.message);
+            }
         }
         
         // 获取材料类型名称
@@ -1215,8 +1628,10 @@
             const names = {
                 'script': '剧本材料',
                 'appearance': '角色形象',
+                'appearance_prompt': '外貌提示词',
                 'personality': '性格展示',
-                'voice': '语音样例'
+                'voice': '语音样例',
+                'voice_prompt': '声音提示词'
             };
             return names[type] || '材料';
         }
@@ -1226,8 +1641,10 @@
             const prompts = {
                 'script': '你是一个专业的剧本创作助手，擅长将角色描述转化为生动的剧本内容。',
                 'appearance': '你是一个专业的二维动画角色设计师，擅长根据描述生成高质量、精细的2D动画风格的角色形象。',
+                'appearance_prompt': '你是一个专业的AI绘图提示词专家。根据角色的描述信息，生成适合AI图像生成的详细外貌提示词。',
                 'personality': '你是一个专业的角色性格分析师，擅长通过视觉化展示角色的性格特征。',
-                'voice': '你是一个专业的语音合成师，擅长根据描述生成符合角色特征的语音样例。'
+                'voice': '你是一个专业的语音合成师，擅长根据描述生成符合角色特征的语音样例。',
+                'voice_prompt': '你是一个专业的声音设计专家。根据角色的描述信息，生成适合AI语音生成的详细声音提示词。'
             };
             return prompts[type] || '你是一个专业的AI助手。';
         }
@@ -1284,8 +1701,10 @@
             const typeMap = {
                 'script': 'text2text',
                 'appearance': 'text2image',
+                'appearance_prompt': 'text2text',  // 外貌提示词生成使用文生text
                 'personality': 'text2image',
-                'voice': 'text2voice'  // ✨ 修复：使用 text2voice 而不是 text2audio
+                'voice': 'text2voice',  // ✨ 修复：使用 text2voice 而不是 text2audio
+                'voice_prompt': 'text2text'  // 声音提示词生成使用文生text
             };
             return typeMap[materialType] || 'text2text';
         }
@@ -1307,34 +1726,96 @@
                 return;
             }
             
-            // 关闭配置弹窗
-            closeMaterialGenerateModal();
+            // 生成随机种子
+            const seed = Math.floor(Math.random() * 4294967295);
             
-            // 显示生成中状态
-            showGeneratingState();
+            // 判断是否为提示词生成
+            const isPromptGeneration = currentMaterialType === 'appearance_prompt' || currentMaterialType === 'voice_prompt';
+            
+            if (isPromptGeneration) {
+                // 提示词生成：不关闭弹窗，显示加载状态
+                showModalGenerating();
+            } else {
+                // 素材生成：关闭配置弹窗，显示生成中状态
+                closeMaterialGenerateModal();
+                showGeneratingState();
+            }
             
             try {
-                // 根据材料类型调用不同的API
+                // 根据材料类型调用不同API
                 let result;
                 if (currentMaterialType === 'voice') {
                     result = await generateVoiceMaterial(apiConfigId, systemPrompt, materialPrompt, temperature);
                 } else if (currentMaterialType === 'appearance' || currentMaterialType === 'personality') {
-                    result = await generateImageMaterial(apiConfigId, systemPrompt, materialPrompt, temperature);
+                    result = await generateImageMaterial(apiConfigId, systemPrompt, materialPrompt, temperature, seed);
+                } else if (currentMaterialType === 'appearance_prompt' || currentMaterialType === 'voice_prompt') {
+                    // 生成外貌提示词（文本）
+                    result = await generateTextMaterial(apiConfigId, systemPrompt, materialPrompt, temperature);
                 } else {
                     result = await generateTextMaterial(apiConfigId, systemPrompt, materialPrompt, temperature);
                 }
-                
-                // 显示生成结果
-                showMaterialPreview(result);
+                            
+                // 处理结果保存
+                if (currentMaterialType === 'appearance_prompt' || currentMaterialType === 'voice_prompt') {
+                    // 提示词生成成功，在弹窗内显示结果
+                    const generatedPrompt = result.content || result.text || result;
+                    if (generatedPrompt) {
+                        // 存储临时提示词
+                        tempPromptGeneration = {
+                            type: currentMaterialType,
+                            content: generatedPrompt
+                        };
+                        // 在弹窗内显示结果
+                        showModalResult(generatedPrompt);
+                    }
+                } else if (result && result.url) {
+                    console.log('💾 生成结果:', result);
+                    console.log('🖼️ 图像路径:', result.url);
+                    console.log('🔍 路径类型:', typeof result.url);
+                    console.log('🔍 路径长度:', result.url.length);
+                    
+                    // 存储临时数据用于确认保存
+                    tempGenerationData = {
+                        characterId: currentCharacter.id,
+                        materialType: currentMaterialType,
+                        url: result.url,
+                        prompt: materialPrompt,
+                        seed: seed,
+                        apiConfigId: apiConfigId
+                    };
+                    
+                    console.log('✅ 临时数据已存储:', tempGenerationData);
+                                
+                    // 根据类型显示确认界面
+                    if (currentMaterialType === 'appearance') {
+                        showSuccess('✅ 肖像生成成功，请确认是否保存！');
+                        showPortraitConfirmation(result.url, seed);
+                    } else if (currentMaterialType === 'voice') {
+                        showSuccess('✅ 语音生成成功，请确认是否保存！');
+                        showVoiceConfirmation(result.url);
+                    }
+                } else {
+                    showSuccess('✅ 生成成功！');
+                }
                 
             } catch (error) {
                 console.error('生成材料失败:', error);
-                showGenerationError(error.message);
+                
+                // 判断是否为提示词生成
+                const isPromptGeneration = currentMaterialType === 'appearance_prompt' || currentMaterialType === 'voice_prompt';
+                
+                if (isPromptGeneration) {
+                    // 提示词生成错误，在弹窗内显示
+                    showModalError(error.message);
+                } else {
+                    // 素材生成错误，显示错误状态
+                    showGenerationError(error.message);
+                }
             }
         }
-        
+
         // 生成图像材料
-        async function generateImageMaterial(apiConfigId, systemPrompt, prompt, temperature) {
+        async function generateImageMaterial(apiConfigId, systemPrompt, prompt, temperature, seed) {
             const response = await fetch('/api/adapters/call-ai-service', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -1343,7 +1824,8 @@
                     apiType: 'text2image',
                     content: prompt,
                     systemPrompt: systemPrompt,
-                    temperature: temperature || 0.7
+                    temperature: temperature || 0.7,
+                    seed: seed
                 })
             });
             
@@ -1353,9 +1835,20 @@
             }
             
             const data = await response.json();
+            console.log('🖼️ 图像生成API返回数据:', data);
+            
+            // 按优先级提取图像路径
+            const imagePath = data.result || data.imageUrl || data.image_path || data.url || data.data?.url;
+            console.log('✅ 提取的图像路径:', imagePath);
+            
+            if (!imagePath) {
+                console.error('❌ API返回数据中未找到图像路径:', data);
+                throw new Error('生成成功但未返回图像路径');
+            }
+            
             return {
                 type: 'image',
-                url: data.result || data.imageUrl || data.url
+                url: imagePath
             };
         }
         
@@ -1411,6 +1904,316 @@
             };
         }
         
+        // 显示肖像确认界面
+        function showPortraitConfirmation(imagePath, seed) {
+            console.log('🖼️ 显示预览弹窗，图像路径:', imagePath);
+            console.log('🔍 imagePath 类型:', typeof imagePath);
+            console.log('🔍 imagePath 长度:', imagePath?.length);
+            
+            // 使用弹窗而不是在预览区显示
+            const modal = document.createElement('div');
+            modal.id = 'confirmGenerationModal';
+            modal.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                background: rgba(0, 0, 0, 0.6);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                z-index: 10000;
+                animation: fadeIn 0.2s ease;
+            `;
+            
+            modal.innerHTML = `
+                <div style="background: white; border-radius: 12px; padding: 25px; max-width: 500px; width: 90%; box-shadow: 0 10px 40px rgba(0,0,0,0.3); animation: slideUp 0.3s ease;">
+                    <div style="margin-bottom: 15px; font-weight: 600; color: #667eea; display: flex; justify-content: space-between; align-items: center; font-size: 1.1rem;">
+                        <span>✨ AI 生成预览</span>
+                        <span style="font-size: 0.8rem; background: #eee; padding: 4px 10px; border-radius: 4px; color: #666;">🎲 种子: ${seed}</span>
+                    </div>
+                    <img src="${imagePath}" 
+                         alt="肖像" 
+                         style="width: 100%; height: auto; border-radius: 8px; border: 1px solid #eee; cursor: pointer;"
+                         onclick="window.open('${imagePath}', '_blank')">
+                    <div style="margin-top: 15px; padding: 10px; background: #f8f9fa; border-radius: 6px; color: #666; font-size: 0.9rem;">
+                        💡 提示：确认保存后，可在列表中选择任意肖像设为主头像
+                    </div>
+                    <div style="display: flex; gap: 10px; margin-top: 20px;">
+                        <button onclick="closeConfirmModal()" 
+                                style="flex: 1; padding: 12px; background: #f0f0f0; border: none; border-radius: 6px; cursor: pointer; color: #666; font-weight: 600; font-size: 0.95rem;">
+                            🗑️ 放弃
+                        </button>
+                        <button onclick="confirmSavePortrait()" 
+                                style="flex: 2; padding: 12px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.95rem;">
+                            💾 确认保存
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            document.body.appendChild(modal);
+        }
+
+        // 显示语音确认界面
+        function showVoiceConfirmation(audioPath) {
+            const modal = document.createElement('div');
+            modal.id = 'confirmGenerationModal';
+            modal.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                background: rgba(0, 0, 0, 0.6);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                z-index: 10000;
+                animation: fadeIn 0.2s ease;
+            `;
+            
+            modal.innerHTML = `
+                <div style="background: white; border-radius: 12px; padding: 25px; max-width: 500px; width: 90%; box-shadow: 0 10px 40px rgba(0,0,0,0.3); animation: slideUp 0.3s ease;">
+                    <div style="margin-bottom: 15px; font-weight: 600; color: #667eea; font-size: 1.1rem;">
+                        ✨ AI 生成预览
+                    </div>
+                    <audio controls style="width: 100%; margin: 15px 0;">
+                        <source src="${audioPath}" type="audio/wav">
+                        您的浏览器不支持音频播放。
+                    </audio>
+                    <div style="margin-top: 15px; padding: 10px; background: #f8f9fa; border-radius: 6px; color: #666; font-size: 0.9rem;">
+                        💡 提示：确认保存后，可在列表中选择任意语音设为主语音
+                    </div>
+                    <div style="display: flex; gap: 10px; margin-top: 20px;">
+                        <button onclick="closeConfirmModal()" 
+                                style="flex: 1; padding: 12px; background: #f0f0f0; border: none; border-radius: 6px; cursor: pointer; color: #666; font-weight: 600; font-size: 0.95rem;">
+                            🗑️ 放弃
+                        </button>
+                        <button onclick="confirmSaveVoice()" 
+                                style="flex: 2; padding: 12px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.95rem;">
+                            💾 确认保存
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            document.body.appendChild(modal);
+        }
+
+        // 关闭确认弹窗
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirmGenerationModal');
+            if (modal) {
+                modal.remove();
+            }
+            // 清除临时数据
+            tempGenerationData = null;
+            tempPromptGeneration = null;
+        }
+
+        // 显示提示词确认弹窗
+        function showPromptConfirmation(promptType, content) {
+            const modal = document.createElement('div');
+            modal.id = 'confirmGenerationModal';
+            modal.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                background: rgba(0, 0, 0, 0.6);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                z-index: 10000;
+                animation: fadeIn 0.2s ease;
+            `;
+            
+            const typeName = promptType === 'appearance_prompt' ? '外貌提示词' : '声音提示词';
+            
+            modal.innerHTML = `
+                <div style="background: white; border-radius: 12px; padding: 25px; max-width: 600px; width: 90%; max-height: 80vh; overflow-y: auto; box-shadow: 0 10px 40px rgba(0,0,0,0.3); animation: slideUp 0.3s ease;">
+                    <div style="margin-bottom: 15px; font-weight: 600; color: #667eea; font-size: 1.1rem;">
+                        ✨ AI 生成的${typeName}
+                    </div>
+                    <div style="background: #f8f9fa; border-radius: 8px; padding: 15px; margin: 15px 0; max-height: 300px; overflow-y: auto; border: 1px solid #e0e0e0;">
+                        <pre style="white-space: pre-wrap; word-wrap: break-word; margin: 0; font-family: inherit; font-size: 0.95rem; line-height: 1.6;">${content}</pre>
+                    </div>
+                    <div style="margin-top: 15px; padding: 10px; background: #fff3cd; border-radius: 6px; color: #856404; font-size: 0.9rem; border: 1px solid #ffeaa7;">
+                        💡 提示：请仔细检查生成的提示词，确认后将应用到输入框
+                    </div>
+                    <div style="display: flex; gap: 10px; margin-top: 20px;">
+                        <button onclick="closeConfirmModal()" 
+                                style="flex: 1; padding: 12px; background: #f0f0f0; border: none; border-radius: 6px; cursor: pointer; color: #666; font-weight: 600; font-size: 0.95rem;">
+                            🗑️ 放弃
+                        </button>
+                        <button onclick="confirmApplyPrompt()" 
+                                style="flex: 2; padding: 12px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.95rem;">
+                            ✅ 确认应用
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            document.body.appendChild(modal);
+        }
+
+        // 确认应用提示词
+        function confirmApplyPrompt() {
+            if (!tempPromptGeneration) return;
+            
+            try {
+                const { type, content } = tempPromptGeneration;
+                
+                // 根据类型填充到对应的输入框
+                if (type === 'appearance_prompt') {
+                    const input = document.getElementById('appearancePrompt');
+                    if (input) {
+                        input.value = content;
+                        showSuccess('✅ 外貌提示词已应用！请保存角色信息。');
+                    }
+                } else if (type === 'voice_prompt') {
+                    const input = document.getElementById('voicePrompt');
+                    if (input) {
+                        input.value = content;
+                        showSuccess('✅ 声音提示词已应用！请保存角色信息。');
+                    }
+                }
+                
+                // 关闭弹窗
+                closeConfirmModal();
+                
+            } catch (error) {
+                console.error('应用提示词失败:', error);
+                showError('应用失败：' + error.message);
+            }
+        }
+
+        // 确认保存肖像
+        async function confirmSavePortrait() {
+            if (!tempGenerationData) return;
+            
+            try {
+                const saveBtn = event.target.closest('button');
+                const originalText = saveBtn.innerHTML;
+                saveBtn.disabled = true;
+                saveBtn.innerHTML = '🔄 正在保存...';
+                
+                console.log('💾 准备保存肖像，临时数据:', tempGenerationData);
+                console.log('🖼️ 将要保存的图像路径:', tempGenerationData.url);
+                console.log('🔍 URL 类型:', typeof tempGenerationData.url);
+                console.log('🔍 URL 长度:', tempGenerationData.url?.length);
+                console.log('🔍 URL 内容:', JSON.stringify(tempGenerationData.url));
+                
+                // 验证URL是否有效
+                if (!tempGenerationData.url || tempGenerationData.url === 'null' || tempGenerationData.url === 'undefined') {
+                    throw new Error('图像路径无效，请重新生成');
+                }
+                
+                // 保存到数据库
+                const savePayload = {
+                    imagePath: tempGenerationData.url,  // ❗ 注意：后端使用 imagePath，不是 image_path
+                    angle: 'front',
+                    expression: 'neutral',
+                    promptUsed: tempGenerationData.prompt,  // ❗ 注意：后端使用 promptUsed，不是 prompt_used
+                    seed: tempGenerationData.seed
+                };
+                
+                console.log('🚀 发送保存请求:', savePayload);
+                console.log('🚀 请求URL:', `/api/characters/${tempGenerationData.characterId}/portraits`);
+                
+                const response = await fetch(`/api/characters/${tempGenerationData.characterId}/portraits`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(savePayload)
+                });
+                
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    console.error('❌ 保存失败:', errorData);
+                    throw new Error(errorData.message || '保存失败');
+                }
+                
+                const result = await response.json();
+                console.log('✅ 保存响应:', result);
+                showSuccess('✅ 肖像已保存至历史记录！可在列表中设为主头像');
+                
+                // 关闭弹窗
+                closeConfirmModal();
+                
+                // 清除临时数据
+                tempGenerationData = null;
+                
+                // 刷新列表
+                await loadSavedMaterials();
+                
+            } catch (error) {
+                console.error('❌ 保存肖像失败:', error);
+                showError('保存失败：' + error.message);
+                if (saveBtn) {
+                    saveBtn.disabled = false;
+                    saveBtn.innerHTML = originalText;
+                }
+            }
+        }
+
+        // 确认保存语音
+        async function confirmSaveVoice() {
+            if (!tempGenerationData) return;
+            
+            try {
+                const saveBtn = event.target.closest('button');
+                const originalText = saveBtn.innerHTML;
+                saveBtn.disabled = true;
+                saveBtn.innerHTML = '🔄 正在保存...';
+                
+                // 保存到数据库
+                console.log('💾 准备保存语音，临时数据:', tempGenerationData);
+                console.log('🎵 将要保存的音频路径:', tempGenerationData.url);
+                
+                const savePayload = {
+                    audioPath: tempGenerationData.url,  // ❗ 注意：后端使用 audioPath，不是 audio_path
+                    sampleType: 'general',  // ❗ 注意：后端使用 sampleType，不是 sample_type
+                    textContent: tempGenerationData.prompt,  // ❗ 注意：后端使用 textContent，不是 text_content
+                    voicePromptUsed: tempGenerationData.prompt  // ❗ 注意：后端使用 voicePromptUsed，不是 voice_prompt_used
+                };
+                
+                console.log('🚀 发送保存请求:', savePayload);
+                
+                const response = await fetch(`/api/characters/${tempGenerationData.characterId}/voice-samples`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(savePayload)
+                });
+                
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    console.error('❌ 保存失败:', errorData);
+                    throw new Error(errorData.message || '保存失败');
+                }
+                
+                const result = await response.json();
+                console.log('✅ 保存响应:', result);
+                showSuccess('✅ 语音已保存至历史记录！可在列表中设为主语音');
+                
+                // 关闭弹窗
+                closeConfirmModal();
+                
+                // 清除临时数据
+                tempGenerationData = null;
+                
+                // 刷新列表
+                await loadSavedMaterials();
+                
+            } catch (error) {
+                showError('保存失败：' + error.message);
+                saveBtn.disabled = false;
+                saveBtn.innerHTML = originalText;
+            }
+        }
+
         // 显示材料预览
         function showMaterialPreview(result) {
             currentGeneratedContent = result;
@@ -1577,9 +2380,17 @@
         
         // 保存剧本描述
         async function saveScriptDescription() {
-            const description = document.getElementById('scriptDescription').value;
-            
             try {
+                const descriptionEl = document.getElementById('scriptDescription');
+                const description = descriptionEl.value;
+                
+                if (!description.trim()) {
+                    showError('请输入剧本描述');
+                    return;
+                }
+                
+                console.log('💾 保存剧本描述:', description);
+                
                 const response = await fetch(`/api/assets/${characterId}`, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
@@ -1591,13 +2402,204 @@
                     })
                 });
                 
-                if (!response.ok) throw new Error('保存失败');
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({}));
+                    throw new Error(errorData.message || '保存失败');
+                }
                 
-                currentCharacter.description = description;
-                showSuccess('剧本描述已保存！');
+                const result = await response.json();
+                console.log('✅ API响应:', result);
+                
+                // 提取asset数据
+                const asset = result.asset || result;
+                
+                // 更新本地数据
+                currentCharacter.description = asset.description || description;
+                
+                // 更新输入框显示值
+                if (descriptionEl) {
+                    descriptionEl.value = asset.description || description;
+                    console.log('✅ 已更新输入框显示值');
+                }
+                
+                showSuccess('✅ 剧本描述已保存！');
             } catch (error) {
-                console.error('保存失败:', error);
+                console.error('❌ 保存失败:', error);
                 showError('保存失败: ' + error.message);
+            }
+        }
+        
+        // 保存性格描述
+        async function savePersonalityDescription() {
+            try {
+                const personalityEl = document.getElementById('personalityPrompt');
+                const personalityPrompt = personalityEl.value;
+                
+                if (!personalityPrompt.trim()) {
+                    showError('请输入性格描述');
+                    return;
+                }
+                
+                console.log('💾 保存性格描述:', personalityPrompt);
+                
+                const response = await fetch(`/api/assets/${characterId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        personality_prompt: personalityPrompt,
+                        personalityPrompt: personalityPrompt,  // 兼容
+                        name: currentCharacter.name,
+                        type: currentCharacter.type,
+                        novel_id: currentCharacter.novel_id || novelId
+                    })
+                });
+                
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({}));
+                    throw new Error(errorData.message || '保存失败');
+                }
+                
+                const result = await response.json();
+                console.log('✅ API响应:', result);
+                
+                // 提取asset数据
+                const asset = result.asset || result;
+                
+                // 更新本地数据
+                currentCharacter.personalityPrompt = asset.personality_prompt || asset.personalityPrompt || personalityPrompt;
+                currentCharacter.personality = asset.personality_prompt || asset.personalityPrompt || personalityPrompt;
+                
+                // 更新输入框显示值
+                if (personalityEl) {
+                    personalityEl.value = asset.personality_prompt || asset.personalityPrompt || personalityPrompt;
+                    console.log('✅ 已更新输入框显示值');
+                }
+                
+                showSuccess('✅ 性格描述已保存！');
+            } catch (error) {
+                console.error('❌ 保存失败:', error);
+                showError('保存失败: ' + error.message);
+            }
+        }
+        
+        // AI生成外貌提示词
+        async function generateAppearancePrompt() {
+            if (!currentCharacter) {
+                showError('角色数据未加载');
+                return;
+            }
+            
+            // 使用通用的 API 选择弹窗
+            currentMaterialType = 'appearance_prompt';
+            
+            // 加载 API 配置
+            if (availableApis.length === 0) {
+                await loadAvailableApis();
+            }
+            
+            // 获取角色描述和性格信息
+            const characterDesc = currentCharacter.description || '一个神秘的角色';
+            const characterName = currentCharacter.name || '未命名角色';
+            
+            // 构建系统提示词
+            const systemPrompt = `你是一个专业的AI绘图提示词专家。根据角色的描述信息，生成适合AI图像生成的详细外貌提示词。
+
+提示词应包括：
+1. 基本外貌：年龄、性别、体型、身高
+2. 面部特征：脸型、眼睛、鼻子、嘴巴、皮肤
+3. 发型发色：发型、发色、发长、发质
+4. 服装打扮：主要服装、颜色、风格、配饰
+5. 气质神态：整体气质、表情、姿态
+
+**重要：请用中文输出**，用中文逗号分隔的关键词格式，注重视觉细节描述。不要包含“请生成”、“描述”等指令性语言，直接输出特征关键词。`;
+            
+            // 构建用户提示词
+            const materialPrompt = `角色名称：${characterName}
+
+角色描述：
+${characterDesc}
+
+请为这个角色生成详细的外貌提示词，用于后续的AI图像生成。`;
+            
+            // 打开生成弹窗
+            const modal = document.getElementById('materialGenerateModal');
+            if (modal) {
+                modal.style.display = 'flex';
+                
+                // 加载API配置（传入 materialType）
+                await loadApiOptions('appearance_prompt');
+                
+                // 填充提示词
+                document.getElementById('systemPromptInput').value = systemPrompt;
+                document.getElementById('materialPromptInput').value = materialPrompt;
+                document.getElementById('temperatureSlider').value = 0.7;
+                document.getElementById('tempValueDisplay').textContent = '0.7';
+            }
+        }
+        
+        // AI生成声音提示词
+        async function generateVoicePrompt() {
+            if (!currentCharacter) {
+                showError('角色数据未加载');
+                return;
+            }
+            
+            // 使用通用的 API 选择弹窗
+            currentMaterialType = 'voice_prompt';
+            
+            // 加载 API 配置
+            if (availableApis.length === 0) {
+                await loadAvailableApis();
+            }
+            
+            // 获取角色描述和性格信息
+            const characterDesc = currentCharacter.description || '一个神秘的角色';
+            const characterName = currentCharacter.name || '未命名角色';
+            const personalityPrompt = currentCharacter.personalityPrompt || currentCharacter.personality || '';
+            
+            // 构建系统提示词
+            const systemPrompt = `你是一个专业的声音设计专家。根据角色的描述信息，生成适合AI语音生成的详细声音提示词。
+
+提示词应包括：
+1. 基本音色：性别、年龄感、音高（高低音）
+2. 音色特质：清澈/沙哑、温柔/低沉、明亮/磁性
+3. 语调语气：平稳/起伏、温和/冷峻、慰藉/威严
+4. 语速节奏：快/中/慢、流畅/停顿、节奏感
+5. 口音特点：普通话/方言/口音、特殊发音习惯
+6. 情感表达：感情丰富/克制、热情/冷静
+
+**重要：请用中文输出**，用中文逗号分隔的关键词格式，注重声音细节描述。不要包含“请生成”、“描述”等指令性语言，直接输出特征关键词。`;
+            
+            // 构建用户提示词
+            let materialPrompt = `角色名称：${characterName}
+
+角色描述：
+${characterDesc}`;
+            
+            if (personalityPrompt) {
+                materialPrompt += `
+
+性格特征：
+${personalityPrompt}`;
+            }
+            
+            materialPrompt += `
+
+请为这个角色生成详细的声音提示词，用于后续的AI语音生成。`;
+            
+            // 打开生成弹窗
+            const modal = document.getElementById('materialGenerateModal');
+            if (modal) {
+                modal.style.display = 'flex';
+                
+                // 加载API配置（传入 materialType）
+                await loadApiOptions('voice_prompt');
+                
+                // 填充提示词
+                document.getElementById('systemPromptInput').value = systemPrompt;
+                document.getElementById('materialPromptInput').value = materialPrompt;
+                document.getElementById('temperatureSlider').value = 0.7;
+                document.getElementById('tempValueDisplay').textContent = '0.7';
             }
         }
         

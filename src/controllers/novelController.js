@@ -697,9 +697,9 @@ exports.getCharacters = async (req, res) => {
   }
 };
 
-// ==================== 场景设计相关API ====================
+// ==================== 地点管理相关API ====================
 
-// 执行场景设计
+// 执行地点提取与设计
 exports.designScene = async (req, res) => {
   try {
     const { scenes, apiId } = req.body;
@@ -789,9 +789,9 @@ exports.updateScenePrompts = async (req, res) => {
   }
 };
 
-// ==================== 分镰头设计相关API ====================
+// ==================== 分镜头设计相关API ====================
 
-// 保存分镰头数据
+// 保存分镜头数据
 exports.saveStoryboard = async (req, res) => {
   try {
     const { storyboards } = req.body;
@@ -802,7 +802,7 @@ exports.saveStoryboard = async (req, res) => {
       return res.status(404).json({ message: 'Novel not found' });
     }
     
-    // 更新分镰头数据
+    // 更新分镜头数据
     const analysis = novel.analysis || {};
     analysis.storyboards = storyboards;
     analysis.storyboardDesignCompleted = true;
@@ -816,17 +816,17 @@ exports.saveStoryboard = async (req, res) => {
     
     res.json({
       success: true,
-      message: '分镰头数据已保存',
+      message: '分镜头数据已保存',
       storyboards: updatedNovel.analysis.storyboards
     });
     
   } catch (error) {
-    console.error('❌ 保存分镰头失败:', error.message);
+    console.error('❌ 保存分镜头失败:', error.message);
     res.status(500).json({ message: error.message });
   }
 };
 
-// 获取分镰头数据
+// 获取分镜头数据
 exports.getStoryboards = async (req, res) => {
   try {
     const novelId = req.params.id;
@@ -840,7 +840,7 @@ exports.getStoryboards = async (req, res) => {
     res.json({ storyboards });
     
   } catch (error) {
-    console.error('❌ 获取分镰头失败:', error.message);
+    console.error('❌ 获取分镜头失败:', error.message);
     res.status(500).json({ message: error.message });
   }
 };

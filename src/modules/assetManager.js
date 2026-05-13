@@ -574,6 +574,129 @@ class AssetManager {
       throw new Error(`Failed to generate scene images: ${error.message}`);
     }
   }
+
+  // ====================  服装图像生成 ====================
+
+  /**
+   * 生成服装图像
+   * @param {string} costumeId - 服装ID
+   * @param {string} costumePrompt - 服装提示词
+   * @param {string} costumeName - 服装名称
+   * @param {string} characterName - 角色名称
+   * @returns {Object} 生成的服装图像记录
+   */
+  async generateCostumeImage(costumeId, costumePrompt, costumeName = '', characterName = '') {
+    try {
+      const AIService = require('../utils/aiService');
+      const fs = require('fs');
+      const path = require('path');
+      
+      console.log('🎨 AssetManager: 开始生成服装图像', { costumeId, costumePrompt });
+      
+      // 构建完整的提示词
+      const fullPrompt = `${costumePrompt}, detailed costume design, high quality, 2D animation style, clothing reference sheet`;
+      
+      // 调用AI服务生成图片
+      const imageBuffer = await AIService.generateImageFromPrompt(fullPrompt, {
+        size: '1024x1024',
+        temperature: 0.7
+      });
+      
+      console.log('✅ AI服务生成图像成功');
+      
+      // 保存图片到服务器
+      const uploadDir = path.join(__dirname, '..', '..', 'public', 'uploads', 'costumes');
+      
+      // 确保目录存在
+      if (!fs.existsSync(uploadDir)) {
+        fs.mkdirSync(uploadDir, { recursive: true });
+      }
+      
+      // 生成唯一的文件名
+      const timestamp = Date.now();
+      const fileName = `costume_${costumeId}_${timestamp}.png`;
+      const filePath = path.join(uploadDir, fileName);
+      
+      // 保存图片
+      fs.writeFileSync(filePath, imageBuffer);
+      console.log('💾 图片已保存到:', filePath);
+      
+      // 使用相对路径存储
+      const imagePath = `/uploads/costumes/${fileName}`;
+      
+      // 保存到数据库（创建 costume_images 记录）
+      const imageRecord = {
+        id: `costume_img_${timestamp}`,
+        costume_id: costumeId,
+        image_path: imagePath,
+        prompt: costumePrompt,
+        created_at: new Date().toISOString()
+      };
+      
+      // 这里假设有一个 costume_images 表，如果没有就直接返回
+      const CostumeImageDAO = require('../dao/AssetDAO');
+      try {
+        // 尝试保存到数据库，如果表不存在就跳过
+        await CostumeImageDAO.saveCostumeImage(imageRecord);
+        console.log('✅ 图像记录已保存到数据库');
+      } catch (dbError) {
+        console.warn('⚠️ 无法保存到数据库，但图片已生成:', dbError.message);
+      }
+      
+      return imageRecord;
+    } catch (error) {
+      console.error('❌ 生成服装图像失败:', error);
+      throw new Error(`Failed to generate costume image: ${error.message}`);
+    }
+  }
+
+  /**
+   * 获取服装的所有图像
+   * @param {string} costumeId - 服装ID
+   * @returns {Array} 服装图像列表
+   */
+  async getCostumeImages(costumeId) {
+    try {
+      const CostumeImageDAO = require('../dao/AssetDAO');
+      const images = await CostumeImageDAO.getCostumeImages(costumeId);
+      return images || [];
+    } catch (error) {
+      console.warn('⚠️ 获取服装图像失败:', error.message);
+      return [];
+    }
+  }
+
+  /**
+   * 删除服装图像
+   * @param {string} costumeId - 服装ID
+   * @param {string} imageId - 图像ID
+   */
+  async deleteCostumeImage(costumeId, imageId) {
+    try {
+      const fs = require('fs');
+      const path = require('path');
+      const CostumeImageDAO = require('../dao/AssetDAO');
+      
+      // 获取图像记录
+      const image = await CostumeImageDAO.getCostumeImageById(imageId);
+      
+      if (image && image.image_path) {
+        // 删除文件
+        const filePath = path.join(__dirname, '..', '..', 'public', image.image_path);
+        if (fs.existsSync(filePath)) {
+          fs.unlinkSync(filePath);
+          console.log('🗑️ 已删除文件:', filePath);
+        }
+      }
+      
+      // 从数据库删除记录
+      await CostumeImageDAO.deleteCostumeImage(imageId);
+      console.log('✅ 服装图像已删除');
+    } catch (error) {
+      console.error('❌ 删除服装图像失败:', error);
+      throw new Error(`Failed to delete costume image: ${error.message}`);
+    }
+  }
 }
 
 module.exports = AssetManager;

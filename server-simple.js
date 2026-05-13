@@ -13,6 +13,7 @@ if (!fs.existsSync(dataDir)) {
 // 引入数据库DAO
 const { NovelDAO, AssetDAO, EpisodeDAO, SceneDAO, IntermediateProductDAO } = require('./src/db/dao');
 const { ApiConfigDAO } = require('./src/db/apiConfig');
+const EpisodeAssetDAO = require('./src/db/dao/EpisodeAssetDAO');
 const db = require('./src/db/sqlite');  // ✨ 添加数据库连接引用
 const ApiSelector = require('./src/modules/apiSelector');
 const AdapterFactory = require('./src/utils/adapters/AdapterFactory');
@@ -31,6 +32,33 @@ try {
   console.log(`✅ 改编策略表已初始化`);
 } catch (e) {
   console.log(`⚠️ 改编策略表可能已存在或初始化失败: ${e.message}`);
+}
+
+// 初始化剧集素材关联表
+const episodeAssetsMigration = require('./src/db/migrations/003_episode_assets_table');
+try {
+  episodeAssetsMigration.up();
+  console.log(`✅ 剧集素材关联表已初始化`);
+} catch (e) {
+  console.log(`⚠️ 剧集素材关联表可能已存在或初始化失败: ${e.message}`);
+}
+
+// 移除episodes表中的旧素材字段
+const removeEpisodeColumnsMigration = require('./src/db/migrations/004_remove_episode_asset_columns');
+try {
+  removeEpisodeColumnsMigration.up();
+  console.log(`✅ episodes表旧素材字段已移除`);
+} catch (e) {
+  console.log(`⚠️ episodes表字段可能已移除或操作失败: ${e.message}`);
+}
+
+// 重建episode_assets表，移除asset_id外键约束
+const rebuildEpisodeAssetsMigration = require('./src/db/migrations/005_rebuild_episode_assets_no_fk');
+try {
+  rebuildEpisodeAssetsMigration.up();
+  console.log(`✅ episode_assets表已重建（移除外键约束）`);
+} catch (e) {
+  console.log(`⚠️ episode_assets表可能已重建或操作失败: ${e.message}`);
 }
 
 // 引入工作流管理器
@@ -621,7 +649,7 @@ app.post('/api/adapters/call-ai-service', async (req, res) => {
   
   try {
     console.log('\n========== AI 服务调用 =========');
-    const { modelType, apiType, content, systemPrompt, temperature, max_tokens, apiConfigId } = req.body;
+    const { modelType, apiType, content, systemPrompt, temperature, max_tokens, apiConfigId, seed } = req.body;
     
     // 验证必填参数
     if (!content) {
@@ -636,6 +664,9 @@ app.post('/api/adapters/call-ai-service', async (req, res) => {
     console.log('  API类型:', apiType || 'text2text');
     console.log('  温度:', temperature || 0.7);
     console.log('  最大Token:', max_tokens || 2000);
+    if (seed !== undefined) {
+      console.log('  随机种子:', seed);
+    }
     
     // 获取配置
     const { ApiConfigDAO } = require('./src/db/apiConfig');
@@ -703,7 +734,8 @@ app.post('/api/adapters/call-ai-service', async (req, res) => {
         result = await AIService.generateImageFromPrompt(content, {
           configId: config.id,
           systemPrompt: systemPrompt,
-          temperature: temperature || 0.7
+          temperature: temperature || 0.7,
+          seed: seed  // 传递随机种子
         });
         break;
         
@@ -1134,31 +1166,171 @@ app.delete('/api/characters/:characterId/voice-samples/:sampleId', (req, res) =>
   }
 });
 
+// ========== 服装图像 API ==========
+
+// 保存服装生成的图像
+app.post('/api/costumes/:costumeId/images', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    const { costumeId } = req.params;
+    const { image_path, prompt, seed, api_config_id } = req.body;
+    
+    if (!image_path) {
+      return res.status(400).json({
+        success: false,
+        message: '图像路径不能为空'
+      });
+    }
+    
+    const id = Date.now().toString();
+    
+    const stmt = db.prepare(`
+      INSERT INTO costume_images (
+        id, costume_id, image_path, prompt, seed, api_config_id, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+    `);
+    
+    stmt.run(id, costumeId, image_path, prompt, seed, api_config_id);
+    
+    console.log('✅ 服装图像已保存, ID:', id);
+    
+    res.json({
+      success: true,
+      data: {
+        id,
+        costume_id: costumeId,
+        image_path,
+        prompt,
+        seed,
+        api_config_id
+      }
+    });
+    
+  } catch (error) {
+    console.error('❌ 保存服装图像失败:', error.message);
+    res.status(500).json({ 
+      success: false, 
+      message: '保存服装图像失败: ' + error.message 
+    });
+  }
+});
+
+// 获取服装的所有图像历史
+app.get('/api/costumes/:costumeId/images', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    const { costumeId } = req.params;
+    
+    const stmt = db.prepare(`
+      SELECT * FROM costume_images 
+      WHERE costume_id = ? 
+      ORDER BY created_at DESC
+    `);
+    
+    const images = stmt.all(costumeId);
+    
+    res.json({
+      success: true,
+      data: images
+    });
+    
+  } catch (error) {
+    console.error('❌ 获取服装图像失败:', error.message);
+    res.status(500).json({ 
+      success: false, 
+      message: '获取服装图像失败: ' + error.message 
+    });
+  }
+});
+
+// 删除服装图像
+app.delete('/api/costumes/:costumeId/images/:imageId', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    const { imageId } = req.params;
+    
+    const stmt = db.prepare(`DELETE FROM costume_images WHERE id = ?`);
+    const result = stmt.run(imageId);
+    
+    if (result.changes > 0) {
+      console.log('✅ 服装图像删除成功, ID:', imageId);
+      res.json({
+        success: true,
+        message: '服装图像删除成功'
+      });
+    } else {
+      res.status(404).json({
+        success: false,
+        message: '未找到指定的服装图像'
+      });
+    }
+    
+  } catch (error) {
+    console.error('❌ 删除服装图像失败:', error.message);
+    res.status(500).json({ 
+      success: false, 
+      message: '删除服装图像失败: ' + error.message 
+    });
+  }
+});
+
 // 更新素材
 app.put('/api/assets/:id', (req, res) => {
   res.set('Content-Type', 'application/json; charset=utf-8');
   
   try {
-    console.log('\n========== 更新素材 =========');
-    console.log('📝 素材ID:', req.params.id);
-    console.log('📝 更新数据:', JSON.stringify(req.body, null, 2));
+    console.log('\n========== [后端] 更新素材流程开始 =========');
+    console.log('[后端] Step 1: 接收请求');
+    console.log('[后端] - 素材ID:', req.params.id);
+    console.log('[后端] - 请求体:', JSON.stringify(req.body, null, 2));
+    console.log('[后端] - Content-Type:', req.headers['content-type']);
     
-    const asset = AssetDAO.update(req.params.id, req.body);  // ✅ 直接使用 req.body
+    console.log('\n[后端] Step 2: 清除 AssetDAO 缓存');
+    const assetDAOPath = require.resolve('./src/db/dao/AssetDAO');
+    console.log('[后端] - AssetDAO 路径:', assetDAOPath);
+    const wasCached = !!require.cache[assetDAOPath];
+    delete require.cache[assetDAOPath];
+    console.log('[后端] - 缓存状态:', wasCached ? '已清除' : '无缓存');
     
+    console.log('\n[后端] Step 3: 重新加载 AssetDAO');
+    const FreshAssetDAO = require('./src/db/dao/AssetDAO');
+    const funcSignature = FreshAssetDAO.update.toString();
+    const hasMap = funcSignature.includes('Map');
+    console.log('[后端] - 是否使用 Map 去重:', hasMap ? '✅ 是' : '❌ 否');
+    if (!hasMap) {
+      console.warn('[后端] ⚠️ 警告: AssetDAO.update 不包含 Map 逻辑！');
+    }
+    
+    console.log('\n[后端] Step 4: 调用 AssetDAO.update');
+    const asset = FreshAssetDAO.update(req.params.id, req.body);
+    
+    console.log('\n[后端] Step 5: 检查返回结果');
     if (asset) {
-      console.log('✅ 素材更新成功');
-      console.log('========== 更新完成 =========\n');
-      res.json(asset);
+      console.log('[后端] - asset.id:', asset.id);
+      console.log('[后端] - asset.name:', asset.name);
+      console.log('[后端] - asset.file_path:', asset.file_path);
+      console.log('[后端] - asset.updated_at:', asset.updated_at);
+      
+      console.log('\n[后端] Step 6: 构建响应');
+      console.log('[后端] - 响应数据:', JSON.stringify({ success: true, asset }, null, 2));
+      
+      console.log('\n[后端] ✅ 更新成功');
+      console.log('========== [后端] 更新素材流程结束 =========\n');
+      res.json({ success: true, asset });  // 添加 success 字段
     } else {
-      console.log('❌ 素材不存在');
-      console.log('========== 更新失败 =========\n');
-      res.status(404).json({ message: 'Asset not found' });
+      console.log('[后端] ❌ 素材不存在');
+      console.log('========== [后端] 更新失败 =========\n');
+      res.status(404).json({ success: false, message: 'Asset not found' });
     }
   } catch (error) {
-    console.error('❌ 更新素材失败:', error.message);
-    console.error('完整错误:', error);
-    console.log('========== 更新失败 =========\n');
-    res.status(400).json({ message: 'Invalid request', error: error.message });
+    console.error('\n========== [后端] 错误 =========');
+    console.error('[后端] 错误信息:', error.message);
+    console.error('[后端] 错误堆栈:', error.stack);
+    console.error('========== [后端] 错误结束 =========\n');
+    res.status(400).json({ success: false, message: 'Invalid request', error: error.message });
   }
 });
 
@@ -1481,7 +1653,7 @@ app.post('/api/generate-prompts', async (req, res) => {
     const AIService = require('./src/utils/aiService');
     
     // 构建系统提示
-    const systemPrompt = `你是一个专业的角色设定专家。你需要为一个角色生成三种类型的详细提示词，用于AI绘画、语音生成和性格刻画。
+    const systemPrompt = `你是一个专业的角色设定专家。你需要为一个角色生成三种类型的详细中文提示词，用于AI绘画、语音生成和性格刻画。
 
 请为以下角色生成三种提示词。返回结果必须是有效的JSON格式，包含三个字段：
 - appearancePrompt: 详细的外貌描述提示词（用于生成肖像）
@@ -1778,6 +1950,569 @@ app.get('/api/novels/:novelId/episodes', (req, res) => {
   }
 });
 
+// 获取剧集列表（通过query参数）
+app.get('/api/episodes', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const novelId = req.query.novelId;
+    
+    if (!novelId) {
+      return res.status(400).json({ 
+        success: false, 
+        message: '缺少必要参数: novelId' 
+      });
+    }
+    
+    const episodes = EpisodeDAO.findByNovelId(novelId);
+    res.json({ 
+      success: true, 
+      episodes: episodes || [] 
+    });
+  } catch (error) {
+    console.error('Error fetching episodes:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Server error', 
+      error: error.message 
+    });
+  }
+});
+
+// AI智能拆分剧集（预览模式，不直接保存）
+app.post('/api/episodes/ai-split-preview', async (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const { novelId, apiConfigId, episodeCount, strategy } = req.body;
+    
+    console.log('\n========== AI拆分剧集（预览） =========');
+    console.log('小说ID:', novelId);
+    console.log('AI配置ID:', apiConfigId);
+    console.log('剧集数量:', episodeCount);
+    console.log('拆分策略:', strategy);
+    
+    // 验证参数
+    if (!novelId || !apiConfigId || !episodeCount) {
+      return res.status(400).json({ 
+        success: false, 
+        message: '缺少必要参数: novelId, apiConfigId, episodeCount' 
+      });
+    }
+    
+    // 获取小说内容
+    const novel = NovelDAO.findById(novelId);
+    if (!novel) {
+      return res.status(404).json({ 
+        success: false, 
+        message: '小说不存在' 
+      });
+    }
+    
+    // 获取API配置
+    const apiConfig = ApiConfigDAO.findById(apiConfigId);
+    if (!apiConfig || !apiConfig.enabled) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'API配置不存在或已禁用' 
+      });
+    }
+    
+    // 检查API配置类型
+    console.log('API配置类型：', apiConfig.apiType);
+    if (apiConfig.apiType !== 'text2text') {
+      return res.status(400).json({ 
+        success: false, 
+        message: `API配置类型必须是 text2text，当前为: ${apiConfig.apiType}` 
+      });
+    }
+    
+    console.log('使用AI模型:', apiConfig.name, '(', apiConfig.modelType, '-', apiConfig.modelName, ')');
+    console.log('小说标题:', novel.title);
+    console.log('小说内容长度:', novel.content?.length || 0, '字符');
+    
+    // 构建AI提示词
+    const strategyDescriptions = {
+      'balanced': '均衡拆分策略：将小说内容平均分配到各剧集，确保每集长度相近。',
+      'plot': '剧情导向策略：根据剧情发展的转折点和章节结构拆分，每集都有相对完整的情节。',
+      'climax': '高潮导向策略：确保每集都有情节高潮，增强戏剧性和观看吸引力。'
+    };
+    
+    const strategyDesc = strategyDescriptions[strategy] || strategyDescriptions.balanced;
+    
+    // 限制小说内容长度
+    const maxContentLength = 6000;
+    let contentToAnalyze = novel.content || '';
+    if (contentToAnalyze.length > maxContentLength) {
+      console.log(`⚠️ 小说内容过长，截取前 ${maxContentLength} 字符进行分析`);
+      contentToAnalyze = contentToAnalyze.substring(0, maxContentLength) + '\n\n（内容已截断，请根据前文推断完整结构）';
+    }
+    
+    const prompt = `请将以下小说内容智能拆分为 ${episodeCount} 个剧集，并为每个剧集提取需要的资产。
+
+【拆分策略】
+${strategyDesc}
+
+【小说内容】
+${contentToAnalyze}
+
+【输出要求】
+请严格按照以下JSON格式输出拆分结果，不要包含任何其他文字说明：
+
+[
+  {
+    "episodeNumber": 1,
+    "title": "剧集标题",
+    "content": "本集的小说内容片段",
+    "summary": "本集内容概要（50-100字）",
+    "cliffhanger": "本集结尾伏笔（可选）",
+    "requiredAssets": {
+      "characters": ["角色名1", "角色名2"],
+      "costumes": ["服装描述1", "服装描述2"],
+      "locations": ["地点名1", "地点名2"]
+    }
+  },
+  ...
+]
+
+注意事项：
+1. 必须输出 ${episodeCount} 个剧集
+2. 每个剧集的title要简明扼要，体现本集核心内容
+3. content要从小说原文中截取，保持剧情连贯
+4. summary要概括本集主要情节和亮点
+5. requiredAssets要列出本集出现的主要角色、服装和地点：
+   - characters: 列出本集出现的主要角色名称
+   - costumes: 列出本集中角色穿着的服装描述（如"李明的黑色西装"、"小红的红色连衣裙"）
+   - locations: 列出本集发生的地点（如"公司会议室"、"咖啡厅"）
+6. 输出必须是合法的JSON格式，不要添加任何代码块标记或说明文字`;
+    
+    console.log('\n发送提示词到AI模型...');
+    console.log('提示词长度:', prompt.length, '字符');
+    
+    // 调用AI API
+    console.log('模型类型:', apiConfig.modelType);
+    const adapter = AdapterFactory.getAdapter(apiConfig.modelType);
+    const config = {
+      vendor: apiConfig.modelType,
+      endpoint: apiConfig.endpoint,
+      apiKey: apiConfig.apiKey,
+      modelName: apiConfig.modelName,
+      secretKey: apiConfig.secretKey
+    };
+    
+    const { FrameworkIntegrator } = require('./src/utils/frameworkIntegrator');
+    const result = await FrameworkIntegrator.executeWithScenario(
+      'text2text',
+      config,
+      { text: prompt },
+      {}
+    );
+    
+    if (!result.success) {
+      console.error('❌ AI调用失败:', result.message);
+      return res.status(500).json({ 
+        success: false, 
+        message: 'AI调用失败: ' + result.message 
+      });
+    }
+    
+    console.log('✅ AI返回结果');
+    
+    // 解析AI返回的JSON
+    let episodes = [];
+    try {
+      const responseText = result.data?.text || result.data?.content || '';
+      console.log('AI返回文本长度:', responseText.length, '字符');
+      
+      let jsonText = responseText;
+      
+      // 提取代码块
+      const codeBlockMatch = responseText.match(/```(?:json)?\s*([\s\S]*?)```/);
+      if (codeBlockMatch) {
+        jsonText = codeBlockMatch[1].trim();
+        console.log('从代码块中提取JSON');
+      }
+      
+      // 提取JSON数组
+      const jsonStartIndex = jsonText.indexOf('[');
+      const jsonEndIndex = jsonText.lastIndexOf(']');
+      if (jsonStartIndex !== -1 && jsonEndIndex !== -1 && jsonEndIndex > jsonStartIndex) {
+        jsonText = jsonText.substring(jsonStartIndex, jsonEndIndex + 1);
+        console.log('提取JSON数组部分');
+      }
+      
+      episodes = JSON.parse(jsonText);
+      
+      if (!Array.isArray(episodes)) {
+        throw new Error('AI返回的不是数组格式');
+      }
+      
+      console.log(`成功解析 ${episodes.length} 个剧集`);
+    } catch (parseError) {
+      console.error('❌ 解析AI返回结果失败:', parseError.message);
+      return res.status(500).json({ 
+        success: false, 
+        message: 'AI返回内容格式错误: ' + parseError.message,
+        rawResponse: result.data?.text || result.data?.content
+      });
+    }
+    
+    console.log('✅ AI拆分完成（预览模式）');
+    console.log('=========== 拆分完成 =========\n');
+    
+    // 返回结果供前端确认
+    res.json({ 
+      success: true, 
+      message: `生成 ${episodes.length} 个剧集，请确认`,
+      episodes: episodes // 返回未保存的剧集数据
+    });
+  } catch (error) {
+    console.error('❌ AI拆分失败:', error.message);
+    console.error('完整错误:', error);
+    console.log('========== 拆分失败 =========\n');
+    
+    res.status(500).json({ 
+      success: false, 
+      message: 'AI拆分失败: ' + error.message 
+    });
+  }
+});
+
+// 批量保存剧集
+app.post('/api/episodes/batch-save', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const { novelId, episodes, conflictAction } = req.body;
+    
+    console.log('\n========== 批量保存剧集 =========');
+    console.log('小说ID:', novelId);
+    console.log('剧集数量:', episodes?.length || 0);
+    console.log('冲突处理方式:', conflictAction);
+    
+    if (!novelId || !episodes || !Array.isArray(episodes)) {
+      return res.status(400).json({ 
+        success: false, 
+        message: '缺少必要参数: novelId, episodes' 
+      });
+    }
+    
+    const savedEpisodes = [];
+    const errors = [];
+    let replacedCount = 0;
+    
+    // 如果是追加模式，需要调整剧集编号
+    let episodesToSave = [...episodes];
+    if (conflictAction === 'append') {
+      // 获取当前最大的剧集编号
+      const existingEpisodes = EpisodeDAO.findByNovelId(novelId);
+      const maxEpisodeNumber = existingEpisodes.reduce((max, ep) => 
+        Math.max(max, ep.episode_number || 0), 0
+      );
+      
+      console.log('当前最大剧集编号:', maxEpisodeNumber);
+      
+      // 调整新剧集的编号
+      episodesToSave = episodes.map((ep, index) => ({
+        ...ep,
+        episodeNumber: maxEpisodeNumber + index + 1
+      }));
+      
+      console.log('追加模式：剧集编号从', maxEpisodeNumber + 1, '开始');
+    } else if (conflictAction === 'replace') {
+      // 替换模式：先删除冲突的剧集
+      const conflictNumbers = episodes.map(ep => ep.episodeNumber);
+      const existingEpisodes = EpisodeDAO.findByNovelId(novelId);
+      
+      existingEpisodes.forEach(ep => {
+        if (conflictNumbers.includes(ep.episode_number)) {
+          try {
+            EpisodeDAO.delete(ep.id);
+            replacedCount++;
+            console.log(`删除冲突剧集: 第 ${ep.episode_number} 集 (ID: ${ep.id})`);
+          } catch (delError) {
+            console.error(`删除剧集 ${ep.episode_number} 失败:`, delError.message);
+          }
+        }
+      });
+      
+      console.log(`替换模式：删除了 ${replacedCount} 个冲突剧集`);
+    }
+    
+    // 保存剧集
+    for (let i = 0; i < episodesToSave.length; i++) {
+      const ep = episodesToSave[i];
+      try {
+        const episodeData = {
+          novelId: novelId,
+          episodeNumber: ep.episodeNumber || (i + 1),
+          title: ep.title || `剧集 ${i + 1}`,
+          content: ep.content || '',
+          summary: ep.summary || '',
+          cliffhanger: ep.cliffhanger || null,
+          status: 'pending',
+          // 保存资产清单
+          main_characters: ep.requiredAssets?.characters || [],
+          main_scenes: ep.requiredAssets?.locations || [],
+          main_costumes: ep.requiredAssets?.costumes || []
+        };
+        
+        const savedEpisode = EpisodeDAO.create(episodeData);
+        savedEpisodes.push(savedEpisode);
+        console.log(`✅ 剧集 ${episodeData.episodeNumber} 已保存:`, episodeData.title);
+        
+        // 记录资产清单
+        if (episodeData.main_characters.length > 0) {
+          console.log(`  - 角色 (${episodeData.main_characters.length}):`, episodeData.main_characters.join(', '));
+        }
+        if (episodeData.main_costumes.length > 0) {
+          console.log(`  - 服装 (${episodeData.main_costumes.length}):`, episodeData.main_costumes.join(', '));
+        }
+        if (episodeData.main_scenes.length > 0) {
+          console.log(`  - 地点 (${episodeData.main_scenes.length}):`, episodeData.main_scenes.join(', '));
+        }
+      } catch (saveError) {
+        console.error(`❌ 保存剧集 ${i + 1} 失败:`, saveError.message);
+        errors.push({ index: i + 1, error: saveError.message });
+      }
+    }
+    
+    console.log('✅ 批量保存完成');
+    console.log(`成功: ${savedEpisodes.length}, 失败: ${errors.length}, 替换: ${replacedCount}`);
+    console.log('========== 保存完成 =========\n');
+    
+    res.json({ 
+      success: true, 
+      message: `成功保存 ${savedEpisodes.length} 个剧集`,
+      saved: savedEpisodes.length,
+      failed: errors.length,
+      replaced: replacedCount,
+      episodes: savedEpisodes,
+      errors: errors
+    });
+  } catch (error) {
+    console.error('❌ 批量保存失败:', error.message);
+    console.log('========== 保存失败 =========\n');
+    
+    res.status(500).json({ 
+      success: false, 
+      message: '保存失败: ' + error.message 
+    });
+  }
+});
+
+// AI智能拆分剧集（原有接口，直接保存）
+app.post('/api/episodes/ai-split', async (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const { novelId, apiConfigId, episodeCount, strategy } = req.body;
+    
+    console.log('\n========== AI拆分剧集 =========');
+    console.log('小说ID:', novelId);
+    console.log('AI配置ID:', apiConfigId);
+    console.log('剧集数量:', episodeCount);
+    console.log('拆分策略:', strategy);
+    
+    // 验证参数
+    if (!novelId || !apiConfigId || !episodeCount) {
+      return res.status(400).json({ 
+        success: false, 
+        message: '缺少必要参数: novelId, apiConfigId, episodeCount' 
+      });
+    }
+    
+    // 获取小说内容
+    const novel = NovelDAO.findById(novelId);
+    if (!novel) {
+      return res.status(404).json({ 
+        success: false, 
+        message: '小说不存在' 
+      });
+    }
+    
+    // 获取API配置
+    const apiConfig = ApiConfigDAO.findById(apiConfigId);
+    if (!apiConfig || !apiConfig.enabled) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'API配置不存在或已禁用' 
+      });
+    }
+    
+    // 检查API配置类型是否为 text2text（使用规范化后的apiType）
+    console.log('API配置类型（规范化）:', apiConfig.apiType);
+    if (apiConfig.apiType !== 'text2text') {
+      return res.status(400).json({ 
+        success: false, 
+        message: `API配置类型必须是 text2text，当前为: ${apiConfig.apiType}` 
+      });
+    }
+    
+    console.log('使用AI模型:', apiConfig.name, '(', apiConfig.modelType, '-', apiConfig.modelName, ')');
+    console.log('小说标题:', novel.title);
+    console.log('小说内容长度:', novel.content?.length || 0, '字符');
+    
+    // 构建AI提示词
+    const strategyDescriptions = {
+      'balanced': '均衡拆分策略：将小说内容平均分配到各剧集，确保每集长度相近。',
+      'plot': '剧情导向策略：根据剧情发展的转折点和章节结构拆分，每集都有相对完整的情节。',
+      'climax': '高潮导向策略：确保每集都有情节高潮，增强戏剧性和观看吸引力。'
+    };
+    
+    const strategyDesc = strategyDescriptions[strategy] || strategyDescriptions.balanced;
+    
+    // 限制小说内容长度（避免超过AI模型限制）
+    const maxContentLength = 6000; // 最多6000字符
+    let contentToAnalyze = novel.content || '';
+    if (contentToAnalyze.length > maxContentLength) {
+      console.log(`⚠️ 小说内容过长，截取前 ${maxContentLength} 字符进行分析`);
+      contentToAnalyze = contentToAnalyze.substring(0, maxContentLength) + '\n\n（内容已截断，请根据前文推断完整结构）';
+    }
+    
+    const prompt = `请将以下小说内容智能拆分为 ${episodeCount} 个剧集。
+
+【拆分策略】
+${strategyDesc}
+
+【小说内容】
+${contentToAnalyze}
+
+【输出要求】
+请严格按照以下JSON格式输出拆分结果，不要包含任何其他文字说明：
+
+[
+  {
+    "episodeNumber": 1,
+    "title": "剧集标题",
+    "content": "本集的小说内容片段",
+    "summary": "本集内容概要（50-100字）",
+    "cliffhanger": "本集结尾伏笔（可选）"
+  },
+  ...
+]
+
+注意事项：
+1. 必须输出 ${episodeCount} 个剧集
+2. 每个剧集的title要简明扼要，体现本集核心内容
+3. content要从小说原文中截取，保持剧情连贯
+4. summary要概括本集主要情节和亮点
+5. 输出必须是合法的JSON格式，不要添加任何代码块标记或说明文字`;
+    
+    console.log('\n发送提示词到AI模型...');
+    console.log('提示词长度:', prompt.length, '字符');
+    
+    // 使用适配器调用AI API（使用规范化后的字段）
+    console.log('模型类型:', apiConfig.modelType);
+    const adapter = AdapterFactory.getAdapter(apiConfig.modelType);
+    const config = {
+      vendor: apiConfig.modelType,
+      endpoint: apiConfig.endpoint,
+      apiKey: apiConfig.apiKey,
+      modelName: apiConfig.modelName,
+      secretKey: apiConfig.secretKey
+    };
+    
+    // 调用text2text场景
+    const { FrameworkIntegrator } = require('./src/utils/frameworkIntegrator');
+    const result = await FrameworkIntegrator.executeWithScenario(
+      'text2text',
+      config,
+      { text: prompt },
+      {}
+    );
+    
+    if (!result.success) {
+      console.error('❌ AI调用失败:', result.message);
+      return res.status(500).json({ 
+        success: false, 
+        message: 'AI调用失败: ' + result.message 
+      });
+    }
+    
+    console.log('✅ AI返回结果');
+    
+    // 解析AI返回的JSON
+    let episodes = [];
+    try {
+      const responseText = result.data?.text || result.data?.content || '';
+      console.log('AI返回文本长度:', responseText.length, '字符');
+      console.log('AI返回文本（前200字符）:', responseText.substring(0, 200));
+      
+      // 尝试提取JSON内容（可能包含在代码块或其他文字中）
+      let jsonText = responseText;
+      
+      // 如果包含代码块标记，提取其中的内容
+      const codeBlockMatch = responseText.match(/```(?:json)?\s*([\s\S]*?)```/);
+      if (codeBlockMatch) {
+        jsonText = codeBlockMatch[1].trim();
+        console.log('从代码块中提取JSON');
+      }
+      
+      // 尝试找到JSON数组的开始和结束
+      const jsonStartIndex = jsonText.indexOf('[');
+      const jsonEndIndex = jsonText.lastIndexOf(']');
+      if (jsonStartIndex !== -1 && jsonEndIndex !== -1 && jsonEndIndex > jsonStartIndex) {
+        jsonText = jsonText.substring(jsonStartIndex, jsonEndIndex + 1);
+        console.log('提取JSON数组部分');
+      }
+      
+      episodes = JSON.parse(jsonText);
+      
+      if (!Array.isArray(episodes)) {
+        throw new Error('AI返回的不是数组格式');
+      }
+      
+      console.log(`成功解析 ${episodes.length} 个剧集`);
+    } catch (parseError) {
+      console.error('❌ 解析AI返回结果失败:', parseError.message);
+      return res.status(500).json({ 
+        success: false, 
+        message: 'AI返回内容格式错误，无法解析为剧集数据: ' + parseError.message,
+        rawResponse: result.data?.text || result.data?.content
+      });
+    }
+    
+    // 验证和保存剧集到数据库
+    const savedEpisodes = [];
+    for (let i = 0; i < episodes.length; i++) {
+      const ep = episodes[i];
+      try {
+        const episodeData = {
+          novelId: novelId,
+          episodeNumber: ep.episodeNumber || (i + 1),
+          title: ep.title || `剧集 ${i + 1}`,
+          content: ep.content || '',
+          summary: ep.summary || '',
+          cliffhanger: ep.cliffhanger || null,
+          status: 'pending'
+        };
+        
+        const savedEpisode = EpisodeDAO.create(episodeData);
+        savedEpisodes.push(savedEpisode);
+        console.log(`✅ 剧集 ${episodeData.episodeNumber} 已保存:`, episodeData.title);
+      } catch (saveError) {
+        console.error(`❌ 保存剧集 ${i + 1} 失败:`, saveError.message);
+      }
+    }
+    
+    console.log('✅ AI拆分剧集完成');
+    console.log(`成功保存 ${savedEpisodes.length}/${episodes.length} 个剧集`);
+    console.log('========== 拆分完成 =========\n');
+    
+    res.json({ 
+      success: true, 
+      message: `成功生成 ${savedEpisodes.length} 个剧集`,
+      episodes: savedEpisodes
+    });
+  } catch (error) {
+    console.error('❌ AI拆分剧集失败:', error.message);
+    console.error('完整错误:', error);
+    console.log('========== 拆分失败 =========\n');
+    
+    res.status(500).json({ 
+      success: false, 
+      message: 'AI拆分剧集失败: ' + error.message 
+    });
+  }
+});
+
 // 删除剧集
 app.delete('/api/episodes/:id', (req, res) => {
   try {
@@ -1814,25 +2549,37 @@ app.get('/api/episodes/:id', (req, res) => {
 app.put('/api/episodes/:id', (req, res) => {
   try {
     res.set('Content-Type', 'application/json; charset=utf-8');
-    const { title, content, status } = req.body;
+    const { title, content, status, main_characters, main_costumes, main_scenes } = req.body;
     
-    // 验证参数
-    if (!title || !content) {
+    // 验证参数：如果是更新资产，不需要title和content
+    const isAssetUpdate = main_characters !== undefined || main_costumes !== undefined || main_scenes !== undefined;
+    
+    if (!isAssetUpdate && (!title || !content)) {
       return res.status(400).json({ success: false, message: '缺少必要参数：title 或 content' });
     }
     
     console.log('\n========== 更新剧集 =========');
     console.log(`剧集ID: ${req.params.id}`);
-    console.log(`标题: ${title}`);
-    console.log(`内容长度: ${content.length} 字`);
-    console.log(`状态: ${status || '草稿'}`);
+    if (title) console.log(`标题: ${title}`);
+    if (content) console.log(`内容长度: ${content.length} 字`);
+    if (status) console.log(`状态: ${status}`);
+    if (main_characters) console.log(`角色: ${JSON.stringify(main_characters)}`);
+    if (main_costumes) console.log(`服装: ${JSON.stringify(main_costumes)}`);
+    if (main_scenes) console.log(`地点: ${JSON.stringify(main_scenes)}`);
+    
+    // 构造更新数据
+    const updateData = {};
+    if (title !== undefined) updateData.title = title;
+    if (content !== undefined) updateData.content = content;
+    if (status !== undefined) updateData.status = status;
+    if (main_characters !== undefined) updateData.main_characters = JSON.stringify(main_characters);
+    if (main_costumes !== undefined) updateData.main_costumes = JSON.stringify(main_costumes);
+    if (main_scenes !== undefined) updateData.main_scenes = JSON.stringify(main_scenes);
+    
+    console.log('📦 更新数据:', JSON.stringify(updateData, null, 2));
     
     // 更新数据库
-    const episode = EpisodeDAO.update(req.params.id, {
-      title: title,
-      content: content,
-      status: status || 'draft'
-    });
+    const episode = EpisodeDAO.update(req.params.id, updateData);
     
     if (episode) {
       console.log('✅ 剧集更新成功');
@@ -1844,6 +2591,778 @@ app.put('/api/episodes/:id', (req, res) => {
     }
   } catch (error) {
     console.error('Error updating episode:', error);
+    res.status(500).json({ success: false, message: 'Server error', error: error.message });
+  }
+});
+
+// AI提取剧集所需资产
+app.post('/api/episodes/extract-assets', async (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    const { episodeId, content, apiConfigId, extractType = 'all' } = req.body;
+    
+    console.log('\n========== AI提取剧集资产 =========');
+    console.log('剧集ID:', episodeId);
+    console.log('内容长度:', content?.length, '字');
+    console.log('API配置ID:', apiConfigId);
+    console.log('提取类型:', extractType);
+    
+    if (!content || !apiConfigId) {
+      return res.status(400).json({
+        success: false,
+        message: '缺少必要参数：content 或 apiConfigId'
+      });
+    }
+    
+    // 1. 获取API配置
+    const apiConfig = ApiConfigDAO.findById(apiConfigId);
+    if (!apiConfig) {
+      return res.status(404).json({
+        success: false,
+        message: 'API配置不存在'
+      });
+    }
+    
+    console.log('使用AI模型:', apiConfig.modelType, '-', apiConfig.modelName);
+    
+    // 2. 根据提取类型构造AI提示词
+    let prompt = '';
+    let jsonFormat = '';
+    let instructions = '';
+    
+    if (extractType === 'all') {
+      jsonFormat = `{
+  "characters": ["角色名1", "角色名2"],
+  "costumes": ["服装描述1", "服装描述2"],
+  "locations": ["地点名1", "地点名2"]
+}`;
+      instructions = `1. characters：提取出场的人物角色名字
+2. costumes：提取角色的服装描述（例如：“李明的黑色西装”）
+3. locations：提取场景地点（例如：“公司会议室”、“咖啡厅”）`;
+    } else if (extractType === 'characters') {
+      jsonFormat = `{
+  "characters": ["角色名1", "角色名2"],
+  "costumes": [],
+  "locations": []
+}`;
+      instructions = `1. characters：提取出场的所有人物角色名字，包括主要角色和次要角色
+2. costumes 和 locations 字段保持为空数组`;
+    } else if (extractType === 'costumes') {
+      jsonFormat = `{
+  "characters": [],
+  "costumes": ["服装描述1", "服装描述2"],
+  "locations": []
+}`;
+      instructions = `1. costumes：提取角色的服装描述，需要包含角色名和服装特征（例如：“李明的黑色西装”、“小红的红色连衣裙”）
+2. characters 和 locations 字段保持为空数组`;
+    } else if (extractType === 'locations') {
+      jsonFormat = `{
+  "characters": [],
+  "costumes": [],
+  "locations": ["地点名1", "地点名2"]
+}`;
+      instructions = `1. locations：提取场景地点，包括室内场景和室外场景（例如：“公司会议室”、“咖啡厅”、“公园”）
+2. characters 和 costumes 字段保持为空数组`;
+    }
+    
+    prompt = `请分析以下剧集内容，提取出需要的资产清单。
+
+【输出要求】
+请以JSON格式返回：
+${jsonFormat}
+
+【注意事项】
+${instructions}
+4. 只返回JSON格式，不要额外的文字说明
+
+【剧集内容】
+${content}
+`;
+
+    // 3. 调用AI适配器
+    const { FrameworkIntegrator } = require('./src/utils/frameworkIntegrator');
+    
+    // 构造config对象
+    const config = {
+      vendor: apiConfig.modelType,
+      modelName: apiConfig.modelName,
+      endpoint: apiConfig.endpoint,
+      apiKey: apiConfig.apiKey,
+      secretKey: apiConfig.secretKey
+    };
+    
+    const result = await FrameworkIntegrator.executeWithScenario(
+      'text2text',
+      config,
+      { text: prompt },
+      {}
+    );
+    
+    if (!result.success) {
+      console.log('❌ AI提取失败:', result.message);
+      return res.status(500).json({
+        success: false,
+        message: 'AI提取失败: ' + result.message
+      });
+    }
+    
+    console.log('🤖 AI返回的原始内容:', result.data);
+    
+    // 4. 解析AI返回的JSON
+    let assets;
+    try {
+      // 获取文本内容
+      const responseText = result.data?.text || result.data?.content || '';
+      console.log('AI返回文本长度:', responseText.length, '字符');
+      
+      // 尝试直接解析
+      let jsonText = responseText;
+      
+      // 提取代码块
+      const codeBlockMatch = responseText.match(/```(?:json)?\s*([\s\S]*?)```/);
+      if (codeBlockMatch) {
+        jsonText = codeBlockMatch[1].trim();
+        console.log('从代码块中提取JSON');
+      }
+      
+      // 提取JSON对象
+      const jsonMatch = jsonText.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        jsonText = jsonMatch[0];
+        console.log('提取JSON对象部分');
+      }
+      
+      assets = JSON.parse(jsonText);
+      
+      // 验证结构
+      if (!assets.characters && !assets.costumes && !assets.locations) {
+        throw new Error('无法解析AI返回的JSON结构');
+      }
+    } catch (parseError) {
+      console.error('❌ JSON解析错误:', parseError);
+      return res.status(500).json({
+        success: false,
+        message: 'AI返回的格式不正确，无法解析: ' + parseError.message,
+        rawOutput: result.data?.text || result.data?.content || ''
+      });
+    }
+    
+    // 5. 验证和规范化数据
+    const extractedAssets = {
+      characters: Array.isArray(assets.characters) ? assets.characters : [],
+      costumes: Array.isArray(assets.costumes) ? assets.costumes : [],
+      locations: Array.isArray(assets.locations) ? assets.locations : []
+    };
+    
+    console.log('\n✅ 提取成功！');
+    if (extractType === 'all' || extractType === 'characters') {
+      console.log(`  - 角色 (${extractedAssets.characters.length}):`, extractedAssets.characters.join(', '));
+    }
+    if (extractType === 'all' || extractType === 'costumes') {
+      console.log(`  - 服装 (${extractedAssets.costumes.length}):`, extractedAssets.costumes.join(', '));
+    }
+    if (extractType === 'all' || extractType === 'locations') {
+      console.log(`  - 地点 (${extractedAssets.locations.length}):`, extractedAssets.locations.join(', '));
+    }
+    console.log('========== 提取完成 =========\n');
+    
+    res.json({
+      success: true,
+      data: extractedAssets
+    });
+    
+  } catch (error) {
+    console.error('❌ AI提取异常:', error);
+    res.status(500).json({
+      success: false,
+      message: 'AI提取过程出错: ' + error.message
+    });
+  }
+});
+
+// 通用AI文本处理接口
+app.post('/api/ai/text2text', async (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    const { apiConfigId, prompt } = req.body;
+    
+    console.log('\n========== AI文本处理 =========');
+    console.log('API配置ID:', apiConfigId);
+    console.log('提示词长度:', prompt?.length, '字');
+    
+    if (!apiConfigId || !prompt) {
+      return res.status(400).json({
+        success: false,
+        message: '缺少必要参数：apiConfigId 或 prompt'
+      });
+    }
+    
+    // 1. 获取API配置
+    const apiConfig = ApiConfigDAO.findById(apiConfigId);
+    if (!apiConfig) {
+      return res.status(404).json({
+        success: false,
+        message: 'API配置不存在'
+      });
+    }
+    
+    console.log('使用AI模型:', apiConfig.modelType, '-', apiConfig.modelName);
+    
+    // 2. 调用AI适配器
+    const { FrameworkIntegrator } = require('./src/utils/frameworkIntegrator');
+    
+    const config = {
+      vendor: apiConfig.modelType,
+      modelName: apiConfig.modelName,
+      endpoint: apiConfig.endpoint,
+      apiKey: apiConfig.apiKey,
+      secretKey: apiConfig.secretKey
+    };
+    
+    const result = await FrameworkIntegrator.executeWithScenario(
+      'text2text',
+      config,
+      { text: prompt },
+      {}
+    );
+    
+    if (!result.success) {
+      console.log('❌ AI调用失败:', result.message);
+      return res.status(500).json({
+        success: false,
+        message: 'AI调用失败: ' + result.message
+      });
+    }
+    
+    const responseText = result.data?.text || result.data?.content || '';
+    console.log('🤖 AI返回内容长度:', responseText.length, '字符');
+    console.log('✅ 处理成功');
+    console.log('========== 处理完成 =========\n');
+    
+    res.json({
+      success: true,
+      data: {
+        text: responseText
+      }
+    });
+    
+  } catch (error) {
+    console.error('❌ AI处理异常:', error);
+    res.status(500).json({
+      success: false,
+      message: 'AI处理过程出错: ' + error.message
+    });
+  }
+});
+
+// AI拆分镜头
+app.post('/api/episodes/split-scenes', async (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  
+  try {
+    const { episodeId, content, apiConfigId } = req.body;
+    
+    console.log('\n========== AI拆分镜头 =========');
+    console.log('剧集ID:', episodeId);
+    console.log('内容长度:', content?.length, '字');
+    console.log('API配置ID:', apiConfigId);
+    
+    if (!content || !apiConfigId) {
+      return res.status(400).json({
+        success: false,
+        message: '缺少必要参数：content 或 apiConfigId'
+      });
+    }
+    
+    // 1. 获取API配置
+    const apiConfig = ApiConfigDAO.findById(apiConfigId);
+    if (!apiConfig) {
+      return res.status(404).json({
+        success: false,
+        message: 'API配置不存在'
+      });
+    }
+    
+    console.log('使用AI模型:', apiConfig.modelType, '-', apiConfig.modelName);
+    
+    // 2. 构造AI提示词（分镜头脚本格式）
+    const prompt = `请将以下剧集内容拆分为详细的分镜头脚本（Storyboard）。
+
+【输出要求】
+请以JSON格式返回，包含以下结构：
+{
+  "totalDuration": 180,  // 总时长（秒）
+  "scenes": [
+    {
+      "sceneNumber": 1,  // 镜头号
+      "description": "清晨，阳光照进房间，林风睡在床上",  // 画面描述（视觉化场景）
+      "dialogue": "林风：“新的一天开始了。”",  // 台词/对白（可选）
+      "duration": 5,  // 镜头时长（秒）
+      "cameraMovement": "推",  // 镜头运动：推/拉/摇/固定
+      "soundEffect": "鸟叫声",  // 音效提示（可选）
+      "character": "林风",  // 角色名称（可选）
+      "costume": "睡衣",  // 服装描述（可选）
+      "location": "林风的卧室",  // 地点名称（可选）
+      "continuationOf": null  // 接续镜头号（可选，如果本镜头是接续之前某个镜头的，填写那个镜头号）
+    }
+  ]
+}
+
+【注意事项】
+1. **镜头号**：按顺序编号1,2,3...
+2. **画面描述**：详细描述画面内容，包括场景、人物、动作、表情等，让画师能直接根据描述绘制
+3. **台词/对白**：提取角色的台词，格式为“角色名：「对白内容」”
+4. **时长**：根据内容重要性和节奏合理分配，一般3-10秒，重要镜头可以更长
+5. **镜头运动**：根据场景需要选择：
+   - 推：从远处推近，强调细节
+   - 拉：从近处拉远，展示环境
+   - 摇：水平摇动，跟随移动物体
+   - 固定：静止镜头，拍摄对话或静态场景
+6. **音效提示**：列出关键的环境声、动作声（如“脚步声”“爆炸声”“背景音乐”）
+7. **角色/服装/地点**：提取当前镜头的主要角色、服装和地点，方便后续关联素材
+8. **镜头数量**：根据内容长度合理拆分，一般每500字拆分为8-15个镜头
+9. **节奏控制**：删除冗余镜头，增加细节镜头（关键动作、情绪特写）
+10. **接续关系**（重要）：
+    - 如果某个镜头是接续之前某个镜头的（比如同一人物再次出现、同一场景的后续镜头），就在 continuationOf 中填写那个镜头的镜头号
+    - 例如：A说话（镜头#3）→ B回应（镜头#4）→ A再说话（镜头#5，设置 continuationOf: 3）
+    - 如果是全新的场景或人物首次出场，则 continuationOf 设置为 null
+11. **只返回JSON格式**，不要额外的文字说明
+
+【剧集内容】
+${content}
+`;
+
+    // 3. 调用AI适配器
+    const { FrameworkIntegrator } = require('./src/utils/frameworkIntegrator');
+    
+    const config = {
+      vendor: apiConfig.modelType,
+      modelName: apiConfig.modelName,
+      endpoint: apiConfig.endpoint,
+      apiKey: apiConfig.apiKey,
+      secretKey: apiConfig.secretKey
+    };
+    
+    const result = await FrameworkIntegrator.executeWithScenario(
+      'text2text',
+      config,
+      { text: prompt },
+      {}
+    );
+    
+    if (!result.success) {
+      console.log('❌ AI拆分失败:', result.message);
+      return res.status(500).json({
+        success: false,
+        message: 'AI拆分失败: ' + result.message
+      });
+    }
+    
+    console.log('🤖 AI返回的原始内容长度:', result.data?.text?.length || 0, '字符');
+    
+    // 4. 解析AI返回的JSON
+    let storyboard;
+    let jsonText = '';  // 在外层声明，便于错误处理时访问
+    try {
+      const responseText = result.data?.text || result.data?.content || '';
+      jsonText = responseText;
+      
+      console.log('🔍 AI返回的原始文本（前500字符）:', responseText.substring(0, 500));
+      console.log('📏 AI返回文本总长度:', responseText.length, '字符');
+      
+      // 提取代码块
+      const codeBlockMatch = responseText.match(/```(?:json)?\s*([\s\S]*?)```/);
+      if (codeBlockMatch) {
+        jsonText = codeBlockMatch[1].trim();
+        console.log('📝 从代码块中提取JSON');
+      }
+      
+      // 提取JSON对象（更强大的匹配）
+      const jsonMatch = jsonText.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        jsonText = jsonMatch[0];
+      }
+      
+      // 强化的JSON清理函数
+      function cleanJSON(text) {
+        let cleaned = text
+          // 移除注释
+          .replace(/\/\/.*$/gm, '')
+          .replace(/\/\*[\s\S]*?\*\//g, '')
+          // 替换所有 \n 为空格（这些是字面量的反斜杠n，不是换行符）
+          .replace(/\\n/g, ' ')
+          // 替换所有 \r 和 \t
+          .replace(/\\r/g, '')
+          .replace(/\\t/g, ' ')
+          // 移除尾随逗号
+          .replace(/,\s*([}\]])/g, '$1')
+          // 修复对象之间缺少逗号
+          .replace(/}\s*{/g, '},{')
+          .trim();
+        
+        // 检查并修复缺失的闭合括号
+        const openBraces = (cleaned.match(/{/g) || []).length;
+        const closeBraces = (cleaned.match(/}/g) || []).length;
+        const openBrackets = (cleaned.match(/\[/g) || []).length;
+        const closeBrackets = (cleaned.match(/\]/g) || []).length;
+        
+        console.log('📊 括号统计:', { openBraces, closeBraces, openBrackets, closeBrackets });
+        
+        // 补充缺失的闭合括号
+        if (closeBrackets < openBrackets) {
+          cleaned += '\n  ]'.repeat(openBrackets - closeBrackets);
+          console.log('🔧 补充了', openBrackets - closeBrackets, '个 ]');
+        }
+        if (closeBraces < openBraces) {
+          cleaned += '\n}'.repeat(openBraces - closeBraces);
+          console.log('🔧 补充了', openBraces - closeBraces, '个 }');
+        }
+        
+        return cleaned;
+      }
+      
+      jsonText = cleanJSON(jsonText);
+      
+      console.log('🧽 清理后的JSON（前500字符）:', jsonText.substring(0, 500));
+      console.log('🧽 清理后的JSON（后500字符）:', jsonText.substring(Math.max(0, jsonText.length - 500)));
+      
+      storyboard = JSON.parse(jsonText);
+      
+      // 验证结构
+      if (!storyboard.scenes || !Array.isArray(storyboard.scenes)) {
+        throw new Error('无效的分镜头格式：缺少 scenes 数组');
+      }
+      
+      console.log('✅ JSON解析成功，镜头数量:', storyboard.scenes.length);
+    } catch (parseError) {
+      console.error('❌ JSON解析错误:', parseError);
+      console.error('错误位置:', parseError.message);
+      
+      // 输出错误附近的内容
+      const errorMatch = parseError.message.match(/position (\d+)/);
+      if (errorMatch && jsonText) {
+        const position = parseInt(errorMatch[1]);
+        const start = Math.max(0, position - 200);
+        const end = Math.min(jsonText.length, position + 200);
+        console.error('\n错误位置附近的内容（前后200字符）:');
+        console.error(jsonText.substring(start, end));
+        console.error('错误位置标记:', ' '.repeat(Math.min(200, position - start)) + '^ 这里');
+      }
+      
+      return res.status(500).json({
+        success: false,
+        message: 'AI返回的格式不正确，无法解析: ' + parseError.message,
+        rawOutput: result.data?.text || result.data?.content || ''
+      });
+    }
+    
+    // 5. 验证和规范化数据
+    const validatedStoryboard = {
+      totalDuration: storyboard.totalDuration || 0,
+      scenes: storyboard.scenes.map((scene, index) => ({
+        sceneNumber: scene.sceneNumber || (index + 1),
+        description: scene.description || '',
+        dialogue: scene.dialogue || '',
+        duration: scene.duration || 5,
+        cameraMovement: scene.cameraMovement || '固定',
+        soundEffect: scene.soundEffect || '',
+        character: scene.character || '',
+        costume: scene.costume || '',
+        location: scene.location || '',
+        continuationOf: scene.continuationOf || null
+      }))
+    };
+    
+    // 计算总时长（如果AI没有提供）
+    if (!validatedStoryboard.totalDuration) {
+      validatedStoryboard.totalDuration = validatedStoryboard.scenes.reduce(
+        (sum, scene) => sum + (scene.duration || 0), 0
+      );
+    }
+    
+    console.log('\n✅ 拆分成功！');
+    console.log(`  - 总镜头数: ${validatedStoryboard.scenes.length}`);
+    console.log(`  - 总时长: ${validatedStoryboard.totalDuration} 秒`);
+    console.log('========== 拆分完成 =========\n');
+    
+    res.json({
+      success: true,
+      data: validatedStoryboard
+    });
+    
+  } catch (error) {
+    console.error('❌ AI拆分异常:', error);
+    res.status(500).json({
+      success: false,
+      message: 'AI拆分过程出错: ' + error.message
+    });
+  }
+});
+
+// 批量创建镜头
+app.post('/api/scenes/batch', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const { scenes } = req.body;
+    
+    if (!Array.isArray(scenes) || scenes.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: '缺少镜头数据或格式不正确'
+      });
+    }
+    
+    console.log(`\n========== 批量创建镜头 ==========`);
+    console.log(`📊 镜头数量: ${scenes.length}`);
+    console.log('📝 第一个镜头数据:', JSON.stringify(scenes[0], null, 2));
+    
+    // 验证 episode_id 是否存在
+    const episodeId = scenes[0]?.episode_id;
+    if (episodeId) {
+      const episode = EpisodeDAO.findById(episodeId);
+      if (!episode) {
+        console.error(`❌ 错误: episode_id ${episodeId} 不存在于数据库中`);
+        return res.status(400).json({
+          success: false,
+          message: `剧集 ID ${episodeId} 不存在，无法创建镜头`
+        });
+      }
+      console.log(`✅ 验证通过: 剧集 "${episode.title}" (ID: ${episodeId}) 存在`);
+    }
+    
+    const results = [];
+    for (let i = 0; i < scenes.length; i++) {
+      const sceneData = scenes[i];
+      try {
+        const scene = SceneDAO.create(sceneData);
+        results.push(scene);
+        console.log(`  ✓ 镜头 ${i + 1}/${scenes.length} 创建成功, ID: ${scene.id}`);
+      } catch (createError) {
+        console.error(`  ✗ 镜头 ${i + 1}/${scenes.length} 创建失败:`, createError.message);
+        throw createError;
+      }
+    }
+    
+    console.log(`✅ 批量创建完成，共 ${results.length} 个镜头`);
+    console.log(`========================================\n`);
+    
+    res.json({
+      success: true,
+      message: `成功创建 ${results.length} 个镜头`,
+      data: results
+    });
+  } catch (error) {
+    console.error('❌ 批量创建镜头错误:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Server error',
+      error: error.message
+    });
+  }
+});
+
+// ==================== 镜头管理相关API ====================
+
+// 获取镜头列表
+app.get('/api/scenes', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const { episodeId } = req.query;
+    
+    let scenes;
+    if (episodeId) {
+      scenes = SceneDAO.findByEpisodeId(episodeId);
+    } else {
+      scenes = SceneDAO.findAll();
+    }
+    
+    res.json({ success: true, scenes: scenes || [] });
+  } catch (error) {
+    console.error('Error fetching scenes:', error);
+    res.status(500).json({ success: false, message: 'Server error', error: error.message });
+  }
+});
+
+// 获取单个镜头
+app.get('/api/scenes/:id', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const scene = SceneDAO.findById(req.params.id);
+    if (scene) {
+      res.json({ success: true, data: scene });
+    } else {
+      res.status(404).json({ success: false, message: '镜头不存在' });
+    }
+  } catch (error) {
+    console.error('Error fetching scene:', error);
+    res.status(500).json({ success: false, message: 'Server error', error: error.message });
+  }
+});
+
+// 创建镜头
+app.post('/api/scenes', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const scene = SceneDAO.create(req.body);
+    res.json({ success: true, message: '镜头已创建', data: scene });
+  } catch (error) {
+    console.error('Error creating scene:', error);
+    res.status(500).json({ success: false, message: 'Server error', error: error.message });
+  }
+});
+
+// 更新镜头
+app.put('/api/scenes/:id', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const scene = SceneDAO.update(req.params.id, req.body);
+    if (scene) {
+      res.json({ success: true, message: '镜头已更新', data: scene });
+    } else {
+      res.status(404).json({ success: false, message: '镜头不存在' });
+    }
+  } catch (error) {
+    console.error('Error updating scene:', error);
+    res.status(500).json({ success: false, message: 'Server error', error: error.message });
+  }
+});
+
+// 删除镜头
+app.delete('/api/scenes/:id', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const success = SceneDAO.delete(req.params.id);
+    if (success) {
+      res.json({ success: true, message: '镜头已删除成功' });
+    } else {
+      res.status(404).json({ success: false, message: '镜头不存在' });
+    }
+  } catch (error) {
+    console.error('Error deleting scene:', error);
+    res.status(500).json({ success: false, message: 'Server error', error: error.message });
+  }
+});
+
+// ==================== 剧集素材管理API ====================
+
+// 获取剧集的所有素材
+app.get('/api/episodes/:episodeId/assets', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const { episodeId } = req.params;
+    const { type } = req.query;
+    
+    let assets;
+    if (type) {
+      assets = EpisodeAssetDAO.findByEpisodeIdAndType(episodeId, type);
+    } else {
+      assets = EpisodeAssetDAO.findByEpisodeId(episodeId);
+    }
+    
+    res.json({ success: true, assets: assets || [] });
+  } catch (error) {
+    console.error('Error fetching episode assets:', error);
+    res.status(500).json({ success: false, message: 'Server error', error: error.message });
+  }
+});
+
+// 添加单个素材关联
+app.post('/api/episodes/:episodeId/assets', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const { episodeId } = req.params;
+    const assetData = { ...req.body, episodeId };
+    
+    const asset = EpisodeAssetDAO.create(assetData);
+    res.json({ success: true, message: '素材已关联', data: asset });
+  } catch (error) {
+    console.error('Error creating episode asset:', error);
+    res.status(500).json({ success: false, message: 'Server error', error: error.message });
+  }
+});
+
+// 批量添加素材关联
+app.post('/api/episodes/:episodeId/assets/batch', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const { episodeId } = req.params;
+    const { assets } = req.body;
+    
+    if (!Array.isArray(assets)) {
+      return res.status(400).json({ success: false, message: 'assets必须是数组' });
+    }
+    
+    const result = EpisodeAssetDAO.batchCreate(episodeId, assets);
+    res.json({ success: true, message: `已批量添加${assets.length}个素材`, assets: result });
+  } catch (error) {
+    console.error('Error batch creating episode assets:', error);
+    res.status(500).json({ success: false, message: 'Server error', error: error.message });
+  }
+});
+
+// 替换某类型的所有素材
+app.put('/api/episodes/:episodeId/assets/type/:assetType', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const { episodeId, assetType } = req.params;
+    const { assets } = req.body;
+    
+    if (!Array.isArray(assets)) {
+      return res.status(400).json({ success: false, message: 'assets必须是数组' });
+    }
+    
+    console.log(`\n[EpisodeAssets] 替换剧集 ${episodeId} 的 ${assetType} 素材`);
+    console.log('新素材数量:', assets.length);
+    console.log('新素材数据:', JSON.stringify(assets, null, 2));
+    
+    const result = EpisodeAssetDAO.replaceByType(episodeId, assetType, assets);
+    console.log('✅ 替换成功，返回', result.length, '条素材');
+    
+    res.json({ success: true, message: `已更新${assetType}素材`, assets: result });
+  } catch (error) {
+    console.error('❌ Error replacing episode assets:', error);
+    console.error('错误堆栈:', error.stack);
+    res.status(500).json({ success: false, message: 'Server error', error: error.message });
+  }
+});
+
+// 删除素材关联
+app.delete('/api/episodes/:episodeId/assets/:assetId', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const { assetId } = req.params;
+    
+    const success = EpisodeAssetDAO.delete(assetId);
+    if (success) {
+      res.json({ success: true, message: '素材关联已删除' });
+    } else {
+      res.status(404).json({ success: false, message: '素材关联不存在' });
+    }
+  } catch (error) {
+    console.error('Error deleting episode asset:', error);
+    res.status(500).json({ success: false, message: 'Server error', error: error.message });
+  }
+});
+
+// 删除剧集的所有素材
+app.delete('/api/episodes/:episodeId/assets', (req, res) => {
+  try {
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    const { episodeId } = req.params;
+    const { type } = req.query;
+    
+    let count;
+    if (type) {
+      count = EpisodeAssetDAO.deleteByEpisodeIdAndType(episodeId, type);
+    } else {
+      count = EpisodeAssetDAO.deleteByEpisodeId(episodeId);
+    }
+    
+    res.json({ success: true, message: `已删除${count}个素材关联` });
+  } catch (error) {
+    console.error('Error deleting episode assets:', error);
     res.status(500).json({ success: false, message: 'Server error', error: error.message });
   }
 });

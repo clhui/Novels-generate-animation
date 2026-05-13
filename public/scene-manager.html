@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>镜头管理</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+            height: calc(100vh - 40px);
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 头部 */
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            font-size: 1.8rem;
+            font-weight: 600;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+
+        .btn-back {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+        }
+
+        .btn-back:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        /* 主内容区 - 左右分栏 */
+        .main-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* 左侧镜头列表 */
+        .scene-list-panel {
+            width: 400px;
+            border-right: 1px solid #e0e0e0;
+            display: flex;
+            flex-direction: column;
+            background: #f8f9fa;
+        }
+
+        .scene-list-header {
+            padding: 20px;
+            background: white;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .scene-list-header h2 {
+            font-size: 1.2rem;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .scene-stats {
+            display: flex;
+            gap: 15px;
+            font-size: 0.85rem;
+            color: #666;
+        }
+
+        .scene-list-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+        }
+
+        /* 镜头卡片 */
+        .scene-card {
+            background: white;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .scene-card:hover {
+            border-color: #667eea;
+            transform: translateX(5px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
+        }
+
+        .scene-card.active {
+            border-color: #667eea;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+
+        .scene-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .scene-number {
+            font-weight: 600;
+            color: #667eea;
+            font-size: 1rem;
+        }
+
+        .scene-duration {
+            background: #e3f2fd;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            color: #1976d2;
+        }
+
+        .scene-description {
+            font-size: 0.85rem;
+            color: #555;
+            line-height: 1.5;
+            margin-bottom: 8px;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .scene-meta {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .scene-tag {
+            padding: 3px 8px;
+            border-radius: 8px;
+            font-size: 0.7rem;
+            background: #f0f0f0;
+            color: #666;
+        }
+
+        .scene-tag.continuation {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffc107;
+        }
+
+        /* 右侧详情面板 */
+        .detail-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .detail-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 30px;
+        }
+
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #999;
+        }
+
+        .empty-state-icon {
+            font-size: 4rem;
+            margin-bottom: 20px;
+        }
+
+        /* 镜头详情 */
+        .scene-detail {
+            animation: fadeIn 0.3s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .detail-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .detail-title {
+            flex: 1;
+        }
+
+        .detail-title h2 {
+            font-size: 1.8rem;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .detail-subtitle {
+            font-size: 0.9rem;
+            color: #666;
+        }
+
+        .detail-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn-action {
+            padding: 10px 20px;
+            border: 2px solid #667eea;
+            background: white;
+            color: #667eea;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.3s;
+        }
+
+        .btn-action:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-action.primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-action.primary:hover {
+            background: #5568d3;
+        }
+
+        /* 信息卡片 */
+        .info-card {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .info-card h3 {
+            font-size: 1.1rem;
+            color: #333;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .info-row {
+            display: flex;
+            margin-bottom: 12px;
+            font-size: 0.9rem;
+        }
+
+        .info-label {
+            width: 120px;
+            color: #666;
+            font-weight: 500;
+        }
+
+        .info-value {
+            flex: 1;
+            color: #333;
+        }
+
+        /* 生成结果区域 */
+        .result-section {
+            margin-top: 30px;
+        }
+
+        .result-section h3 {
+            font-size: 1.2rem;
+            color: #333;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .result-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .result-item {
+            background: white;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            overflow: hidden;
+            transition: all 0.3s;
+        }
+
+        .result-item:hover {
+            border-color: #667eea;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
+        }
+
+        .result-preview {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+            background: #f0f0f0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #999;
+            font-size: 3rem;
+        }
+
+        .result-info {
+            padding: 15px;
+        }
+
+        .result-type {
+            font-size: 0.85rem;
+            color: #667eea;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .result-status {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            background: #e8f5e9;
+            color: #2e7d32;
+        }
+
+        .result-status.pending {
+            background: #fff3e0;
+            color: #e65100;
+        }
+
+        /* 滚动条样式 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+
+        /* 加载状态 */
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 头部 -->
+        <div class="header">
+            <h1>🎬 镜头管理</h1>
+            <div class="header-actions">
+                <button class="btn btn-back" onclick="goBack()">← 返回剧集</button>
+            </div>
+        </div>
+
+        <!-- 主内容区 -->
+        <div class="main-content">
+            <!-- 左侧镜头列表 -->
+            <div class="scene-list-panel">
+                <div class="scene-list-header">
+                    <h2>镜头列表</h2>
+                    <div class="scene-stats">
+                        <span>共 <strong id="totalScenes">0</strong> 个镜头</span>
+                        <span>总时长 <strong id="totalDuration">0</strong> 秒</span>
+                    </div>
+                </div>
+                <div class="scene-list-content" id="sceneList">
+                    <div class="loading">加载中...</div>
+                </div>
+            </div>
+
+            <!-- 右侧详情面板 -->
+            <div class="detail-panel">
+                <div class="detail-content" id="detailContent">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">🎬</div>
+                        <div>请从左侧选择一个镜头查看详情</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 获取URL参数
+        const urlParams = new URLSearchParams(window.location.search);
+        const episodeId = urlParams.get('episodeId');
+        const novelId = urlParams.get('novelId');
+
+        let allScenes = [];
+        let selectedSceneId = null;
+
+        // 页面加载时初始化
+        window.addEventListener('DOMContentLoaded', async () => {
+            if (!episodeId) {
+                alert('缺少剧集ID');
+                return;
+            }
+            await loadScenes();
+        });
+
+        // 加载镜头列表
+        async function loadScenes() {
+            try {
+                const response = await fetch(`/api/scenes?episodeId=${episodeId}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    allScenes = data.scenes || [];
+                    renderSceneList();
+                    updateStats();
+                }
+            } catch (error) {
+                console.error('加载镜头失败:', error);
+                document.getElementById('sceneList').innerHTML = '<div class="loading">加载失败</div>';
+            }
+        }
+
+        // 渲染镜头列表
+        function renderSceneList() {
+            const container = document.getElementById('sceneList');
+            
+            if (allScenes.length === 0) {
+                container.innerHTML = '<div class="loading">暂无镜头数据</div>';
+                return;
+            }
+
+            container.innerHTML = allScenes.map(scene => `
+                <div class="scene-card ${selectedSceneId === scene.id ? 'active' : ''}" 
+                     onclick="selectScene('${scene.id}')">
+                    <div class="scene-card-header">
+                        <div class="scene-number">🎬 镜头 #${scene.scene_number}</div>
+                        <div class="scene-duration">${scene.duration || 0} 秒</div>
+                    </div>
+                    <div class="scene-description">${scene.description || '无描述'}</div>
+                    <div class="scene-meta">
+                        ${scene.continuation_of ? `<span class="scene-tag continuation">🔗 接续 #${scene.continuation_of}</span>` : ''}
+                        ${scene.camera_movement ? `<span class="scene-tag">📷 ${scene.camera_movement}</span>` : ''}
+                        ${scene.character_name ? `<span class="scene-tag">👤 ${scene.character_name}</span>` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // 更新统计信息
+        function updateStats() {
+            document.getElementById('totalScenes').textContent = allScenes.length;
+            const totalDuration = allScenes.reduce((sum, scene) => sum + (scene.duration || 0), 0);
+            document.getElementById('totalDuration').textContent = totalDuration;
+        }
+
+        // 选择镜头
+        function selectScene(sceneId) {
+            selectedSceneId = sceneId;
+            renderSceneList();
+            renderSceneDetail();
+        }
+
+        // 渲染镜头详情
+        function renderSceneDetail() {
+            const scene = allScenes.find(s => s.id === selectedSceneId);
+            if (!scene) return;
+
+            const detailContent = document.getElementById('detailContent');
+            
+            detailContent.innerHTML = `
+                <div class="scene-detail">
+                    <!-- 头部 -->
+                    <div class="detail-header">
+                        <div class="detail-title">
+                            <h2>🎬 镜头 #${scene.scene_number}</h2>
+                            <div class="detail-subtitle">时长: ${scene.duration || 0} 秒 | 状态: ${scene.status || 'pending'}</div>
+                        </div>
+                        <div class="detail-actions">
+                            <button class="btn-action" onclick="editScene('${scene.id}')">✏️ 编辑</button>
+                            <button class="btn-action primary" onclick="generateScene('${scene.id}')">🎨 生成</button>
+                        </div>
+                    </div>
+
+                    <!-- 基础信息 -->
+                    <div class="info-card">
+                        <h3>📋 基础信息</h3>
+                        <div class="info-row">
+                            <div class="info-label">画面描述：</div>
+                            <div class="info-value">${scene.description || '无'}</div>
+                        </div>
+                        <div class="info-row">
+                            <div class="info-label">台词/对白：</div>
+                            <div class="info-value">${scene.dialogue_text || '无'}</div>
+                        </div>
+                        <div class="info-row">
+                            <div class="info-label">镜头运动：</div>
+                            <div class="info-value">${scene.camera_movement || '固定'}</div>
+                        </div>
+                        <div class="info-row">
+                            <div class="info-label">音效：</div>
+                            <div class="info-value">${scene.sound_effect || '无'}</div>
+                        </div>
+                        ${scene.continuation_of ? `
+                        <div class="info-row">
+                            <div class="info-label">接续镜头：</div>
+                            <div class="info-value">🔗 镜头 #${scene.continuation_of}</div>
+                        </div>
+                        ` : ''}
+                    </div>
+
+                    <!-- 关联素材 -->
+                    <div class="info-card">
+                        <h3>🎭 关联素材</h3>
+                        <div class="info-row">
+                            <div class="info-label">角色：</div>
+                            <div class="info-value">${scene.character_name || '无'}</div>
+                        </div>
+                        <div class="info-row">
+                            <div class="info-label">服装：</div>
+                            <div class="info-value">${scene.costume_name || '无'}</div>
+                        </div>
+                        <div class="info-row">
+                            <div class="info-label">地点：</div>
+                            <div class="info-value">${scene.location_name || '无'}</div>
+                        </div>
+                    </div>
+
+                    <!-- 生成结果 -->
+                    <div class="result-section">
+                        <h3>🎨 生成结果</h3>
+                        <div class="result-grid" id="resultGrid">
+                            ${renderResults(scene)}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 渲染生成结果
+        function renderResults(scene) {
+            const results = [];
+
+            // 首帧图片
+            if (scene.first_frame_image) {
+                results.push(`
+                    <div class="result-item">
+                        <img src="${scene.first_frame_image}" class="result-preview" alt="首帧">
+                        <div class="result-info">
+                            <div class="result-type">📸 首帧图片</div>
+                            <span class="result-status">已生成</span>
+                        </div>
+                    </div>
+                `);
+            } else {
+                results.push(`
+                    <div class="result-item">
+                        <div class="result-preview">📸</div>
+                        <div class="result-info">
+                            <div class="result-type">📸 首帧图片</div>
+                            <span class="result-status pending">未生成</span>
+                        </div>
+                    </div>
+                `);
+            }
+
+            // 视频片段
+            if (scene.video_clip_path) {
+                results.push(`
+                    <div class="result-item">
+                        <video src="${scene.video_clip_path}" class="result-preview" controls></video>
+                        <div class="result-info">
+                            <div class="result-type">🎥 视频片段</div>
+                            <span class="result-status">已生成</span>
+                        </div>
+                    </div>
+                `);
+            } else {
+                results.push(`
+                    <div class="result-item">
+                        <div class="result-preview">🎥</div>
+                        <div class="result-info">
+                            <div class="result-type">🎥 视频片段</div>
+                            <span class="result-status pending">未生成</span>
+                        </div>
+                    </div>
+                `);
+            }
+
+            // 语音音频
+            if (scene.voice_audio_path) {
+                results.push(`
+                    <div class="result-item">
+                        <audio src="${scene.voice_audio_path}" class="result-preview" controls></audio>
+                        <div class="result-info">
+                            <div class="result-type">🎙️ 语音音频</div>
+                            <span class="result-status">已生成</span>
+                        </div>
+                    </div>
+                `);
+            }
+
+            return results.length > 0 ? results.join('') : '<div class="loading">暂无生成结果</div>';
+        }
+
+        // 编辑镜头
+        function editScene(sceneId) {
+            alert('编辑功能开发中...');
+        }
+
+        // 生成镜头
+        function generateScene(sceneId) {
+            alert('生成功能开发中...');
+        }
+
+        // 返回剧集
+        function goBack() {
+            if (episodeId && novelId) {
+                window.location.href = `episode-detail.html?episodeId=${episodeId}&novelId=${novelId}`;
+            } else {
+                window.history.back();
+            }
+        }
+    </script>
+</body>
+</html>

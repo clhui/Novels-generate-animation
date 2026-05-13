@@ -603,4 +603,69 @@ router.get('/scenes/:sceneId/asset-config', async (req, res) => {
   }
 });
 
+// ====================  服装图像生成 API ====================
+
+/**
+ * 生成服装图像
+ * POST /api/asset-management/costumes/generate
+ */
+router.post('/costumes/generate', async (req, res) => {
+  try {
+    const { costumeId, costumeName, costumePrompt, characterName } = req.body;
+    
+    if (!costumeId || !costumePrompt) {
+      return res.status(400).json({ 
+        success: false, 
+        error: 'Costume ID and prompt are required' 
+      });
+    }
+    
+    console.log('🎨 开始生成服装图像:', { costumeId, costumeName, costumePrompt });
+    
+    // 调用 assetManager 生成服装图像
+    const costumeImage = await assetManager.generateCostumeImage(
+      costumeId,
+      costumePrompt,
+      costumeName,
+      characterName
+    );
+    
+    console.log('✅ 服装图像生成成功:', costumeImage);
+    res.json({ success: true, data: costumeImage });
+  } catch (error) {
+    console.error('❌ 服装图像生成失败:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * 获取服装的所有图像
+ * GET /api/costumes/:costumeId/images
+ */
+router.get('/costumes/:costumeId/images', async (req, res) => {
+  try {
+    const { costumeId } = req.params;
+    const images = await assetManager.getCostumeImages(costumeId);
+    res.json({ success: true, data: images });
+  } catch (error) {
+    console.error('Error getting costume images:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * 删除服装图像
+ * DELETE /api/costumes/:costumeId/images/:imageId
+ */
+router.delete('/costumes/:costumeId/images/:imageId', async (req, res) => {
+  try {
+    const { costumeId, imageId } = req.params;
+    await assetManager.deleteCostumeImage(costumeId, imageId);
+    res.json({ success: true, message: 'Costume image deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting costume image:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 module.exports = router;

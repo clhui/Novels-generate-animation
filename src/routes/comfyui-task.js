@@ -5,7 +5,7 @@
 const express = require('express');
 const router = express.Router();
 const { ComfyUITaskService } = require('../utils/comfyuiTaskService');
-const CustomWorkflowDAO = require('../db/customWorkflowDAO');
+const { CustomWorkflowDAO } = require('../db/customWorkflowDAO');
 
 /**
  * POST /api/comfyui/task/submit
@@ -22,11 +22,27 @@ router.post('/task/submit', async (req, res) => {
     console.log('场景类型:', scenarioType);
 
     // 获取工作流配置
-    const workflow = CustomWorkflowDAO.findById(workflowId);
+    let workflow = null;
+    
+    if (workflowId) {
+      workflow = CustomWorkflowDAO.findById(workflowId);
+    }
+    
+    // 如果没有指定工作流或找不到，尝试查找匹配的工作流
+    if (!workflow && scenarioType) {
+      console.log(`⚠️  未指定工作流，正在查找 ${scenarioType} 类型的工作流...`);
+      const allWorkflows = CustomWorkflowDAO.findAll();
+      workflow = allWorkflows.find(w => w.scenarioType === scenarioType);
+      
+      if (workflow) {
+        console.log(`✅ 找到匹配的工作流: ${workflow.name} (${workflow.id})`);
+      }
+    }
+    
     if (!workflow) {
       return res.status(404).json({
         success: false,
-        message: '工作流不存在'
+        message: `工作流不存在${scenarioType ? `，也没有找到 ${scenarioType} 类型的工作流` : ''}。请先在工作流管理页面创建工作流。`
       });
     }
 
@@ -41,11 +57,15 @@ router.post('/task/submit', async (req, res) => {
     }
 
     // 执行任务
+    const workflowContent = typeof workflow.content === 'string' 
+      ? JSON.parse(workflow.content) 
+      : workflow.content;
+      
     const result = await ComfyUITaskService.executeTask({
       comfyuiUrl: comfyuiConfig.endpoint,
       scenarioType: workflow.scenarioType,
       nodeMapping: workflow.nodeMapping,
-      workflowTemplate: JSON.parse(workflow.content),
+      workflowTemplate: workflowContent,
       params: params
     });
 

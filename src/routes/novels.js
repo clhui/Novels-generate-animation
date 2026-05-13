@@ -66,9 +66,9 @@ router.put('/:id/characters', novelController.saveCharacterData);
 // 获取角色列表
 router.get('/:id/characters', novelController.getCharacters);
 
-// ==================== 场景设计 ====================
+// ==================== 地点管理 ====================
 
-// 执行场景设计
+// 执行地点提取与管理
 router.post('/:id/scenes/design', novelController.designScene);
 
 // 获取场景信息和提示词
@@ -77,12 +77,12 @@ router.get('/:id/scenes/prompts', novelController.getScenePrompts);
 // 更新场景提示词
 router.put('/:id/scenes/prompts', novelController.updateScenePrompts);
 
-// ==================== 分镰头设计 ====================
+// ==================== 分镜头设计 ====================
 
-// 保存分镰头数据
+// 保存分镜头数据
 router.post('/:id/storyboards', novelController.saveStoryboard);
 
-// 获取分镰头数据
+// 获取分镜头数据
 router.get('/:id/storyboards', novelController.getStoryboards);
 
 module.exports = router;

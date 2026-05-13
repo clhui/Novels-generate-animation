@@ -152,7 +152,7 @@
 ├── /project/:id (项目工作台 - 重构work-detail.html)
 │   ├── /analysis (步骤1：小说分析与改编)
 │   ├── /characters (步骤2：角色设计)
-│   ├── /scenes (步骤3：场景设计)
+│   ├── /scenes (步骤3：地点管理)
 │   ├── /storyboard (步骤4：分镜头设计)
 │   ├── /animation (步骤5：动画生成)
 │   ├── /audio (步骤6：配音音效)
@@ -257,7 +257,7 @@
 6. 锁定形象保存seed值
 7. 循环处理所有角色
 
-#### 步骤3：场景设计 (/project/:id/scenes)
+#### 步骤3：地点管理 (/project/:id/scenes)
 
 **布局：**
 ```
@@ -388,7 +388,7 @@ POST   /api/characters/:id/generate   // 生成角色形象
 POST   /api/characters/:id/variant    // 生成变体
 PUT    /api/characters/:id/lock       // 锁定形象
 
-// 场景设计
+// 地点管理
 GET    /api/episodes/:id/scenes       // 获取场景列表
 POST   /api/scenes/:id/generate       // 生成场景图
 GET    /api/scenes/:id/gallery        // 获取场景图库
@@ -474,7 +474,7 @@ MediaPlayer
 - [ ] 实现项目管理API
 - [ ] 实现小说分析API（集成现有AI服务）
 - [ ] 实现角色设计API（集成ComfyUI文生图）
-- [ ] 实现场景设计API
+- [ ] 实现地点管理API
 - [ ] 实现分镜头API
 - [ ] 实现音频API
 - [ ] 实现任务队列系统
@@ -487,7 +487,7 @@ MediaPlayer
 - [ ] 重构项目工作台（统一布局）
 - [ ] 实现步骤1：小说分析页面
 - [ ] 实现步骤2：角色设计页面
-- [ ] 实现步骤3：场景设计页面
+- [ ] 实现步骤3：地点管理页面
 - [ ] 实现步骤4：分镜头设计页面
 - [ ] 实现步骤5：动画生成页面
 - [ ] 实现步骤6：配音音效页面

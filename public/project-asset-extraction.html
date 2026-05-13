@@ -500,7 +500,7 @@
                         👔 服装管理
                     </button>
                     <button class="tab-btn" onclick="switchTab('scenes')">
-                        🏞️ 场景管理
+                        🏞️ 地点场景管理
                     </button>
                 </div>
 
@@ -562,17 +562,17 @@
                     </div>
                 </div>
 
-                <!-- 场景管理标签页 -->
+                <!-- 地点场景管理标签页 -->
                 <div id="tab-scenes" class="tab-content">
                     <div class="card">
                         <div class="card-title">
-                            <span>场景列表</span>
+                            <span>地点场景列表</span>
                             <div>
                                 <button class="btn btn-success btn-sm" id="extractScenesBtn" onclick="extractScenesByAI()" style="margin-right: 10px;">
-                                    🔏 AI提取场景
+                                    🔏 AI提取地点场景
                                 </button>
                                 <button class="btn btn-primary btn-sm" onclick="showAddSceneModal()">
-                                    + 添加场景
+                                    + 添加地点场景
                                 </button>
                             </div>
                         </div>
@@ -584,9 +584,24 @@
                         </div>
                         <div id="scenesContainer" class="loading">
                             <div class="spinner"></div>
-                            <p>加载场景列表...</p>
+                            <p>加载地点场景列表...</p>
                         </div>
                     </div>
+                </div>
+
+                <!-- 底部操作区：完成并进入下一步 -->
+                <div class="card" style="margin-top: 30px; text-align: center; padding: 40px;">
+                    <div style="margin-bottom: 20px;">
+                        <h3 style="color: #333; margin-bottom: 10px;">✅ 素材提取完成</h3>
+                        <p style="color: #666; font-size: 0.95rem;">
+                            已完成角色、服装、地点场景等素材的提取，可以进入下一步：剧集拆解
+                        </p>
+                    </div>
+                    <button onclick="goToNextStep()" 
+                            class="btn btn-primary" 
+                            style="padding: 15px 40px; font-size: 1.1rem; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border: none; box-shadow: 0 5px 20px rgba(102, 126, 234, 0.3);">
+                        🚀 完成并进入下一步：剧集拆解 →
+                    </button>
                 </div>
             </div>
         </div>
@@ -684,6 +699,34 @@
                 </div>
                 <div style="display: flex; gap: 10px; justify-content: flex-end;">
                     <button type="button" class="btn btn-secondary" onclick="closeModal('addCostumeModal')">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 添加地点模态框 -->
+    <div id="addSceneModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">添加地点场景</h3>
+                <button class="close-btn" onclick="closeModal('addSceneModal')">&times;</button>
+            </div>
+            <form id="addSceneForm">
+                <div class="form-group">
+                    <label class="form-label">地点场景名称 *</label>
+                    <input type="text" class="form-control" name="name" required placeholder="如：林间小屋、繁华街道">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">地点场景描述</label>
+                    <textarea class="form-control" name="description" placeholder="描述地点场景的具体细节"></textarea>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">地点场景背景图提示词</label>
+                    <textarea class="form-control" name="prompt" placeholder="用于生成该地点场景背景图片的提示词"></textarea>
+                </div>
+                <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('addSceneModal')">取消</button>
                     <button type="submit" class="btn btn-primary">保存</button>
                 </div>
             </form>
@@ -912,7 +955,7 @@
                 content.appendChild(title);
                 
                 const desc = document.createElement('p');
-                const typeName = type === 'character' ? '角色' : type === 'costume' ? '服装' : '场景';
+                const typeName = type === 'character' ? '角色' : type === 'costume' ? '服装' : '地点场景';
                 desc.textContent = `该${typeName}已存在，请对比现有版本和新提取的版本，选择是否替换。`;
                 desc.style.cssText = 'color: #666; margin-bottom: 25px; text-align: center;';
                 content.appendChild(desc);
@@ -1972,24 +2015,24 @@
             try {
                 let requestBody = {
                     content: novelContent,
-                    systemPrompt: `你是一个专业的视觉设计师和故事分析师。请从以下小说内容中提取所有重要的场景。
+                    systemPrompt: `你是一个专业的环境艺术家和地点场景设计师。请从以下小说内容中提取所有核心的地理地点场景。
 
 要求：
-1. 提取故事中所有重要的场景位置
-2. 提供每个场景的详细描述
-3. 生成场景的视觉设计提示词
-4. 标注场景的时间和环境特征
+1. 提取故事中所有核心的地点场景位置（如：某某的房间、繁华的街道、神秘的山洞等），而不是剧情片段。
+2. 提供每个地点场景的详细视觉描述。
+3. 生成该地点场景背景图的视觉设计提示词（Stable Diffusion 风格）。
+4. 标注该地点场景的环境时间、气候和光影特征。
 
 请返回JSON格式：
 {
   "scenes": [
     {
-      "name": "场景名称",
-      "location": "地点",
-      "timeOfDay": "时间段",
-      "description": "场景详细描述",
-      "designPrompt": "用于生成场景图片的提示词",
-      "atmosphere": "场景的整体氛围"
+      "name": "地点场景名称",
+      "location": "具体方位",
+      "timeOfDay": "建议时间/光影",
+      "description": "地点场景视觉详细描述",
+      "designPrompt": "用于生成地点场景背景图片的提示词",
+      "atmosphere": "环境氛围"
     }
   ]
 }`,
@@ -2054,7 +2097,7 @@
                 alert('AI 提取失败: ' + error.message);
             } finally {
                 btn.disabled = false;
-                btn.textContent = '🔏 AI提取场景';
+                btn.textContent = '🔏 AI提取地点';
             }
         }
 
@@ -2062,24 +2105,24 @@
         async function loadCharacters() {
             const container = document.getElementById('charactersContainer');
             container.innerHTML = '<div class="loading"><div class="spinner"></div><p>加载角色列表...</p></div>';
-
+        
             try {
                 const response = await fetch(`/api/assets?novelId=${novelId}&type=character`);
                 if (!response.ok) throw new Error('Failed to load characters');
-                
+                        
                 const data = await response.json();
                 currentCharacters = data.assets || [];
-
+        
                 if (currentCharacters.length === 0) {
                     container.innerHTML = `
                         <div class="empty-state">
                             <div class="empty-state-icon">👤</div>
-                            <p>还没有角色，点击右上角"添加角色"按钮开始创建</p>
+                            <p>还没有角色，点击右上角“添加角色”按钮开始创建</p>
                         </div>
                     `;
                     return;
                 }
-
+        
                 renderCharacters();
             } catch (error) {
                 console.error('Error loading characters:', error);
@@ -2129,9 +2172,9 @@
             });
         }
 
-        // 删除场景
+        // 删除地点场景
         async function deleteScene(sceneId, sceneName) {
-            showDeleteConfirmDialog('场景', sceneId, sceneName, '/api/assets', async () => {
+            showDeleteConfirmDialog('地点场景', sceneId, sceneName, '/api/assets', async () => {
                 await loadSceneAssets();  // 重新加载列表
             });
         }
@@ -2186,7 +2229,7 @@
                     ${costumes.map(costume => `
                         <div class="asset-card">
                             <div class="asset-preview">
-                                ${costume.front_image ? `<img src="${costume.front_image}" alt="${costume.name}">` : '无图片'}
+                                ${costume.front_image || costume.file_path ? `<img src="${costume.front_image || costume.file_path}" alt="${costume.name}">` : '无图片'}
                             </div>
                             <div class="asset-info">
                                 <div class="asset-name">${costume.name}</div>
@@ -2223,7 +2266,7 @@
                     container.innerHTML = `
                         <div class="empty-state">
                             <div class="empty-state-icon">🏞️</div>
-                            <p>还没有场景，点击右上角"添加场景"按钮开始创建</p>
+                            <p>还没有地点场景，点击右上角"添加地点场景"按钮开始创建</p>
                         </div>
                     `;
                     return;
@@ -2253,9 +2296,6 @@
                                     <button class="btn btn-sm btn-primary" onclick="viewSceneDetails('${scene.id}')">
                                         查看详情
                                     </button>
-                                    <button class="btn btn-sm btn-success" onclick="generateSceneImages('${scene.id}')">
-                                        生成参考图
-                                    </button>
                                     <button class="btn btn-sm btn-danger" onclick="deleteScene('${scene.id}', '${scene.name.replace(/'/g, "\\'")}')">\ud83d\uddd1\ufe0f 删除</button>
                                 </div>
                             </div>
@@ -2277,6 +2317,10 @@
                 currentCharacters.map(char => `<option value="${char.id}">${char.name}</option>`).join('');
             
             document.getElementById('addCostumeModal').classList.add('show');
+        }
+
+        function showAddSceneModal() {
+            document.getElementById('addSceneModal').classList.add('show');
         }
 
         function closeModal(modalId) {
@@ -2365,6 +2409,38 @@
             }
         });
 
+        document.getElementById('addSceneForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            
+            const sceneData = {
+                novelId: novelId,
+                type: 'scene',
+                category: 'scene',
+                name: formData.get('name'),
+                description: formData.get('description'),
+                prompt: formData.get('prompt')
+            };
+
+            try {
+                const response = await fetch('/api/assets', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(sceneData)
+                });
+
+                if (!response.ok) throw new Error('Failed to create location');
+
+                alert('地点场景创建成功！');
+                closeModal('addSceneModal');
+                e.target.reset();
+                await loadSceneAssets();
+            } catch (error) {
+                console.error('Error creating location:', error);
+                alert('创建失败: ' + error.message);
+            }
+        });
+
         // 角色筛选器
         document.getElementById('costumeCharacterFilter').addEventListener('change', (e) => {
             const characterId = e.target.value;
@@ -2408,40 +2484,29 @@
         }
 
         // 生成功能（调用后端API）
-        async function generateSceneImages(sceneId) {
-            const scene = currentSceneAssets.find(s => s.id === sceneId);
-            if (!scene || !scene.scene_overview_prompt) {
-                showSuccess('请先为场景设置整体提示词');
-                return;
-            }
-
-            showGenerateConfirmDialog('场景参考图', async () => {
-                try {
-                    const response = await fetch('/api/asset-management/scene-images/generate', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            sceneId: sceneId,
-                            scenePrompt: scene.scene_overview_prompt,
-                            angles: ['front', 'side', 'top']
-                        })
-                    });
-
-                    if (!response.ok) throw new Error('Failed to generate scene images');
-
-                    const data = await response.json();
-                    showSuccess(`成功生成 ${data.data.length} 个场景参考图！`);
-                } catch (error) {
-                    console.error('Error generating scene images:', error);
-                    showError('生成失败: ' + error.message);
-                }
-            });
-        }
 
         // 导航函数
         function navigateToStep(stepNumber) {
             // TODO: 根据步骤编号跳转到对应页面
             console.log('Navigate to step:', stepNumber);
+        }
+        
+        // 跳转到下一步：剧集拆解
+        function goToNextStep() {
+            // 从URL获取参数
+            const urlParams = new URLSearchParams(window.location.search);
+            const novelId = urlParams.get('novelId');
+            const projectId = urlParams.get('projectId');
+            
+            if (!novelId) {
+                showError('缺少小说ID参数');
+                return;
+            }
+            
+            // 跳转到剧集拆解页面
+            const url = `project-episode-breakdown.html?novelId=${novelId}${projectId ? `&projectId=${projectId}` : ''}`;
+            console.log('🚀 跳转到剧集拆解页面:', url);
+            window.location.href = url;
         }
         
         // 显示成功消息

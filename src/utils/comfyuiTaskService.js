@@ -21,7 +21,8 @@ class ComfyUITaskService {
         { name: 'negative_prompt', label: '反向提示词', type: 'text', required: false, placeholder: '描述不想生成的内容' },
         { name: 'sampler', label: '采样器', type: 'select', required: false, options: ['DPM++ 2M Karras', 'Euler', 'LCM'] },
         { name: 'steps', label: '采样步数', type: 'number', required: false, default: 20, min: 1, max: 100 },
-        { name: 'cfg_scale', label: 'CFG值', type: 'number', required: false, default: 7, min: 1, max: 30 }
+        { name: 'cfg_scale', label: 'CFG值', type: 'number', required: false, default: 7, min: 1, max: 30 },
+        { name: 'seed', label: '随机种子', type: 'number', required: false, placeholder: '留空则使用随机值' }
       ],
       'image2image': [
         { name: 'image', label: '输入图像', type: 'file', required: true, accept: 'image/*', placeholder: '上传要转换的图像' },
@@ -222,6 +223,13 @@ class ComfyUITaskService {
       console.log('\n📋 详细的节点映射信息:');
       for (const [paramName, mapping] of Object.entries(nodeMapping)) {
         console.log(`  - 参数 "${paramName}" => 节点 "${mapping.nodeId}" 的字段 "${mapping.fieldName}"`);
+      }
+      
+      // 🎲 随机种子逻辑：如果 params 中没有提供 seed 参数，自动生成随机种子
+      if (!params.seed && nodeMapping.seed) {
+        const randomSeed = Math.floor(Math.random() * 4294967295);
+        params.seed = randomSeed;
+        console.log(`🎲 未提供种子参数，自动生成随机种子: ${randomSeed}`);
       }
       
       for (const [paramName, mapping] of Object.entries(nodeMapping)) {

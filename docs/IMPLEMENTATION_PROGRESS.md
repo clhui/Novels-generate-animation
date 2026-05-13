@@ -171,7 +171,7 @@ PUT    /api/novels/:id/analysis    - 更新分析结果
   - POST `/api/characters/:id/variant` - 生成变体
   - PUT `/api/characters/:id/lock` - 锁定形象
 
-- [ ] 场景设计API
+- [ ] 地点管理API
   - GET `/api/episodes/:id/scenes` - 获取场景列表
   - POST `/api/scenes/:id/generate` - 生成场景图
 
@@ -203,7 +203,7 @@ PUT    /api/novels/:id/analysis    - 更新分析结果
   - 生成角色形象（2x2网格）
   - 选择和锁定形象
 
-- [ ] 步骤3：场景设计页面
+- [ ] 步骤3：地点管理页面
   - 场景列表
   - 场景画布
   - 提示词编辑器
@@ -256,7 +256,7 @@ PUT    /api/novels/:id/analysis    - 更新分析结果
 2. 角色设计API + 页面          (2-3天)
 3. 项目工作台统一布局          (1天)
 4. 任务队列系统               (2-3天)
-5. 场景设计API + 页面          (2天)
+5. 地点管理API + 页面          (2天)
 6. 核心组件开发               (2天)
 7. 集成测试与优化             (2天)
 ```

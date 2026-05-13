@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>场景设计 - 小说生成动画片</title>
+    <title>地点场景管理 - 小说生成动画片</title>
     <style>
         * {
             margin: 0;
@@ -143,7 +143,7 @@
             border-bottom: 2px solid #f0f0f0;
         }
 
-        /* 场景列表 */
+        /* 地点列表 */
         .scenes-list {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
@@ -357,7 +357,7 @@
                 </li>
                 <li class="step-item active" data-step="4">
                     <div class="step-number">步骤 4</div>
-                    <div class="step-name">场景设计</div>
+                    <div class="step-name">地点场景管理</div>
                 </li>
                 <li class="step-item" data-step="5">
                     <div class="step-number">步骤 5</div>
@@ -379,9 +379,9 @@
             <div class="content-container">
                 <!-- 页面标题 -->
                 <div class="page-header">
-                    <h1 class="page-title">🎬 场景设计</h1>
+                    <h1 class="page-title">🎬 地点场景管理</h1>
                     <p class="page-description">
-                        为小说中的关键场景编写详细的视觉描述和生成提示词。这将用于生成高质量的场景背景图。
+                        为小说中的关键地点场景编写详细的视觉描述和生成提示词。这将用于生成高质量的背景图。
                     </p>
                 </div>
 
@@ -391,13 +391,13 @@
                 <!-- 成功提示 -->
                 <div class="success-message" id="successMessage"></div>
 
-                <!-- 场景列表 -->
+                <!-- 地点场景列表 -->
                 <div class="card">
-                    <h2 class="card-title">🎨 场景列表</h2>
+                    <h2 class="card-title">🎨 地点场景列表</h2>
                     <div class="scenes-list" id="scenesList">
                         <div class="loading">
                             <div class="spinner"></div>
-                            <p>加载场景信息中...</p>
+                            <p>加载地点场景信息中...</p>
                         </div>
                     </div>
                 </div>
@@ -440,7 +440,7 @@
                 // 更新页面标题
                 document.getElementById('projectTitle').textContent = '《' + currentNovel.title + '》';
                 
-                // 加载场景列表
+                // 加载地点场景列表
                 await loadScenes();
                 
             } catch (error) {
@@ -449,22 +449,22 @@
             }
         }
 
-        // 加载场景列表
+        // 加载地点场景列表
         async function loadScenes() {
             try {
                 const response = await fetch(`/api/novels/${projectId}/scenes/prompts`);
-                if (!response.ok) throw new Error('加载场景失败');
+                if (!response.ok) throw new Error('加载地点场景失败');
                 
                 const data = await response.json();
                 currentScenes = data.scenes || [];
                 
                 if (currentScenes.length === 0) {
-                    // 从分析结果获取关键场景
+                    // 从分析结果获取关键地点场景
                     const analysisResponse = await fetch(`/api/novels/${projectId}/analysis`);
                     const analysis = await analysisResponse.json();
                     currentScenes = (analysis.keyScenes || []).map((scene, index) => ({
                         id: index,
-                        title: `场景 ${index + 1}`,
+                        title: `地点场景 ${index + 1}`,
                         description: scene,
                         prompt: ''
                     }));
@@ -473,17 +473,17 @@
                 renderScenes();
                 
             } catch (error) {
-                console.error('加载场景失败:', error);
-                showError('加载场景失败: ' + error.message);
+                console.error('加载地点场景失败:', error);
+                showError('加载地点场景失败: ' + error.message);
             }
         }
 
-        // 渲染场景卡片
+        // 渲染地点场景卡片
         function renderScenes() {
             const scenesList = document.getElementById('scenesList');
             
             if (currentScenes.length === 0) {
-                scenesList.innerHTML = '<p style="grid-column: 1/-1; text-align: center; padding: 40px; color: #999;">暂无场景数据，请先完成小说分析</p>';
+                scenesList.innerHTML = '<p style="grid-column: 1/-1; text-align: center; padding: 40px; color: #999;">暂无地点场景数据，请先完成小说分析</p>';
                 return;
             }
             
@@ -491,7 +491,7 @@
                 <div class="scene-card">
                     <div class="scene-header">
                         <div class="scene-title">${scene.title}</div>
-                        <div class="scene-number">场景 ${index + 1} / ${currentScenes.length}</div>
+                        <div class="scene-number">地点场景 ${index + 1} / ${currentScenes.length}</div>
                     </div>
                     <div class="scene-content">
                         <div class="scene-description">${scene.description}</div>
@@ -513,7 +513,7 @@
             `).join('');
         }
 
-        // 查看场景详情
+        // 查看地点场景详情
         function viewSceneDetail(index) {
             const scene = currentScenes[index];
             const storageKey = `scene_${index}`;
@@ -528,10 +528,10 @@
             promptArea.classList.toggle('active');
         }
 
-        // 保存场景数据
+        // 保存地点场景数据
         async function saveScenes() {
             try {
-                // 收集所有场景数据
+                // 收集所有地点场景数据
                 currentScenes.forEach((scene, index) => {
                     const promptInput = document.getElementById(`prompt-${index}`);
                     if (promptInput) {
@@ -550,12 +550,12 @@
                 if (!response.ok) throw new Error('保存失败');
                 
                 const result = await response.json();
-                showSuccess('场景数据已保存');
+                showSuccess('地点场景数据已保存');
                 return true;
                 
             } catch (error) {
                 console.error('保存失败:', error);
-                showError('保存场景数据失败: ' + error.message);
+                showError('保存地点场景数据失败: ' + error.message);
                 return false;
             }
         }
@@ -563,7 +563,7 @@
         // 下一步
         async function nextStep() {
             try {
-                // 保存场景数据
+                // 保存地点场景数据
                 const saved = await saveScenes();
                 if (!saved) return;
                 

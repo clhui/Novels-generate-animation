@@ -19,7 +19,7 @@
         }
 
         .container {
-            max-width: 1200px;
+            max-width: 1000px;
             margin: 0 auto;
         }
 
@@ -54,38 +54,31 @@
         .card-header {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
-            padding: 40px;
+            padding: 30px;
         }
 
-        .scene-title {
-            font-size: 2.5rem;
-            font-weight: 700;
-            margin-bottom: 15px;
+        .scene-image-section {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
         }
 
-        .scene-meta {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 20px;
-            margin-top: 25px;
-        }
-
-        .meta-item {
+        .scene-image {
+            width: 200px;
+            height: 250px;
             background: rgba(255, 255, 255, 0.1);
-            padding: 15px;
-            border-radius: 8px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            font-size: 3rem;
         }
 
-        .meta-label {
-            opacity: 0.8;
-            font-size: 0.85rem;
-            text-transform: uppercase;
-            margin-bottom: 8px;
-        }
-
-        .meta-value {
-            font-weight: 600;
-            font-size: 1.1rem;
+        .scene-image img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
         }
 
         .card-body {
@@ -93,7 +86,7 @@
         }
 
         .section {
-            margin-bottom: 35px;
+            margin-bottom: 40px;
         }
 
         .section:last-child {
@@ -111,80 +104,17 @@
             gap: 10px;
         }
 
-        .description-box {
-            background: #f9f9f9;
-            padding: 20px;
-            border-radius: 10px;
-            border-left: 4px solid #667eea;
-            white-space: pre-wrap;
-            word-break: break-word;
-            line-height: 1.8;
-            color: #555;
-        }
-
-        .prompt-box {
-            background: #f0f4ff;
-            padding: 20px;
-            border-radius: 10px;
-            border-left: 4px solid #667eea;
-            margin-top: 15px;
-            border: 1px dashed #667eea;
-        }
-
-        .prompt-label {
-            font-weight: 600;
-            color: #667eea;
-            margin-bottom: 10px;
-            display: block;
-            font-size: 0.95rem;
-        }
-
-        .prompt-text {
-            color: #555;
-            line-height: 1.8;
-            white-space: pre-wrap;
-            word-break: break-word;
-        }
-
-        .image-gallery {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-            gap: 20px;
-            margin-top: 20px;
-        }
-
-        .image-item {
-            border-radius: 10px;
-            overflow: hidden;
-            background: #f0f0f0;
-            height: 200px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #999;
-        }
-
-        .image-item img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-        }
-
-        .action-buttons {
-            display: flex;
-            gap: 15px;
-            margin-top: 30px;
-            flex-wrap: wrap;
-        }
-
         .btn {
-            padding: 12px 30px;
+            padding: 12px 24px;
             border: none;
             border-radius: 8px;
             cursor: pointer;
             font-weight: 600;
-            font-size: 1rem;
+            font-size: 0.95rem;
             transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
         }
 
         .btn-primary {
@@ -206,15 +136,21 @@
             background: #e0e0e0;
         }
 
-        .btn-success {
-            background: #4caf50;
-            color: white;
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #999;
         }
 
-        .btn-success:hover {
-            background: #45a049;
-            transform: translateY(-2px);
-            box-shadow: 0 5px 20px rgba(76, 175, 80, 0.4);
+        .empty-state-icon {
+            font-size: 3rem;
+            margin-bottom: 15px;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 15px;
+            margin-top: 30px;
         }
 
         .loading {
@@ -238,14 +174,6 @@
             100% { transform: rotate(360deg); }
         }
 
-        .error {
-            background: white;
-            color: #d32f2f;
-            padding: 20px;
-            border-radius: 15px;
-            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
-        }
-
         .message {
             position: fixed;
             top: 20px;
@@ -253,9 +181,10 @@
             padding: 15px 25px;
             background: white;
             border-radius: 8px;
-            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
-            z-index: 1000;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.3);
+            z-index: 10000;
             display: none;
+            max-width: 400px;
         }
 
         .message.show {
@@ -268,7 +197,7 @@
         }
 
         .message.error {
-            border-left: 4px solid #d32f2f;
+            border-left: 4px solid #f44336;
         }
 
         @keyframes slideIn {
@@ -282,56 +211,14 @@
             }
         }
 
-        .characters-involved {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            margin-top: 15px;
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
         }
 
-        .character-badge {
-            background: #e8eaf6;
-            color: #667eea;
-            padding: 8px 15px;
-            border-radius: 20px;
-            font-size: 0.9rem;
-            font-weight: 500;
-        }
-
-        .empty-prompt {
-            color: #999;
-            font-style: italic;
-        }
-
-        .editing-area {
-            display: none;
-        }
-
-        .editing-area.active {
-            display: block;
-        }
-
-        .textarea-edit {
-            width: 100%;
-            min-height: 150px;
-            padding: 15px;
-            border: 1px solid #ddd;
-            border-radius: 8px;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            font-size: 1rem;
-            resize: vertical;
-            margin-top: 10px;
-        }
-
-        .edit-buttons {
-            display: flex;
-            gap: 10px;
-            margin-top: 15px;
-        }
-
-        .btn-sm {
-            padding: 8px 15px;
-            font-size: 0.9rem;
+        @keyframes slideUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
         }
     </style>
 </head>
@@ -346,12 +233,6 @@
             <p>加载场景信息中...</p>
         </div>
 
-        <div id="errorContainer" style="display: none;">
-            <div class="error">
-                <p id="errorMessage"></p>
-            </div>
-        </div>
-
         <div id="contentContainer" style="display: none;">
             <div class="main-card">
                 <div class="card-header" id="cardHeader"></div>
@@ -360,211 +241,317 @@
         </div>
     </div>
 
+    <!-- 提示消息 -->
     <div id="successMessage" class="message success"></div>
-    <div id="errorMessageBox" class="message error"></div>
+    <div id="errorMessage" class="message error"></div>
 
-    <script src="js/dialog-utils.js"></script>
+    <!-- AI编辑场景描述弹窗 -->
+    <div id="editSceneDialog" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 10000; justify-content: center; align-items: center;">
+        <div style="background: white; border-radius: 12px; width: 90%; max-width: 800px; max-height: 90vh; overflow-y: auto; box-shadow: 0 10px 40px rgba(0,0,0,0.3);">
+            <!-- 弹窗头部 -->
+            <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 12px 12px 0 0; display: flex; justify-content: space-between; align-items: center;">
+                <h3 style="margin: 0; font-size: 1.3rem;">✏️ AI编辑场景描述</h3>
+                <button onclick="closeEditSceneDialog()" style="background: none; border: none; color: white; font-size: 1.5rem; cursor: pointer; padding: 0; width: 30px; height: 30px;">×</button>
+            </div>
+            
+            <!-- 弹窗内容 -->
+            <div style="padding: 25px;">
+                <!-- API选择 -->
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; font-weight: 600; color: #333; margin-bottom: 8px;">🤖 选择AI模型</label>
+                    <select id="editSceneApiSelect" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 0.95rem;">
+                        <option value="">请选择API配置...</option>
+                    </select>
+                </div>
+                
+                <!-- 系统提示词 -->
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; font-weight: 600; color: #333; margin-bottom: 8px;">📝 系统提示词</label>
+                    <textarea id="editSceneSystemPrompt" 
+                              placeholder="输入系统提示词，指导 AI 如何生成内容..."
+                              style="width: 100%; min-height: 80px; padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 0.9rem; resize: vertical; font-family: inherit;"></textarea>
+                </div>
+                
+                <!-- 生成按钮 -->
+                <button id="generateSceneDescBtn" onclick="generateSceneDescription()" 
+                        style="width: 100%; padding: 12px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 1rem; margin-bottom: 20px;">
+                    🎨 生成
+                </button>
+                
+                <!-- 生成结果预览 -->
+                <div id="scenePreviewSection" style="display: none;">
+                    <div style="border-top: 2px solid #e0e0e0; padding-top: 20px; margin-top: 20px;">
+                        <label style="display: block; font-weight: 600; color: #333; margin-bottom: 8px;">👁️ 生成结果预览</label>
+                        <div id="scenePreviewContent" 
+                             style="width: 100%; min-height: 120px; padding: 15px; border: 2px solid #667eea; border-radius: 6px; background: #f8f9ff; font-size: 0.95rem; line-height: 1.6; white-space: pre-wrap;"></div>
+                        
+                        <!-- 确认保存按钮 -->
+                        <div style="display: flex; gap: 10px; margin-top: 15px;">
+                            <button onclick="confirmSaveSceneDescription()" 
+                                    style="flex: 1; padding: 12px; background: #28a745; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.95rem;">
+                                ✅ 确认保存
+                            </button>
+                            <button onclick="regenerateSceneDescription()" 
+                                    style="flex: 1; padding: 12px; background: #6c757d; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.95rem;">
+                                🔄 重新生成
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI生成弹窗 -->
+    <div id="materialGenerateModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2000; align-items: center; justify-content: center;">
+        <div style="background: white; border-radius: 15px; padding: 30px; max-width: 700px; width: 90%; box-shadow: 0 10px 40px rgba(0,0,0,0.3); max-height: 90vh; overflow-y: auto;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2 style="margin: 0; color: #333;">生成 <span id="materialTypeName">提示词</span></h2>
+                <button onclick="closeMaterialGenerateModal()" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #999;">&times;</button>
+            </div>
+
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 10px; font-weight: 600; color: #333;">选择 AI 模型配置 *</label>
+                <select id="apiConfigSelect" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 1rem;">
+                    <option value="">正在加载模型...</option>
+                </select>
+            </div>
+
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 10px; font-weight: 600; color: #333;">系统提示词</label>
+                <textarea id="systemPromptInput" style="width: 100%; min-height: 80px; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 0.95rem; resize: vertical;" placeholder="输入系统提示词..."></textarea>
+                <small style="color: #999; display: block; margin-top: 5px;">定义AI的角色和行为风格</small>
+            </div>
+
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 10px; font-weight: 600; color: #333;">材料提示词 *</label>
+                <textarea id="materialPromptInput" style="width: 100%; min-height: 120px; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 0.95rem; resize: vertical;" placeholder="输入详细的材料描述..."></textarea>
+                <small style="color: #999; display: block; margin-top: 5px;">请提供尽可能详细的描述以获得更好的生成效果</small>
+            </div>
+
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 10px; font-weight: 600; color: #333;">创意度（Temperature）</label>
+                <input type="range" id="temperatureSlider" min="0" max="1" step="0.1" value="0.7" style="width: 100%; cursor: pointer;">
+                <small style="color: #666; display: block; margin-top: 5px;">低值(0-0.3)：保守，高值(0.7-1)：创新 | 当前：<span id="tempValueDisplay">0.7</span></small>
+            </div>
+
+            <div style="display: flex; gap: 10px; margin-top: 30px;">
+                <button onclick="closeMaterialGenerateModal()" style="flex: 1; padding: 12px; background: #f0f0f0; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;">取消</button>
+                <button onclick="startMaterialGeneration()" style="flex: 2; padding: 12px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;">🎨 开始生成</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 图片预览弹窗 -->
+    <div id="imagePreviewModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 2100; align-items: center; justify-content: center;">
+        <div style="background: white; border-radius: 16px; padding: 30px; max-width: 800px; width: 90%; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.3);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2 style="margin: 0; color: #2c3e50; font-size: 1.5rem;">🖼️ 场景图片预览</h2>
+                <button onclick="closeImagePreviewModal()" style="background: none; border: none; font-size: 1.8rem; cursor: pointer; color: #999; line-height: 1;">&times;</button>
+            </div>
+            
+            <!-- 图片预览区 -->
+            <div style="margin-bottom: 20px; text-align: center; background: #f8f9fa; border-radius: 8px; padding: 20px;">
+                <img id="previewImage" src="" alt="生成的场景图片" style="max-width: 100%; max-height: 500px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1);">
+            </div>
+            
+            <!-- 提示信息 -->
+            <div style="background: #e3f2fd; padding: 15px; border-radius: 8px; margin-bottom: 20px; border-left: 4px solid #2196F3;">
+                <p style="margin: 0; color: #1976D2; font-size: 0.95rem;">
+                    👁️ 请仔细检查图片效果，确认无误后点击“保存”按钮。如果不满意，可以点击“放弃”并重新生成。
+                </p>
+            </div>
+            
+            <!-- 按钮组 -->
+            <div style="display: flex; gap: 15px; justify-content: flex-end;">
+                <button onclick="closeImagePreviewModal()" style="flex: 1; padding: 12px; background: #e0e0e0; color: #333; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 1rem;">
+                    ❌ 放弃
+                </button>
+                <button onclick="confirmAndSaveImage()" style="flex: 2; padding: 12px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 1rem;">
+                    ✅ 确认并保存
+                </button>
+            </div>
+        </div>
+    </div>
+
     <script>
         const urlParams = new URLSearchParams(window.location.search);
-        const projectId = urlParams.get('projectId');
-        const novelId = urlParams.get('novelId');
         const sceneId = urlParams.get('id');
-        const sceneIndex = urlParams.get('index');
+        const novelId = urlParams.get('novelId');
 
         let currentScene = null;
+        let currentMaterialType = null;
+        let availableApis = [];
+        let tempPromptGeneration = null;
+        let generatedSceneContent = ''; // 存储生成的场景描述
+        let tempGeneratedImage = null; // 存储临时生成的图片
 
+        // 页面初始化
         async function init() {
             try {
-                if (!projectId && !sceneId) {
+                if (!sceneId || !novelId) {
                     throw new Error('缺少必要参数');
                 }
 
                 await loadSceneData();
                 renderSceneDetail();
+                // 注意：renderSceneDetail() 内部会调用 loadSceneImages()
             } catch (error) {
                 console.error('初始化失败:', error);
                 showError('加载失败: ' + error.message);
             }
         }
 
+        // 加载场景数据
         async function loadSceneData() {
             try {
-                let scene = null;
-
-                const storageKey = `scene_${sceneId || sceneIndex}`;
-                const stored = localStorage.getItem(storageKey);
+                const response = await fetch(`/api/assets/${sceneId}`);
+                if (!response.ok) throw new Error('加载场景失败');
                 
-                if (stored) {
-                    scene = JSON.parse(stored);
-                    console.log('从 localStorage 加载了场景数据:', scene);
-                } else if (projectId || novelId) {
-                    const url = projectId
-                        ? `/api/novels/${projectId}/scenes/prompts`
-                        : `/api/novels/${novelId}/scenes/prompts`;
-                            
-                    const response = await fetch(url);
-                    if (!response.ok) throw new Error('加载场景失败');
-                    
-                    const data = await response.json();
-                    const scenes = data.scenes || [];
-                    console.log(`从服务器获取了 ${scenes.length} 个场景`);
-                    
-                    // 按 ID 或索引查找
-                    if (sceneId) {
-                        // 尝试用 id 字段匹配
-                        scene = scenes.find(s => s.id === sceneId);
-                        
-                        // 如果找不到，尝试不同的 id 字段名称
-                        if (!scene) {
-                            scene = scenes.find(s => 
-                                s._id === sceneId || 
-                                s.scene_id === sceneId ||
-                                s.sceneId === sceneId
-                            );
-                        }
-                    } else if (sceneIndex !== null) {
-                        scene = scenes[parseInt(sceneIndex)];
-                    }
-                    
-                    if (!scene && scenes.length > 0) {
-                        scene = scenes[0];
-                    }
-                    
-                    if (scene) {
-                        console.log('找到场景:', scene);
-                    }
-                }
-
-                if (!scene) {
-                    console.error('找不到场景. sceneId:', sceneId, 'sceneIndex:', sceneIndex);
-                    throw new Error('找不到该场景');
-                }
-
-                currentScene = scene;
+                const data = await response.json();
+                currentScene = data.asset || data;
+                console.log('✅ 场景数据:', currentScene);
             } catch (error) {
+                console.error('❌ 加载场景失败:', error);
                 throw error;
             }
         }
 
+        // 渲染场景详情
         function renderSceneDetail() {
-            if (!currentScene) {
-                document.getElementById('errorContainer').style.display = 'block';
-                document.getElementById('errorMessage').textContent = '找不到场景信息';
-                document.getElementById('loadingContainer').style.display = 'none';
-                return;
-            }
+            if (!currentScene) return;
 
-            const scene = currentScene;
-
-            // 渲染头部
+            // 渲染头部 - 参照角色详情页布局
             const headerHTML = `
-                <div class="scene-title">${scene.title || `场景 ${scene.id || ''}`}</div>
-                ${scene.location ? `<p style="opacity: 0.9; margin-bottom: 20px; font-size: 1.1rem;">📍 ${scene.location}</p>` : ''}
-                <div class="scene-meta">
-                    <div class="meta-item">
-                        <div class="meta-label">场景类型</div>
-                        <div class="meta-value">${scene.type || '普通场景'}</div>
+                <div style="display: grid; grid-template-columns: 220px 1fr; gap: 30px; align-items: start;">
+                    <!-- 左侧：场景图片区 -->
+                    <div style="display: flex; flex-direction: column; gap: 12px;">
+                        <!-- 场景名称和类型 -->
+                        <div style="text-align: center;">
+                            <div style="font-size: 1.5rem; font-weight: 700; color: #2c3e50; margin-bottom: 8px;">
+                                ${currentScene.name || '未命名场景'}
+                            </div>
+                            <!-- 类型和分类标签 -->
+                            <div style="display: flex; gap: 6px; justify-content: center; flex-wrap: wrap;">
+                                ${currentScene.type && currentScene.type !== 'scene' ? `<span style="display: inline-block; padding: 3px 10px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 12px; font-size: 0.75rem; font-weight: 600;">${currentScene.type}</span>` : ''}
+                                ${currentScene.category && currentScene.category !== 'scene' ? `<span style="display: inline-block; padding: 3px 10px; background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; border-radius: 12px; font-size: 0.75rem; font-weight: 600;">${currentScene.category}</span>` : ''}
+                            </div>
+                        </div>
+                        
+                        <!-- 场景图片 -->
+                        <div class="scene-image-section">
+                            <div class="scene-image">
+                                ${currentScene.file_path ? `<img src="${currentScene.file_path}" alt="${currentScene.name}">` : '🎬'}
+                            </div>
+                        </div>
                     </div>
-                    <div class="meta-item">
-                        <div class="meta-label">时间设定</div>
-                        <div class="meta-value">${scene.timeOfDay || '未设定'}</div>
+                    
+                    <!-- 右侧：场景描述信息 -->
+                    <div style="display: flex; flex-direction: column; gap: 15px; padding-top: 10px;">
+                        <div style="font-weight: 600; color: #2c3e50; font-size: 1.1rem; border-bottom: 2px solid #667eea; padding-bottom: 8px;">
+                            📝 场景描述
+                        </div>
+                        
+                        <!-- 场景基本描述 -->
+                        <div>
+                            <div style="font-weight: 600; color: #555; margin-bottom: 6px; font-size: 0.9rem;">
+                                📝 场景介绍
+                            </div>
+                            <textarea id="sceneDescription" 
+                                      placeholder="请输入场景的整体环境、氛围和特点...\n\n可以包含：场景位置、时间设定、光线氛围、物体摇饰等"
+                                      style="width: 100%; min-height: 110px; padding: 12px; border: 1px solid #e0e0e0; border-radius: 6px; font-size: 0.9rem; resize: vertical; font-family: inherit; line-height: 1.6;">${currentScene.description || ''}</textarea>
+                            <div style="display: flex; gap: 10px; margin-top: 10px;">
+                                <button class="btn btn-secondary" onclick="openEditSceneDialog()" style="flex: 1; padding: 8px; font-size: 0.9rem; background: #6c757d; color: white; border: none; border-radius: 6px;">
+                                    ✏️ AI编辑
+                                </button>
+                                <button class="btn btn-primary" onclick="saveSceneDescription()" style="flex: 1; padding: 8px; font-size: 0.9rem; background: #667eea; color: white; border: none; border-radius: 6px;">
+                                    💾 保存
+                                </button>
+                            </div>
+                        </div>
                     </div>
-                    <div class="meta-item">
-                        <div class="meta-label">气氛</div>
-                        <div class="meta-value">${scene.mood || '中立'}</div>
-                    </div>
-                    ${scene.duration ? `<div class="meta-item">
-                        <div class="meta-label">时长估计</div>
-                        <div class="meta-value">${scene.duration}</div>
-                    </div>` : ''}
                 </div>
             `;
-
+            
             document.getElementById('cardHeader').innerHTML = headerHTML;
+
+            // 填充表单
+            document.getElementById('sceneDescription').value = currentScene.description || '';
 
             // 渲染主要内容
             const bodyHTML = `
-                <div class="section">
-                    <div class="section-title">📖 场景描述</div>
-                    <div class="description-box">${scene.description || '暂无场景描述'}</div>
-                </div>
-
-                ${scene.prompt ? `
+                <!-- 场景提示词 -->
                 <div class="section">
                     <div class="section-title">✨ 生成提示词</div>
-                    <div class="prompt-box">
-                        <label class="prompt-label">AI 生成提示词 (英文)</label>
-                        <div class="prompt-text">${scene.prompt}</div>
-                        <div style="margin-top: 15px;">
-                            <button class="btn btn-sm btn-secondary" onclick="toggleEditPrompt()">编辑提示词</button>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                        <!-- 场景介绍提示 -->
+                        <div>
+                            <label style="display: block; color: #555; font-weight: 500; margin-bottom: 8px; font-size: 0.95rem;">场景介绍提示</label>
+                            <textarea id="sceneOverviewPrompt" 
+                                      placeholder="用于生成场景整体效果的提示词..." 
+                                      style="width: 100%; min-height: 120px; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 0.95rem; resize: vertical; font-family: inherit;">${currentScene.scene_overview_prompt || ''}</textarea>
+                            <!-- 场景介绍提示的按钮组 -->
+                            <div style="margin-top: 10px; display: flex; gap: 10px;">
+                                <button class="btn btn-secondary" onclick="readSceneDescription()" style="font-size: 0.9rem; padding: 8px 16px; background: #28a745; color: white; border: none; border-radius: 6px;">
+                                    📝 读取场景介绍
+                                </button>
+                                <button class="btn btn-secondary" onclick="openGenerateModal('scene_overview_prompt', 'sceneOverviewPrompt')" style="font-size: 0.9rem; padding: 8px 16px; background: #6c757d; color: white; border: none; border-radius: 6px;">
+                                    🤖 AI生成
+                                </button>
+                            </div>
                         </div>
-                        <div class="editing-area" id="editingArea">
-                            <textarea class="textarea-edit" id="promptTextarea">${scene.prompt}</textarea>
-                            <div class="edit-buttons">
-                                <button class="btn btn-sm btn-primary" onclick="savePrompt()">保存</button>
-                                <button class="btn btn-sm btn-secondary" onclick="cancelEditPrompt()">取消</button>
+                        
+                        <!-- 场景物体提示词 -->
+                        <div>
+                            <label style="display: block; color: #555; font-weight: 500; margin-bottom: 8px; font-size: 0.95rem;">场景物体提示词</label>
+                            <textarea id="sceneObjectsPrompt" 
+                                      placeholder="用于生成场景中物体细节的提示词..." 
+                                      style="width: 100%; min-height: 120px; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 0.95rem; resize: vertical; font-family: inherit;">${currentScene.scene_objects_prompt || ''}</textarea>
+                            <!-- 场景物体提示词的按钮组 -->
+                            <div style="margin-top: 10px; display: flex; gap: 10px;">
+                                <button class="btn btn-secondary" onclick="readSceneDescription()" style="font-size: 0.9rem; padding: 8px 16px; background: #28a745; color: white; border: none; border-radius: 6px;">
+                                    📝 读取场景介绍
+                                </button>
+                                <button class="btn btn-secondary" onclick="openGenerateModal('scene_objects_prompt', 'sceneObjectsPrompt')" style="font-size: 0.9rem; padding: 8px 16px; background: #6c757d; color: white; border: none; border-radius: 6px;">
+                                    🤖 AI生成
+                                </button>
                             </div>
                         </div>
                     </div>
+                    
+                    <!-- 保存提示词按钮 -->
+                    <div style="margin-top: 20px;">
+                        <button class="btn btn-primary" onclick="saveScenePrompts()" style="font-size: 0.9rem; padding: 10px 20px;">
+                            💾 保存提示词
+                        </button>
+                    </div>
                 </div>
-                ` : `
+
+                <!-- 场景图片 -->
                 <div class="section">
-                    <div class="section-title">✨ 生成提示词</div>
-                    <div class="prompt-box">
-                        <p class="empty-prompt">还未编写生成提示词</p>
-                        <button class="btn btn-sm btn-primary" style="margin-top: 15px;" onclick="startEditPrompt()">添加提示词</button>
-                        <div class="editing-area" id="editingArea">
-                            <textarea class="textarea-edit" id="promptTextarea" placeholder="输入生成提示词..."></textarea>
-                            <div class="edit-buttons">
-                                <button class="btn btn-sm btn-primary" onclick="savePrompt()">保存</button>
-                                <button class="btn btn-sm btn-secondary" onclick="cancelEditPrompt()">取消</button>
-                            </div>
+                    <div class="section-title">🎨 场景图片</div>
+                    
+                    <!-- 顶部操作栏 -->
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding: 12px; background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%); border-radius: 8px;">
+                        <div style="color: #666; font-size: 0.9rem;">
+                            📝 使用场景提示词生成场景效果图
+                        </div>
+                        <button class="btn btn-primary" onclick="generateSceneImage()" style="padding: 8px 20px; font-size: 0.9rem;">
+                            🖼️ 生成图片
+                        </button>
+                    </div>
+                    
+                    <!-- 图片历史列表 -->
+                    <div id="savedImages" style="min-height: 150px;">
+                        <div class="empty-state">
+                            <div class="empty-state-icon">🎬</div>
+                            <p>还没有生成场景图片</p>
                         </div>
                     </div>
                 </div>
-                `}
-
-                ${scene.atmosphere ? `
-                <div class="section">
-                    <div class="section-title">🎨 场景气氛</div>
-                    <div class="description-box">${scene.atmosphere}</div>
-                </div>
-                ` : ''}
-
-                ${scene.characters && Array.isArray(scene.characters) && scene.characters.length > 0 ? `
-                <div class="section">
-                    <div class="section-title">👥 涉及角色</div>
-                    <div class="characters-involved">
-                        ${scene.characters.map(char => `<span class="character-badge">${char}</span>`).join('')}
-                    </div>
-                </div>
-                ` : ''}
-
-                ${scene.props && Array.isArray(scene.props) && scene.props.length > 0 ? `
-                <div class="section">
-                    <div class="section-title">🎭 场景道具</div>
-                    <div class="characters-involved">
-                        ${scene.props.map(prop => `<span class="character-badge">${prop}</span>`).join('')}
-                    </div>
-                </div>
-                ` : ''}
-
-                ${scene.images && Array.isArray(scene.images) && scene.images.length > 0 ? `
-                <div class="section">
-                    <div class="section-title">📸 参考图片</div>
-                    <div class="image-gallery">
-                        ${scene.images.map(img => `
-                            <div class="image-item">
-                                <img src="${img.url || img}" alt="参考图片">
-                            </div>
-                        `).join('')}
-                    </div>
-                </div>
-                ` : ''}
 
                 <div class="section">
                     <div class="action-buttons">
-                        <button class="btn btn-primary" onclick="generateSceneImages()">📸 生成参考图片</button>
                         <button class="btn btn-secondary" onclick="goBack()">返回列表</button>
                     </div>
                 </div>
@@ -572,115 +559,1028 @@
 
             document.getElementById('cardBody').innerHTML = bodyHTML;
 
+            // 重新填充表单（因为 innerHTML 会清空）
+            document.getElementById('sceneDescription').value = currentScene.description || '';
+            document.getElementById('sceneOverviewPrompt').value = currentScene.scene_overview_prompt || '';
+            document.getElementById('sceneObjectsPrompt').value = currentScene.scene_objects_prompt || '';
+
             document.getElementById('loadingContainer').style.display = 'none';
             document.getElementById('contentContainer').style.display = 'block';
-        }
-
-        function toggleEditPrompt() {
-            const area = document.getElementById('editingArea');
-            area.classList.toggle('active');
-        }
-
-        function startEditPrompt() {
-            const area = document.getElementById('editingArea');
-            area.classList.add('active');
-        }
-
-        function cancelEditPrompt() {
-            const area = document.getElementById('editingArea');
-            area.classList.remove('active');
-        }
-
-        function savePrompt() {
-            const textarea = document.getElementById('promptTextarea');
-            const newPrompt = textarea.value.trim();
-
-            if (!newPrompt) {
-                showError('提示词不能为空');
-                return;
-            }
-
-            currentScene.prompt = newPrompt;
             
-            const storageKey = `scene_${sceneId || sceneIndex}`;
-            localStorage.setItem(storageKey, JSON.stringify(currentScene));
-
-            renderSceneDetail();
-            showSuccess('提示词已保存');
+            // 加载场景图片列表
+            loadSceneImages();
         }
 
-        async function generateSceneImages() {
-            // 使用 projectId 或 novelId
-            const apiId = projectId || novelId;
-            if (!apiId || !currentScene.prompt) {
-                showError('场景信息不完整，无法生成图片');
+        // 读取场景介绍
+        function readSceneDescription() {
+            const description = document.getElementById('sceneDescription').value;
+            
+            if (!description || !description.trim()) {
+                showError('场景介绍为空，无法读取');
                 return;
             }
+            
+            // 直接填充到场景介绍提示框
+            document.getElementById('sceneOverviewPrompt').value = description;
+            showSuccess('✅ 已读取场景介绍！请记得保存');
+        }
 
+        // 保存场景描述
+        async function saveSceneDescription() {
             try {
-                const btn = event.target;
-                btn.disabled = true;
-                btn.textContent = '生成中...';
+                const description = document.getElementById('sceneDescription').value;
+                
+                if (!description.trim()) {
+                    showError('请输入场景描述');
+                    return;
+                }
 
-                const response = await fetch(`/api/novels/${apiId}/scenes/generate-images`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
+                const response = await fetch(`/api/assets/${sceneId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ description })
+                });
+
+                if (!response.ok) throw new Error('保存失败');
+
+                const result = await response.json();
+                currentScene.description = result.asset?.description || description;
+                
+                showSuccess('✅ 描述已保存！');
+            } catch (error) {
+                console.error('❌ 保存描述失败:', error);
+                showError('保存失败：' + error.message);
+            }
+        }
+
+        // 保存场景提示词
+        async function saveScenePrompts() {
+            try {
+                const sceneOverviewPrompt = document.getElementById('sceneOverviewPrompt').value;
+                const sceneObjectsPrompt = document.getElementById('sceneObjectsPrompt').value;
+
+                const response = await fetch(`/api/assets/${sceneId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        sceneId: currentScene.id,
-                        sceneTitle: currentScene.title,
-                        prompt: currentScene.prompt
+                        scene_overview_prompt: sceneOverviewPrompt,
+                        scene_objects_prompt: sceneObjectsPrompt
                     })
                 });
 
+                if (!response.ok) throw new Error('保存失败');
+
+                const result = await response.json();
+                currentScene.scene_overview_prompt = result.asset?.scene_overview_prompt || sceneOverviewPrompt;
+                currentScene.scene_objects_prompt = result.asset?.scene_objects_prompt || sceneObjectsPrompt;
+                
+                showSuccess('✅ 提示词已保存！');
+            } catch (error) {
+                console.error('❌ 保存提示词失败:', error);
+                showError('保存失败：' + error.message);
+            }
+        }
+
+        // 生成场景图片
+        async function generateSceneImage() {
+            const sceneOverviewPrompt = document.getElementById('sceneOverviewPrompt').value || '';
+            const sceneObjectsPrompt = document.getElementById('sceneObjectsPrompt').value || '';
+            
+            // 合并两个提示词
+            const combinedPrompts = [];
+            if (sceneOverviewPrompt.trim()) {
+                combinedPrompts.push(sceneOverviewPrompt.trim());
+            }
+            if (sceneObjectsPrompt.trim()) {
+                combinedPrompts.push(sceneObjectsPrompt.trim());
+            }
+            
+            const finalPrompt = combinedPrompts.join('\n\n');
+            
+            if (!finalPrompt) {
+                showError('请先填写场景提示词（场景介绍提示 或 场景物体提示词）');
+                return;
+            }
+
+            console.log('📝 合并后的提示词:', finalPrompt);
+
+            // 打开材料生成弹窗
+            currentMaterialType = 'scene_image';
+            currentTargetInput = 'sceneImage';
+            
+            // 加载 API 配置
+            if (availableApis.length === 0) {
+                await loadAvailableApis();
+            }
+            
+            // 过滤文生图 API
+            const filtered = availableApis.filter(api => api.apiType === 'text2image');
+            
+            if (filtered.length === 0) {
+                showError('暂无可用的文生图 API 配置，请先在 API 管理页面配置');
+                return;
+            }
+            
+            // 填充 API 选项
+            const select = document.getElementById('apiConfigSelect');
+            select.innerHTML = filtered.map(api => 
+                `<option value="${api.id}">${api.name} (${api.modelType})</option>`
+            ).join('');
+            
+            // 设置系统提示词（文生图不需要系统提示词，但保留以便统一界面）
+            const systemPrompt = '生成高质量的场景背景图片';
+            document.getElementById('systemPromptInput').value = systemPrompt;
+            
+            // 设置材料提示词（使用合并后的提示词）
+            document.getElementById('materialPromptInput').value = finalPrompt;
+            
+            // 更新弹窗标题
+            document.getElementById('materialGenerateModal').querySelector('h2').textContent = '🖼️ 生成场景图片';
+            
+            // 显示弹窗
+            document.getElementById('materialGenerateModal').style.display = 'flex';
+        }
+
+        // ========== AI 编辑场景描述 ==========
+        
+        // 打开 AI 编辑场景描述对话框
+        async function openEditSceneDialog() {
+            // 加载 API 配置
+            if (availableApis.length === 0) {
+                await loadAvailableApis();
+            }
+            
+            // 填充 API 选项
+            const select = document.getElementById('editSceneApiSelect');
+            const text2textApis = availableApis.filter(api => api.apiType === 'text2text');
+            
+            if (text2textApis.length === 0) {
+                select.innerHTML = '<option value="">暂无可用的 API 配置</option>';
+                showError('暂无可用的文生文 API 配置，请先配置');
+                return;
+            }
+            
+            select.innerHTML = '<option value="">请选择API配置...</option>' + 
+                text2textApis.map(api => `<option value="${api.id}">${api.name} (${api.modelType})</option>`).join('');
+            
+            // 设置默认系统提示词 - 包含小说上下文
+            let systemPromptText = '你是一个专业的环境艺术家和地点设计师，擅长为动画和视觉作品创作背景环境描述。';
+            
+            // 添加地点名称
+            systemPromptText += '\n\n地点名称：「' + (currentScene.name || '未命名地点') + '」';
+            
+            // 如果场景有现有描述，也加入作为参考
+            if (currentScene.description && currentScene.description.trim()) {
+                systemPromptText += '\n\n当前场景描述：' + currentScene.description;
+            }
+            
+            systemPromptText += '\n\n请生成一个详细的场景描述，包括环境、氛围、光线、物体摆设等。';
+            
+            document.getElementById('editSceneSystemPrompt').value = systemPromptText;
+            
+            // 隐藏预览区域
+            document.getElementById('scenePreviewSection').style.display = 'none';
+            
+            // 显示对话框
+            document.getElementById('editSceneDialog').style.display = 'flex';
+        }
+        
+        // 关闭 AI 编辑对话框
+        function closeEditSceneDialog() {
+            document.getElementById('editSceneDialog').style.display = 'none';
+            generatedSceneContent = '';
+        }
+        
+        // 生成场景描述
+        async function generateSceneDescription() {
+            const apiConfigId = document.getElementById('editSceneApiSelect').value;
+            if (!apiConfigId) {
+                showError('请选择一个 API 配置');
+                return;
+            }
+            
+            const systemPrompt = document.getElementById('editSceneSystemPrompt').value;
+            if (!systemPrompt.trim()) {
+                showError('请输入系统提示词');
+                return;
+            }
+            
+            const btn = document.getElementById('generateSceneDescBtn');
+            const originalText = btn.innerHTML;
+            
+            try {
+                btn.disabled = true;
+                btn.innerHTML = '🔄 生成中...';
+                
+                // 加载小说内容作为上下文
+                let novelContent = '';
+                try {
+                    const novelResponse = await fetch(`/api/novels/${novelId}`);
+                    if (novelResponse.ok) {
+                        const novelData = await novelResponse.json();
+                        if (novelData.content) {
+                            novelContent = novelData.content;
+                            console.log('✅ 已加载小说内容，长度:', novelContent.length);
+                        }
+                    }
+                } catch (error) {
+                    console.warn('⚠️ 加载小说内容失败:', error);
+                }
+                
+                // 构建用户提示词，包含小说上下文
+                let userPrompt = '请生成详细的场景描述。';
+                if (novelContent) {
+                    userPrompt = '小说内容：\n' + novelContent + '\n\n请根据上面的小说内容，为场景「' + (currentScene.name || '未命名场景') + '」生成一个详细的场景描述，包括环境、氛围、光线、物体摆设等。请确保场景描述与小说的故事背景和氛围相匹配。';
+                }
+                
+                // 调用 AI 服务
+                const response = await fetch('/api/adapters/call-ai-service', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        apiConfigId,
+                        systemPrompt,
+                        content: userPrompt,  // 后端期望的字段名是 content
+                        temperature: 0.7
+                    })
+                });
+                
                 if (!response.ok) {
                     const error = await response.json();
                     throw new Error(error.message || '生成失败');
                 }
-
-                showSuccess('场景参考图片已生成！');
-                // 刷新页面以显示新生成的图片
-                setTimeout(() => init(), 1500);
+                
+                const result = await response.json();
+                console.log('🔍 AI返回数据:', result);
+                
+                // 后端返回的数据结构是 { success: true, result: ... }
+                let content = '';
+                if (result.result) {
+                    // 如果 result 是字符串，直接使用
+                    if (typeof result.result === 'string') {
+                        content = result.result;
+                    } 
+                    // 如果 result 是对象，尝试提取常见字段
+                    else if (typeof result.result === 'object') {
+                        content = result.result.content || result.result.text || result.result.message || JSON.stringify(result.result);
+                    }
+                } else {
+                    // 兼容旧格式
+                    content = result.content || result.text || result.message || '';
+                }
+                
+                generatedSceneContent = content;
+                
+                if (!generatedSceneContent || generatedSceneContent.trim() === '') {
+                    throw new Error('生成结果为空');
+                }
+                
+                // 显示预览
+                document.getElementById('scenePreviewContent').textContent = generatedSceneContent;
+                document.getElementById('scenePreviewSection').style.display = 'block';
+                
+                showSuccess('✅ 生成成功！请检查并确认保存');
+                
             } catch (error) {
                 console.error('生成失败:', error);
-                showError('生成场景参考图片失败: ' + error.message);
+                showError('生成失败：' + error.message);
             } finally {
-                event.target.disabled = false;
-                event.target.textContent = '📸 生成参考图片';
+                btn.disabled = false;
+                btn.innerHTML = originalText;
             }
         }
+        
+        // 确认保存场景描述
+        async function confirmSaveSceneDescription() {
+            if (!generatedSceneContent) {
+                showError('没有生成的内容');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/assets/${sceneId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ description: generatedSceneContent })
+                });
+                
+                if (!response.ok) throw new Error('保存失败');
+                
+                const result = await response.json();
+                currentScene.description = result.asset?.description || generatedSceneContent;
+                
+                // 更新页面上的输入框
+                document.getElementById('sceneDescription').value = currentScene.description;
+                
+                showSuccess('✅ 场景描述已保存！');
+                closeEditSceneDialog();
+                
+            } catch (error) {
+                console.error('保存失败:', error);
+                showError('保存失败：' + error.message);
+            }
+        }
+        
+        // 重新生成
+        function regenerateSceneDescription() {
+            document.getElementById('scenePreviewSection').style.display = 'none';
+            generatedSceneContent = '';
+            generateSceneDescription();
+        }
 
+        // 加载已保存的图片
+        // 返回列表页
         function goBack() {
-            if (projectId) {
-                window.location.href = `project-scene.html?id=${projectId}`;
-            } else if (novelId) {
-                window.location.href = `project-asset-extraction.html?id=${novelId}`;
-            } else {
-                window.history.back();
-            }
+            window.location.href = `project-asset-extraction.html?id=${novelId}`;
         }
 
+        // 显示成功消息
         function showSuccess(message) {
             const el = document.getElementById('successMessage');
             el.textContent = message;
             el.classList.add('show');
-            
-            setTimeout(() => {
-                el.classList.remove('show');
-            }, 3000);
+            setTimeout(() => el.classList.remove('show'), 3000);
         }
 
+        // 显示错误消息
         function showError(message) {
-            const el = document.getElementById('errorMessageBox');
+            const el = document.getElementById('errorMessage');
             el.textContent = message;
             el.classList.add('show');
-            
-            setTimeout(() => {
-                el.classList.remove('show');
-            }, 3000);
+            setTimeout(() => el.classList.remove('show'), 3000);
         }
 
+        // ========== AI 生成相关 ==========
+        
+        // 打开生成弹窗
+        async function openGenerateModal(materialType, promptFieldId) {
+            currentMaterialType = materialType;
+            
+            // 加载API配置
+            if (availableApis.length === 0) {
+                await loadAvailableApis();
+            }
+            
+            // 获取当前提示词
+            const promptValue = document.getElementById(promptFieldId)?.value || '';
+            
+            const modal = document.getElementById('materialGenerateModal');
+            
+            // 确保弹窗处于原始状态（如果之前被修改过）
+            if (modal.dataset.originalContent) {
+                const modalContent = modal.querySelector('div[style*="background: white"]');
+                if (modalContent) {
+                    modalContent.innerHTML = modal.dataset.originalContent;
+                }
+            }
+            
+            // 设置标题和内容（使用防御性编程）
+            const typeNameElement = document.getElementById('materialTypeName');
+            if (typeNameElement) {
+                typeNameElement.textContent = getMaterialTypeName(materialType);
+            }
+            
+            const promptInput = document.getElementById('materialPromptInput');
+            if (promptInput) {
+                promptInput.value = promptValue;
+            }
+            
+            // 设置默认系统提示词
+            const systemPrompt = getSystemPrompt(materialType);
+            const systemInput = document.getElementById('systemPromptInput');
+            if (systemInput) {
+                systemInput.value = systemPrompt;
+            }
+            
+            // 加载API选项
+            await loadApiOptions(materialType);
+            
+            // 显示弹窗
+            modal.style.display = 'flex';
+        }
+
+        // 关闭生成弹窗
+        function closeMaterialGenerateModal() {
+            const modal = document.getElementById('materialGenerateModal');
+            modal.style.display = 'none';
+            
+            // 恢复原始内容（如果有保存）
+            if (modal.dataset.originalContent) {
+                const modalContent = modal.querySelector('div[style*="background: white"]');
+                if (modalContent) {
+                    modalContent.innerHTML = modal.dataset.originalContent;
+                }
+            }
+        }
+
+        // 加载可用的 API 配置
+        async function loadAvailableApis() {
+            try {
+                const response = await fetch('/api/configs');
+                if (!response.ok) {
+                    console.warn('加载 API 配置失败');
+                    return;
+                }
+                const configs = await response.json();
+                availableApis = (configs || []).filter(api => api.enabled);
+                console.log('加载了', availableApis.length, '个可用的 API 配置');
+            } catch (error) {
+                console.error('加载 API 配置失败:', error);
+            }
+        }
+
+        // 加载API选项
+        async function loadApiOptions(materialType) {
+            const apiType = getApiType(materialType);
+            const select = document.getElementById('apiConfigSelect');
+            
+            // 注意：从数据库返回的字段名是 apiType（驼峰）
+            const filtered = availableApis.filter(api => api.apiType === apiType);
+            
+            if (filtered.length === 0) {
+                select.innerHTML = '<option value="">暂无可用的API配置</option>';
+                return;
+            }
+            
+            select.innerHTML = filtered.map(api => 
+                `<option value="${api.id}">${api.name} (${api.modelType})</option>`
+            ).join('');
+        }
+
+        // 获取材料类型名称
+        function getMaterialTypeName(type) {
+            const names = {
+                'scene_overview_prompt': '场景介绍提示',
+                'scene_objects_prompt': '场景物体提示词'
+            };
+            return names[type] || '提示词';
+        }
+
+        // 获取系统提示词
+        function getSystemPrompt(materialType) {
+            const prompts = {
+                'scene_overview_prompt': '你是一个专业的环境艺术家和地点设计师，擅长创作动画和视觉作品的背景环境描述。基于已有的场景介绍，生成适合图像生成的提示词。',
+                'scene_objects_prompt': '你是一个专业的道具设计师，擅长描述地点中的物体、道具和细节元素。'
+            };
+            return prompts[materialType] || '你是一个专业的AI助手。';
+        }
+
+        // 获取API类型
+        function getApiType(materialType) {
+            // 场景提示词使用文生文
+            return 'text2text';
+        }
+
+        // 开始生成
+        async function startMaterialGeneration() {
+            const apiConfigId = document.getElementById('apiConfigSelect').value;
+            if (!apiConfigId) {
+                showError('请选择一个API配置');
+                return;
+            }
+            
+            const systemPrompt = document.getElementById('systemPromptInput').value;
+            const materialPrompt = document.getElementById('materialPromptInput').value;
+            const temperature = parseFloat(document.getElementById('temperatureSlider').value);
+            
+            if (!materialPrompt.trim()) {
+                showError('请输入材料提示词');
+                return;
+            }
+
+            // 判断是否为提示词生成
+            const isPromptGeneration = currentMaterialType === 'scene_overview_prompt' || currentMaterialType === 'scene_objects_prompt';
+            // 判断是否为场景图片生成
+            const isSceneImageGeneration = currentMaterialType === 'scene_image';
+            
+            if (isPromptGeneration) {
+                // 提示词生成：不关闭弹窗，显示加载状态
+                showModalGenerating();
+                
+                try {
+                    // 生成文本提示词
+                    const result = await generateTextMaterial(apiConfigId, systemPrompt, materialPrompt, temperature);
+                                
+                    // 提示词生成成功，在弹窗内显示结果
+                    const generatedPrompt = result.content || result.text || result;
+                    if (generatedPrompt) {
+                        // 存储临时提示词
+                        tempPromptGeneration = {
+                            type: currentMaterialType,
+                            content: generatedPrompt
+                        };
+                        // 在弹窗内显示结果
+                        showModalResult(generatedPrompt);
+                    }
+                } catch (error) {
+                    console.error('生成材料失败:', error);
+                    showModalError(error.message);
+                }
+            } else if (isSceneImageGeneration) {
+                // 场景图片生成：不关闭弹窗，显示加载状态
+                showModalGenerating('🖼️ 正在生成场景图片...');
+                
+                try {
+                    // 调用文生图 API
+                    const result = await generateImageMaterial(apiConfigId, materialPrompt);
+                    
+                    // 生成成功，关闭配置弹窗，显示预览弹窗
+                    if (result && result.images && result.images.length > 0) {
+                        // 关闭配置弹窗
+                        closeMaterialGenerateModal();
+                        
+                        // 存储临时图片数据
+                        tempGeneratedImage = result.images[0];
+                        
+                        // 显示预览弹窗
+                        showImagePreviewModal(tempGeneratedImage);
+                    } else {
+                        showModalError('生成失败：未返回图片');
+                    }
+                } catch (error) {
+                    console.error('生成场景图片失败:', error);
+                    showModalError('生成失败：' + error.message);
+                }
+            } else {
+                // 其他素材生成：关闭配置弹窗，显示生成中状态
+                closeMaterialGenerateModal();
+                showError('素材生成功能开发中...');
+            }
+        }
+
+        // 生成文本材料
+        async function generateTextMaterial(apiConfigId, systemPrompt, prompt, temperature) {
+            const response = await fetch('/api/adapters/call-ai-service', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    apiConfigId,
+                    systemPrompt,
+                    content: prompt,  // 后端期望的字段名是 content
+                    temperature
+                })
+            });
+
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.message || '生成失败');
+            }
+
+            const result = await response.json();
+            console.log('🔍 AI返回数据:', result);
+            
+            // 后端返回的数据结构是 { success: true, result: ... }
+            let content = '';
+            if (result.result) {
+                if (typeof result.result === 'string') {
+                    content = result.result;
+                } else if (typeof result.result === 'object') {
+                    content = result.result.content || result.result.text || result.result.message || JSON.stringify(result.result);
+                }
+            } else {
+                content = result.content || result.text || result.message || '';
+            }
+            
+            return { content: content, text: content };
+        }
+
+        // 生成图片材料
+        async function generateImageMaterial(apiConfigId, prompt) {
+            // 获取 API 配置信息
+            const apiConfig = availableApis.find(api => api.id === apiConfigId);
+            if (!apiConfig) {
+                throw new Error('找不到 API 配置');
+            }
+            
+            // 生成随机种子（通用逻辑）
+            const randomSeed = Math.floor(Math.random() * 4294967295);
+            console.log('🎲 生成随机种子:', randomSeed);
+            
+            // 如果是 ComfyUI，使用专用接口
+            if (apiConfig.modelType === 'ComfyUI') {
+                return await generateComfyUIImage(apiConfig, prompt);
+            }
+            
+            // 其他模型使用通用接口
+            const response = await fetch('/api/adapters/call-ai-service', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    apiConfigId,
+                    content: prompt,  // 图片生成只需要 prompt
+                    seed: randomSeed  // 添加随机种子
+                })
+            });
+
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.message || '生成失败');
+            }
+
+            const result = await response.json();
+            console.log('🖼️ 图片生成返回数据:', result);
+            
+            // 返回的数据结构应该包含 images 数组
+            return result.result || result;
+        }
+        
+        // ComfyUI 图片生成
+        async function generateComfyUIImage(apiConfig, prompt) {
+            try {
+                // 生成随机种子（范围：0 到 4294967295，即 2^32 - 1）
+                const randomSeed = Math.floor(Math.random() * 4294967295);
+                
+                console.log('📝 准备调用 ComfyUI:');
+                console.log('  - API配置:', apiConfig);
+                console.log('  - 工作流ID:', apiConfig.workflowTemplate);
+                console.log('  - 提示词:', prompt);
+                console.log('  - 随机种子:', randomSeed);
+                        
+                // 调用 ComfyUI 提交任务接口
+                const response = await fetch('/api/comfyui/task/submit', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        workflowId: apiConfig.workflowTemplate,
+                        scenarioType: 'text2image',
+                        params: {
+                            prompt: prompt,
+                            seed: randomSeed  // 添加随机种子
+                        }
+                    })
+                });
+                        
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.message || 'ComfyUI 执行失败');
+                }
+                        
+                const result = await response.json();
+                console.log('🖼️ ComfyUI 返回数据:', result);
+                        
+                // ComfyUI 返回格式：{ success: true, taskId, outputs: { images: [...] } }
+                if (result.success && result.outputs) {
+                    return result.outputs;
+                }
+                        
+                throw new Error('返回数据格式异常');
+                        
+            } catch (error) {
+                console.error('ComfyUI 图片生成失败:', error);
+                throw error;
+            }
+        }
+
+        // 添加场景图片到历史
+        async function addSceneImageToHistory(imageData) {
+            try {
+                // 这里可以将图片保存到后端，暂时先存储到 localStorage
+                const historyKey = `scene_images_${sceneId}`;
+                let history = JSON.parse(localStorage.getItem(historyKey) || '[]');
+                
+                history.unshift({
+                    id: Date.now(),
+                    url: imageData.url,
+                    filename: imageData.filename,
+                    timestamp: new Date().toISOString()
+                });
+                
+                // 保留最近10张
+                if (history.length > 10) {
+                    history = history.slice(0, 10);
+                }
+                
+                localStorage.setItem(historyKey, JSON.stringify(history));
+            } catch (error) {
+                console.error('保存图片历史失败:', error);
+            }
+        }
+
+        // 加载场景图片列表
+        function loadSceneImages() {
+            try {
+                const historyKey = `scene_images_${sceneId}`;
+                console.log('🔍 正在加载场景图片历史，Key:', historyKey);
+                
+                const history = JSON.parse(localStorage.getItem(historyKey) || '[]');
+                console.log('📚 加载到', history.length, '条历史记录');
+                
+                const container = document.getElementById('savedImages');
+                if (!container) {
+                    console.error('❌ 找不到 savedImages 容器');
+                    return;
+                }
+                
+                if (history.length === 0) {
+                    console.log('ℹ️ 暂无历史记录，显示空状态');
+                    container.innerHTML = `
+                        <div class="empty-state" style="min-height: 100px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #999;">
+                            <div style="font-size: 2rem; margin-bottom: 8px;">🎬</div>
+                            <p style="margin: 0; font-size: 0.9rem;">还没有生成场景图片</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                // 获取当前主图 URL
+                const currentMainImage = currentScene?.file_path || '';
+                console.log('🖼️ 当前主图:', currentMainImage);
+                
+                // 显示图像数量提示
+                let html = `<div style="margin-bottom: 15px; padding: 10px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 8px; text-align: center; font-weight: 600;">
+                    📚 共有 ${history.length} 次生成记录
+                </div>`;
+                
+                html += '<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px;">';
+                
+                history.forEach((img, index) => {
+                    const isLatest = index === 0;
+                    const isMainImage = img.url === currentMainImage;
+                    const borderColor = isMainImage ? '#28a745' : (isLatest ? '#667eea' : '#e0e0e0');
+                    
+                    html += `
+                        <div style="border: 2px solid ${borderColor}; border-radius: 10px; padding: 8px; position: relative; background: white; transition: transform 0.2s ease;" 
+                             onmouseover="this.style.transform='scale(1.02)'" 
+                             onmouseout="this.style.transform='scale(1)'">
+                            ${isMainImage ? '<div style="position: absolute; top: 5px; right: 5px; background: #28a745; color: white; padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; z-index: 1;">主图</div>' : ''}
+                            ${isLatest && !isMainImage ? '<div style="position: absolute; top: 5px; right: 5px; background: #667eea; color: white; padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; z-index: 1;">最新</div>' : ''}
+                            <img src="${img.url}" 
+                                 alt="场景图片" 
+                                 style="width: 100%; height: 180px; object-fit: cover; border-radius: 6px; cursor: pointer;"
+                                 onclick="viewSceneImageLarge('${img.url}')">
+                            <div style="margin-top: 6px; font-size: 0.75rem; color: #666;">
+                                <div>📅 ${new Date(img.timestamp).toLocaleString('zh-CN', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</div>
+                            </div>
+                            <div style="display: flex; gap: 4px; margin-top: 6px;">
+                                <button onclick="viewSceneImageLarge('${img.url}')" 
+                                        style="flex: 1; padding: 5px; background: #667eea; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.75rem;">
+                                    👁️ 查看
+                                </button>
+                                <button onclick="setSceneMainImage('${img.url}')" 
+                                        style="flex: 1; padding: 5px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.75rem;" 
+                                        ${isMainImage ? 'disabled' : ''}>
+                                    ${isMainImage ? '✅ 已设置' : '✅ 主图'}
+                                </button>
+                                <button onclick="deleteSceneImage(${img.id})" 
+                                        style="padding: 5px 8px; background: #ef4444; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.75rem;">
+                                    🗑️
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                });
+                
+                html += '</div>';
+                container.innerHTML = html;
+                console.log('✅ 场景图片列表渲染完成');
+                
+            } catch (error) {
+                console.error('加载图片列表失败:', error);
+            }
+        }
+
+        // 删除场景图片
+        function deleteSceneImage(imageId) {
+            if (!confirm('确定要删除这张图片吗？')) {
+                return;
+            }
+            
+            try {
+                const historyKey = `scene_images_${sceneId}`;
+                let history = JSON.parse(localStorage.getItem(historyKey) || '[]');
+                
+                history = history.filter(img => img.id !== imageId);
+                
+                localStorage.setItem(historyKey, JSON.stringify(history));
+                
+                loadSceneImages();
+                showSuccess('✅ 图片已删除');
+            } catch (error) {
+                console.error('删除图片失败:', error);
+                showError('删除失败：' + error.message);
+            }
+        }
+
+        // 查看场景图片大图
+        function viewSceneImageLarge(imagePath) {
+            const modal = document.createElement('div');
+            modal.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0,0,0,0.9);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                z-index: 10000;
+                cursor: pointer;
+            `;
+            
+            modal.innerHTML = `
+                <div style="max-width: 90%; max-height: 90%; position: relative;">
+                    <img src="${imagePath}" style="max-width: 100%; max-height: 90vh; border-radius: 10px;" alt="场景大图">
+                    <button onclick="this.parentElement.parentElement.remove()" 
+                            style="position: absolute; top: -40px; right: 0; padding: 10px 20px; background: white; border: none; border-radius: 8px; cursor: pointer; font-size: 1.2rem;">
+                        ✖ 关闭
+                    </button>
+                </div>
+            `;
+            
+            modal.onclick = () => modal.remove();
+            document.body.appendChild(modal);
+        }
+
+        // 设置场景主图
+        async function setSceneMainImage(imagePath) {
+            if (!confirm('确认将此图像设为场景主图？')) return;
+            
+            try {
+                const response = await fetch(`/api/assets/${sceneId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        file_path: imagePath,
+                        imageUrl: imagePath
+                    })
+                });
+                
+                if (!response.ok) {
+                    throw new Error('设置主图失败');
+                }
+                
+                // 更新本地数据
+                currentScene.file_path = imagePath;
+                currentScene.imageUrl = imagePath;
+                
+                // 重新渲染
+                renderSceneDetail();
+                showSuccess('主图已更新！');
+            } catch (error) {
+                console.error('设置主图失败:', error);
+                showError('设置主图失败：' + error.message);
+            }
+        }
+
+        // 显示图片预览弹窗
+        function showImagePreviewModal(imageData) {
+            const modal = document.getElementById('imagePreviewModal');
+            const previewImg = document.getElementById('previewImage');
+            
+            // 设置图片源
+            previewImg.src = imageData.url || imageData;
+            
+            // 显示弹窗
+            modal.style.display = 'flex';
+        }
+
+        // 关闭图片预览弹窗
+        function closeImagePreviewModal() {
+            const modal = document.getElementById('imagePreviewModal');
+            modal.style.display = 'none';
+            
+            // 清空临时数据
+            tempGeneratedImage = null;
+        }
+
+        // 确认并保存图片
+        async function confirmAndSaveImage() {
+            if (!tempGeneratedImage) {
+                showError('没有可保存的图片');
+                return;
+            }
+            
+            try {
+                // 添加到场景图片历史
+                await addSceneImageToHistory(tempGeneratedImage);
+                
+                // 关闭预览弹窗
+                closeImagePreviewModal();
+                
+                // 刷新图片列表
+                loadSceneImages();
+                
+                showSuccess('✅ 场景图片已保存！');
+            } catch (error) {
+                console.error('保存图片失败:', error);
+                showError('保存失败：' + error.message);
+            }
+        }
+
+        // 在弹窗内显示加载状态
+        function showModalGenerating(message) {
+            const modal = document.getElementById('materialGenerateModal');
+            const modalContent = modal.querySelector('div[style*="background: white"]');
+            
+            // 保存原始内容，以便错误时恢复
+            if (!modal.dataset.originalContent) {
+                modal.dataset.originalContent = modalContent.innerHTML;
+            }
+            
+            const displayMessage = message || '🤖 AI 正在生成...';
+            
+            modalContent.innerHTML = `
+                <div style="text-align: center; padding: 60px 40px;">
+                    <div style="width: 80px; height: 80px; border: 5px solid #f3f3f3; border-top: 5px solid #667eea; border-radius: 50%; margin: 0 auto 30px; animation: spin 1s linear infinite;"></div>
+                    <h3 style="color: #667eea; margin: 0 0 15px 0; font-size: 1.3rem;">${displayMessage}</h3>
+                    <p style="color: #999; margin: 0; font-size: 0.95rem;">请稍候，这可能需要几秒钟或更长时间</p>
+                </div>
+            `;
+        }
+        
+        // 在弹窗内显示生成结果
+        function showModalResult(content) {
+            const modal = document.getElementById('materialGenerateModal');
+            const modalContent = modal.querySelector('div[style*="background: white"]');
+            
+            const typeName = getMaterialTypeName(currentMaterialType);
+            
+            modalContent.innerHTML = `
+                <div style="padding: 30px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                        <h2 style="margin: 0; color: #667eea; font-size: 1.3rem;">✨ 生成结果</h2>
+                        <button onclick="closeMaterialGenerateModal()" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #999;">&times;</button>
+                    </div>
+                    
+                    <div style="background: #f8f9fa; border-radius: 10px; padding: 20px; margin: 20px 0; max-height: 400px; overflow-y: auto; border: 2px solid #667eea;">
+                        <div style="color: #666; font-size: 0.85rem; margin-bottom: 10px; font-weight: 600;">${typeName}</div>
+                        <pre style="white-space: pre-wrap; word-wrap: break-word; margin: 0; font-family: inherit; font-size: 0.95rem; line-height: 1.8; color: #333;">${content}</pre>
+                    </div>
+                    
+                    <div style="background: #fff3cd; border-radius: 8px; padding: 15px; margin: 20px 0; border-left: 4px solid #ffc107;">
+                        <div style="color: #856404; font-size: 0.9rem;">
+                            💡 <strong>提示：</strong>请仔细检查生成的内容，确认后将应用到输入框
+                        </div>
+                    </div>
+                    
+                    <div style="display: flex; gap: 15px; margin-top: 30px;">
+                        <button onclick="rejectPromptAndClose()" style="flex: 1; padding: 14px; background: #f0f0f0; border: none; border-radius: 8px; cursor: pointer; color: #666; font-weight: 600; font-size: 1rem;">
+                            🗑️ 放弃
+                        </button>
+                        <button onclick="confirmApplyPromptFromModal()" style="flex: 2; padding: 14px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 1rem;">
+                            ✅ 确认应用
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+        
+        // 放弃并关闭弹窗
+        function rejectPromptAndClose() {
+            tempPromptGeneration = null;
+            closeMaterialGenerateModal();
+        }
+        
+        // 在弹窗内显示错误
+        function showModalError(errorMessage) {
+            const modal = document.getElementById('materialGenerateModal');
+            const modalContent = modal.querySelector('div[style*="background: white"]');
+            
+            modalContent.innerHTML = `
+                <div style="padding: 30px; text-align: center;">
+                    <div style="font-size: 4rem; margin-bottom: 20px;">❌</div>
+                    <h3 style="color: #f44336; margin: 0 0 15px 0;">生成失败</h3>
+                    <p style="color: #666; margin-bottom: 30px;">${errorMessage}</p>
+                    <button onclick="closeMaterialGenerateModal()" style="padding: 12px 30px; background: #f0f0f0; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;">
+                        关闭
+                    </button>
+                </div>
+            `;
+        }
+        
+        // 确认应用提示词
+        function confirmApplyPromptFromModal() {
+            if (!tempPromptGeneration) {
+                showError('没有可应用的内容');
+                return;
+            }
+            
+            const { type, content } = tempPromptGeneration;
+            
+            // 根据类型应用到对应的输入框
+            if (type === 'scene_overview_prompt') {
+                document.getElementById('sceneOverviewPrompt').value = content;
+                showSuccess('✅ 场景介绍提示已应用！请记得保存');
+            } else if (type === 'scene_objects_prompt') {
+                document.getElementById('sceneObjectsPrompt').value = content;
+                showSuccess('✅ 场景物体提示词已应用！请记得保存');
+            }
+            
+            // 清空临时数据并关闭弹窗
+            tempPromptGeneration = null;
+            closeMaterialGenerateModal();
+        }
+
+        // 温度滑块事件
+        const tempSlider = document.getElementById('temperatureSlider');
+        if (tempSlider) {
+            tempSlider.addEventListener('input', function() {
+                document.getElementById('tempValueDisplay').textContent = this.value;
+            });
+        }
+
+        // 页面加载完成后初始化
         window.addEventListener('load', init);
     </script>
 </body>

@@ -358,7 +358,7 @@
                 </li>
                 <li class="step-item" data-step="4">
                     <div class="step-number">步骤 4</div>
-                    <div class="step-name">场景设计</div>
+                    <div class="step-name">地点场景管理</div>
                 </li>
                 <li class="step-item" data-step="5">
                     <div class="step-number">步骤 5</div>
@@ -422,7 +422,7 @@
                 <div class="card">
                     <div class="btn-group">
                         <button class="btn btn-primary btn-full" onclick="nextStep()">
-                            下一步：场景设计 →
+                            下一步：地点场景管理 →
                         </button>
                     </div>
                 </div>
@@ -830,7 +830,7 @@
                     body: JSON.stringify({ step: 4 })
                 });
                 
-                // 跳转到场景设计页面
+                // 跳转到地点场景管理页面
                 window.location.href = `project-scene.html?id=${projectId}`;
             } catch (error) {
                 console.error('更新步骤失败:', error);

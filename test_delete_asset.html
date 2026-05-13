@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>测试删除素材功能</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #5568d3;
+        }
+        .result {
+            margin-top: 10px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 5px;
+            white-space: pre-wrap;
+        }
+        .delete-btn {
+            background: #ff4444;
+        }
+        .delete-btn:hover {
+            background: #cc0000;
+        }
+    </style>
+</head>
+<body>
+    <h1>🧪 删除素材功能测试</h1>
+    
+    <div class="test-section">
+        <h2>1. 获取剧集素材</h2>
+        <label>
+            剧集ID: <input type="number" id="episodeId" value="1" style="padding: 5px;">
+        </label>
+        <button onclick="getAssets()">获取素材列表</button>
+        <div id="assetsList" class="result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>2. 删除素材</h2>
+        <label>
+            素材ID: <input type="number" id="assetId" value="" style="padding: 5px;">
+        </label>
+        <button class="delete-btn" onclick="deleteAsset()">删除素材</button>
+        <div id="deleteResult" class="result"></div>
+    </div>
+
+    <script>
+        async function getAssets() {
+            const episodeId = document.getElementById('episodeId').value;
+            const resultDiv = document.getElementById('assetsList');
+            
+            try {
+                resultDiv.textContent = '加载中...';
+                
+                const response = await fetch(`/api/episodes/${episodeId}/assets`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    const assets = data.assets || [];
+                    let html = `找到 ${assets.length} 个素材:\n\n`;
+                    
+                    assets.forEach(asset => {
+                        html += `ID: ${asset.id} | 类型: ${asset.asset_type} | 名称: ${asset.asset_name || asset.asset_id}\n`;
+                    });
+                    
+                    resultDiv.textContent = html;
+                } else {
+                    resultDiv.textContent = '获取失败: ' + data.message;
+                }
+            } catch (error) {
+                resultDiv.textContent = '错误: ' + error.message;
+            }
+        }
+        
+        async function deleteAsset() {
+            const episodeId = document.getElementById('episodeId').value;
+            const assetId = document.getElementById('assetId').value;
+            const resultDiv = document.getElementById('deleteResult');
+            
+            if (!assetId) {
+                alert('请输入素材ID');
+                return;
+            }
+            
+            if (!confirm('确定要删除这个素材吗？')) {
+                return;
+            }
+            
+            try {
+                resultDiv.textContent = '删除中...';
+                
+                const response = await fetch(`/api/episodes/${episodeId}/assets/${assetId}`, {
+                    method: 'DELETE'
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    resultDiv.textContent = '✅ 删除成功！\n\n' + JSON.stringify(data, null, 2);
+                    
+                    // 自动刷新素材列表
+                    setTimeout(() => getAssets(), 500);
+                } else {
+                    resultDiv.textContent = '❌ 删除失败: ' + data.message;
+                }
+            } catch (error) {
+                resultDiv.textContent = '❌ 错误: ' + error.message;
+            }
+        }
+        
+        // 页面加载时自动获取素材列表
+        window.addEventListener('DOMContentLoaded', () => {
+            getAssets();
+        });
+    </script>
+</body>
+</html>

@@ -3,8 +3,9 @@
  * 这是生成服务和具体场景实现之间的中间层
  */
 
-const { ScenarioFactory } = require('./adapters/scenarios/ScenarioFactory');
-const { AdapterFactory } = require('./adapters/AdapterFactory');
+const { getInitializedFactory } = require('./adapters/scenarios/ScenarioFactory');
+const AdapterFactory = require('./adapters/AdapterFactory');
+const axios = require('axios');
 
 class FrameworkIntegrator {
   /**
@@ -16,18 +17,21 @@ class FrameworkIntegrator {
    * @returns {Promise} 生成结果
    */
   static async executeWithScenario(apiType, config, content, options = {}) {
-    console.log('\n========== 场景工厂执行 =========');
+    console.log('\n========== 场景工厂执行 =========')
     console.log('场景类型:', apiType);
     console.log('厂商:', config.vendor);
 
     try {
-      // 1. 创建场景实例
-      const scenario = ScenarioFactory.create(apiType);
-      if (!scenario) {
+      // 1. 获取已初始化的场景工厂
+      const factory = await getInitializedFactory();
+      
+      // 2. 获取场景实例
+      if (!factory.hasScenario(apiType)) {
         throw new Error(`不支持的场景: ${apiType}`);
       }
+      const scenario = factory.getScenario(apiType);
 
-      // 2. 获取或创建适配器
+      // 3. 获取或创建适配器
       const adapter = AdapterFactory.getAdapter(config.vendor);
       if (!adapter) {
         throw new Error(`不支持的厂商: ${config.vendor}`);
@@ -36,18 +40,57 @@ class FrameworkIntegrator {
       console.log('场景:', scenario.constructor.name);
       console.log('适配器:', adapter.constructor.name);
 
-      // 3. 执行场景
-      const result = await scenario.execute({
-        config,
-        adapter,
-        content,
-        options
+      // 4. 验证输入
+      const validation = scenario.validateInput(content);
+      if (!validation.valid) {
+        return {
+          success: false,
+          message: '输入验证失败: ' + validation.errors.join(', '),
+          error: validation.errors.join(', ')
+        };
+      }
+
+      // 5. 转换输入
+      let transformedInput;
+      try {
+        transformedInput = scenario.transformInput(content);
+        console.log('输入转换成功:', transformedInput);
+      } catch (error) {
+        return {
+          success: false,
+          message: `输入转换失败: ${error.message}`,
+          error: error.message
+        };
+      }
+
+      // 6. 构建 API 请求
+      const apiRequest = adapter.transformRequest(transformedInput, config);
+      console.log('构建 API 请求:', {
+        method: apiRequest.method,
+        url: apiRequest.url
       });
 
+      // 7. 发送 API 请求
+      const apiResponse = await axios({
+        method: apiRequest.method,
+        url: apiRequest.url,
+        headers: apiRequest.headers,
+        data: apiRequest.data,
+        timeout: apiRequest.timeout || 90000
+      });
+      console.log('API 调用成功');
+
+      // 8. 转换响应
+      const transformedResponse = adapter.transformResponse(apiResponse.data);
+      console.log('响应转换成功');
+
+      // 9. 转换为场景输出
+      const output = scenario.transformOutput(transformedResponse);
       console.log('✅ 场景执行完成');
+      
       return {
         success: true,
-        data: result,
+        data: output,
         message: '✅ 生成成功'
       };
     } catch (error) {
@@ -72,8 +115,11 @@ class FrameworkIntegrator {
     console.log('厂商:', config.vendor);
 
     try {
-      const scenario = ScenarioFactory.create(apiType);
-      if (!scenario) {
+      // 1. 获取已初始化的场景工厂
+      const factory = await getInitializedFactory();
+      
+      // 2. 检查场景是否存在
+      if (!factory.hasScenario(apiType)) {
         return {
           success: false,
           message: `不支持的场景: ${apiType}`,

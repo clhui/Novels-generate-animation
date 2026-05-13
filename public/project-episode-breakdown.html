@@ -468,6 +468,17 @@
             border-color: #667eea;
             background: #f0f4ff;
         }
+        
+        /* 匹配AI清单的资产高亮 */
+        .asset-option.matched {
+            border-color: #4caf50;
+            background: #e8f5e9;
+        }
+        
+        .asset-option.matched.selected {
+            border-color: #4caf50;
+            background: #c8e6c9;
+        }
 
         .asset-option-name {
             font-weight: 600;
@@ -602,9 +613,14 @@
                     <div class="card">
                         <div class="card-title">
                             <span>剧集列表</span>
-                            <button class="btn btn-primary btn-sm" onclick="showCreateEpisodeModal()">
-                                + 创建剧集
-                            </button>
+                            <div style="display: flex; gap: 10px;">
+                                <button class="btn btn-success btn-sm" onclick="showAISplitModal()" style="background: #28a745;">
+                                    🤖 AI拆分剧集
+                                </button>
+                                <button class="btn btn-primary btn-sm" onclick="showCreateEpisodeModal()">
+                                    + 创建剧集
+                                </button>
+                            </div>
                         </div>
                         <div id="episodesContainer" class="loading">
                             <div class="spinner"></div>
@@ -633,6 +649,93 @@
                         </div>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI拆分剧集模态框 -->
+    <div id="aiSplitModal" class="modal">
+        <div class="modal-content" style="max-width: 600px;">
+            <div class="modal-header">
+                <h3 class="modal-title">🤖 AI拆分剧集</h3>
+                <button class="close-btn" onclick="closeModal('aiSplitModal')">&times;</button>
+            </div>
+            
+            <p style="color: #666; margin-bottom: 20px; line-height: 1.6;">
+                使用AI智能分析小说内容，自动拆分为多个剧集，每个剧集包含标题、概要和主要内容。
+            </p>
+            
+            <form id="aiSplitForm" onsubmit="startAISplit(event)">
+                <div class="form-group">
+                    <label class="form-label">🤖 选择AI模型</label>
+                    <select class="form-control" id="aiModelSelect" required>
+                        <option value="">请选择AI模型...</option>
+                    </select>
+                    <small style="color: #999; display: block; margin-top: 5px;">
+                        选择用于分析和拆分小说的AI模型
+                    </small>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">📊 剧集数量</label>
+                    <input type="number" 
+                           class="form-control" 
+                           id="episodeCount" 
+                           min="2" 
+                           max="20" 
+                           value="3" 
+                           required
+                           placeholder="请输入要拆分的剧集数量（2-20）">
+                    <small style="color: #999; display: block; margin-top: 5px;">
+                        建议根据小说长度选择合适的剧集数量
+                    </small>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">🎯 拆分策略</label>
+                    <select class="form-control" id="splitStrategy">
+                        <option value="balanced">均衡拆分（各剧集长度相近）</option>
+                        <option value="plot">剧情导向（根据情节转折拆分）</option>
+                        <option value="climax">高潮导向（每集都有高潮）</option>
+                    </select>
+                </div>
+                
+                <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('aiSplitModal')">取消</button>
+                    <button type="submit" class="btn btn-success" id="aiSplitBtn" style="background: #28a745;">
+                        🚀 开始AI拆分
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- AI拆分生成中弹窗 -->
+    <div id="aiSplitProgressModal" class="modal">
+        <div class="modal-content" style="max-width: 500px;">
+            <div style="text-align: center; padding: 30px;">
+                <div class="spinner" style="width: 50px; height: 50px; margin: 0 auto 20px;"></div>
+                <h3 style="color: #667eea; margin-bottom: 10px;">🤖 AI正在分析小说...</h3>
+                <p style="color: #999; font-size: 0.9rem;">这可能需要几分钟，请耐心等待</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI拆分结果确认弹窗 -->
+    <div id="aiSplitResultModal" class="modal">
+        <div class="modal-content" style="max-width: 800px; max-height: 90vh; overflow-y: auto;">
+            <div class="modal-header">
+                <h3 class="modal-title">✅ AI拆分完成 - 请确认</h3>
+                <button class="close-btn" onclick="closeModal('aiSplitResultModal')">&times;</button>
+            </div>
+            
+            <div id="aiSplitResultContent" style="margin-bottom: 20px;"></div>
+            
+            <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('aiSplitResultModal')">取消</button>
+                <button type="button" class="btn btn-success" onclick="confirmAISplitResult()" style="background: #28a745;">
+                    ✅ 确认保存
+                </button>
             </div>
         </div>
     </div>
@@ -753,6 +856,7 @@
         let allCharacters = [];
         let allSceneAssets = [];
         let allCostumes = [];
+        let pendingAISplitResult = null; // 存储待确认的AI拆分结果
         let selectedAssets = {
             characters: [],
             scenes: [],
@@ -801,6 +905,293 @@
                 loadEpisodes();
             } else if (tabName === 'scenes') {
                 loadScenes();
+            }
+        }
+        
+        // 显示AI拆分模态框
+        async function showAISplitModal() {
+            const modal = document.getElementById('aiSplitModal');
+            modal.classList.add('show');
+            
+            // 加载AI模型列表
+            await loadAIModelsForSplit();
+        }
+        
+        // 加载可用的AI模型列表
+        async function loadAIModelsForSplit() {
+            try {
+                const response = await fetch('/api/api-configs?apiType=text2text');
+                const data = await response.json();
+                
+                const select = document.getElementById('aiModelSelect');
+                select.innerHTML = '<option value="">请选择AI模型...</option>';
+                
+                if (data.success && data.data && data.data.length > 0) {
+                    data.data.forEach(api => {
+                        if (api.enabled) {
+                            const option = document.createElement('option');
+                            option.value = api.id;
+                            option.textContent = `${api.name} (${api.modelType} - ${api.modelName})`;
+                            select.appendChild(option);
+                        }
+                    });
+                } else {
+                    console.warn('没有可用的text2text API配置');
+                    const option = document.createElement('option');
+                    option.value = '';
+                    option.textContent = '暂无可用的AI模型';
+                    select.appendChild(option);
+                }
+            } catch (error) {
+                console.error('加载AI模型列表失败:', error);
+                alert('加载AI模型列表失败，请检查网络连接');
+            }
+        }
+        
+        // 开始 AI 拆分剧集
+        async function startAISplit(event) {
+            event.preventDefault();
+                    
+            const aiModelId = document.getElementById('aiModelSelect').value;
+            const episodeCount = document.getElementById('episodeCount').value;
+            const splitStrategy = document.getElementById('splitStrategy').value;
+                            
+            // 验证输入
+            if (!aiModelId) {
+                alert('请选择AI模型');
+                return;
+            }
+                            
+            if (!episodeCount || episodeCount < 2 || episodeCount > 20) {
+                alert('请输入2-20之间的剧集数量');
+                return;
+            }
+                    
+            // 关闭选择模态框，显示生成中模态框
+            closeModal('aiSplitModal');
+            openModal('aiSplitProgressModal');
+                            
+            try {
+                console.log('🤖 开始AI拆分剧集...', {
+                    novelId,
+                    aiModelId,
+                    episodeCount,
+                    splitStrategy
+                });
+                                
+                // 调用后端AI拆分接口（不直接保存）
+                const response = await fetch('/api/episodes/ai-split-preview', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        novelId: novelId,
+                        apiConfigId: aiModelId,
+                        episodeCount: parseInt(episodeCount),
+                        strategy: splitStrategy
+                    })
+                });
+                                
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({ message: 'AI拆分失败' }));
+                    throw new Error(errorData.message || 'AI拆分失败');
+                }
+                                
+                const result = await response.json();
+                console.log('✅ AI拆分成功:', result);
+                        
+                // 关闭生成中模态框
+                closeModal('aiSplitProgressModal');
+                        
+                // 保存结果并显示确认弹窗
+                pendingAISplitResult = result.episodes;
+                showAISplitResultDialog(result.episodes);
+                                
+            } catch (error) {
+                console.error('❌ AI拆分失败:', error);
+                closeModal('aiSplitProgressModal');
+                alert(`AI拆分失败：${error.message}`);
+            }
+        }
+        
+        // 显示AI拆分结果确认弹窗
+        function showAISplitResultDialog(episodes) {
+            const contentDiv = document.getElementById('aiSplitResultContent');
+                    
+            // 检查冲突的剧集编号
+            const conflictNumbers = [];
+            episodes.forEach(ep => {
+                const episodeNum = ep.episodeNumber;
+                const exists = currentEpisodes.find(e => e.episode_number === episodeNum);
+                if (exists) {
+                    conflictNumbers.push(episodeNum);
+                }
+            });
+                    
+            let html = '';
+                    
+            // 如果有冲突，显示警告和选择
+            if (conflictNumbers.length > 0) {
+                html += `
+                    <div style="background: #fff3cd; padding: 15px; border-radius: 8px; margin-bottom: 20px; border-left: 4px solid #ffc107;">
+                        <h4 style="color: #856404; margin: 0 0 10px 0;">⚠️ 检测到剧集编号冲突</h4>
+                        <p style="color: #856404; margin: 0 0 10px 0;">
+                            当前已存在第 ${conflictNumbers.join(', ')} 集，共 ${conflictNumbers.length} 个剧集与AI生成的编号冲突。
+                        </p>
+                        <div style="margin-top: 15px;">
+                            <label style="display: block; margin-bottom: 10px; color: #856404; font-weight: 600;">请选择处理方式：</label>
+                            <div style="display: flex; gap: 10px;">
+                                <label style="display: flex; align-items: center; cursor: pointer; padding: 10px; background: white; border: 2px solid #ffc107; border-radius: 5px; flex: 1;">
+                                    <input type="radio" name="conflictAction" value="replace" checked style="margin-right: 8px;">
+                                    <div>
+                                        <strong>替换冲突剧集</strong>
+                                        <div style="font-size: 0.85rem; color: #666;">删除冲突的剧集，使用AI生成的新剧集</div>
+                                    </div>
+                                </label>
+                                <label style="display: flex; align-items: center; cursor: pointer; padding: 10px; background: white; border: 2px solid #28a745; border-radius: 5px; flex: 1;">
+                                    <input type="radio" name="conflictAction" value="append" style="margin-right: 8px;">
+                                    <div>
+                                        <strong>追加到末尾</strong>
+                                        <div style="font-size: 0.85rem; color: #666;">保留现有剧集，新剧集编号自动顺延</div>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else {
+                html += `
+                    <div style="background: #e8f5e9; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+                        <h4 style="color: #2e7d32; margin: 0 0 10px 0;">✅ 成功生成 ${episodes.length} 个剧集</h4>
+                        <p style="color: #666; margin: 0;">未检测到剧集编号冲突，可以直接保存。</p>
+                    </div>
+                `;
+            }
+                    
+            html += '<div style="max-height: 500px; overflow-y: auto;">';
+                    
+            episodes.forEach((ep, index) => {
+                const isConflict = conflictNumbers.includes(ep.episodeNumber);
+                const assets = ep.requiredAssets || { characters: [], costumes: [], locations: [] };
+                
+                html += `
+                    <div style="border: 1px solid ${isConflict ? '#ffc107' : '#e0e0e0'}; border-radius: 8px; padding: 15px; margin-bottom: 15px; background: white;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                            <div style="font-size: 0.9rem; color: #667eea; font-weight: 600;">第 ${ep.episodeNumber || (index + 1)} 集</div>
+                            ${isConflict ? '<span style="background: #fff3cd; color: #856404; padding: 2px 8px; border-radius: 3px; font-size: 0.75rem;">⚠️ 冲突</span>' : ''}
+                        </div>
+                        <h4 style="margin: 0 0 10px 0; color: #333;">${ep.title || '未命名剧集'}</h4>
+                        <div style="background: #f8f9fa; padding: 10px; border-radius: 5px; margin-bottom: 10px;">
+                            <strong style="color: #666;">概要：</strong>
+                            <p style="margin: 5px 0 0 0; color: #555;">${ep.summary || '无概要'}</p>
+                        </div>
+                        
+                        <!-- 资产清单 -->
+                        ${(assets.characters.length > 0 || assets.costumes.length > 0 || assets.locations.length > 0) ? `
+                            <div style="background: #e3f2fd; padding: 10px; border-radius: 5px; margin-bottom: 10px; border-left: 3px solid #2196f3;">
+                                <strong style="color: #1976d2;">🎭 需要的资产：</strong>
+                                <div style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 10px;">
+                                    ${assets.characters.length > 0 ? `
+                                        <div style="flex: 1; min-width: 150px;">
+                                            <div style="font-size: 0.85rem; color: #1976d2; font-weight: 600; margin-bottom: 5px;">👤 角色 (${assets.characters.length})</div>
+                                            <div style="font-size: 0.8rem; color: #555;">${assets.characters.join(', ')}</div>
+                                        </div>
+                                    ` : ''}
+                                    ${assets.costumes.length > 0 ? `
+                                        <div style="flex: 1; min-width: 150px;">
+                                            <div style="font-size: 0.85rem; color: #1976d2; font-weight: 600; margin-bottom: 5px;">👔 服装 (${assets.costumes.length})</div>
+                                            <div style="font-size: 0.8rem; color: #555;">${assets.costumes.join(', ')}</div>
+                                        </div>
+                                    ` : ''}
+                                    ${assets.locations.length > 0 ? `
+                                        <div style="flex: 1; min-width: 150px;">
+                                            <div style="font-size: 0.85rem; color: #1976d2; font-weight: 600; margin-bottom: 5px;">🏞️ 地点 (${assets.locations.length})</div>
+                                            <div style="font-size: 0.8rem; color: #555;">${assets.locations.join(', ')}</div>
+                                        </div>
+                                    ` : ''}
+                                </div>
+                            </div>
+                        ` : ''}
+                        
+                        <div style="max-height: 150px; overflow-y: auto; background: #fafafa; padding: 10px; border-radius: 5px; font-size: 0.85rem; color: #666;">
+                            <strong>内容片段：</strong>
+                            <p style="margin: 5px 0 0 0; white-space: pre-wrap;">${(ep.content || '无内容').substring(0, 300)}${ep.content && ep.content.length > 300 ? '...' : ''}</p>
+                        </div>
+                        ${ep.cliffhanger ? `
+                            <div style="background: #fff3cd; padding: 10px; border-radius: 5px; margin-top: 10px; font-size: 0.85rem;">
+                                <strong style="color: #856404;">伏笔：</strong>
+                                <span style="color: #856404;">${ep.cliffhanger}</span>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            });
+                    
+            html += '</div>';
+            contentDiv.innerHTML = html;
+                    
+            openModal('aiSplitResultModal');
+        }
+        
+        // 确认保存AI拆分结果
+        async function confirmAISplitResult() {
+            if (!pendingAISplitResult || pendingAISplitResult.length === 0) {
+                alert('没有待保存的剧集');
+                return;
+            }
+            
+            // 获取用户选择的冲突处理方式
+            const actionRadios = document.getElementsByName('conflictAction');
+            let conflictAction = 'none'; // 默认无冲突
+            for (const radio of actionRadios) {
+                if (radio.checked) {
+                    conflictAction = radio.value;
+                    break;
+                }
+            }
+                    
+            try {
+                // 调用后端保存接口
+                const response = await fetch('/api/episodes/batch-save', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        novelId: novelId,
+                        episodes: pendingAISplitResult,
+                        conflictAction: conflictAction  // 传递冲突处理方式
+                    })
+                });
+                        
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({ message: '保存失败' }));
+                    throw new Error(errorData.message || '保存失败');
+                }
+                        
+                const result = await response.json();
+                console.log('✅ 剧集保存成功:', result);
+                        
+                // 关闭确认弹窗
+                closeModal('aiSplitResultModal');
+                        
+                // 清空待确认数据
+                pendingAISplitResult = null;
+                        
+                // 重新加载剧集列表
+                await loadEpisodes();
+                        
+                // 显示成功消息
+                let message = `✅ 成功保存 ${result.saved || 0} 个剧集！`;
+                if (result.replaced > 0) {
+                    message += `（替换了 ${result.replaced} 个冲突剧集）`;
+                }
+                showSuccess(message);
+                        
+            } catch (error) {
+                console.error('❌ 保存剧集失败:', error);
+                alert(`保存失败：${error.message}`);
             }
         }
 
@@ -854,11 +1245,41 @@
                     return;
                 }
 
+                // 加载每个剧集的素材数据
+                await loadEpisodeAssets();
                 renderEpisodes();
             } catch (error) {
                 console.error('Error loading episodes:', error);
                 container.innerHTML = `<div class="empty-state"><p>加载失败: ${error.message}</p></div>`;
             }
+        }
+
+        // 加载所有剧集的素材数据
+        async function loadEpisodeAssets() {
+            const episodeAssetsMap = {};
+            
+            for (const ep of currentEpisodes) {
+                try {
+                    const response = await fetch(`/api/episodes/${ep.id}/assets`);
+                    if (response.ok) {
+                        const data = await response.json();
+                        const assets = data.assets || [];
+                        episodeAssetsMap[ep.id] = {
+                            characters: assets.filter(a => a.asset_type === 'character').length,
+                            scenes: assets.filter(a => a.asset_type === 'scene').length,
+                            costumes: assets.filter(a => a.asset_type === 'costume').length
+                        };
+                    } else {
+                        episodeAssetsMap[ep.id] = { characters: 0, scenes: 0, costumes: 0 };
+                    }
+                } catch (error) {
+                    console.error(`加载剧集 ${ep.id} 素材失败:`, error);
+                    episodeAssetsMap[ep.id] = { characters: 0, scenes: 0, costumes: 0 };
+                }
+            }
+            
+            // 存储到全局变量
+            window.episodeAssetsMap = episodeAssetsMap;
         }
 
         // 渲染剧集列表
@@ -867,9 +1288,10 @@
             container.innerHTML = `
                 <div class="episodes-grid">
                     ${currentEpisodes.map(ep => {
-                        const mainChars = ep.main_characters ? JSON.parse(ep.main_characters) : [];
-                        const mainScenes = ep.main_scenes ? JSON.parse(ep.main_scenes) : [];
-                        const mainCostumes = ep.main_costumes ? JSON.parse(ep.main_costumes) : [];
+                        // 从 episodeAssetsMap 获取实际的素材数量
+                        const counts = window.episodeAssetsMap && window.episodeAssetsMap[ep.id] 
+                            ? window.episodeAssetsMap[ep.id] 
+                            : { characters: 0, scenes: 0, costumes: 0 };
                         
                         return `
                             <div class="episode-card">
@@ -881,24 +1303,24 @@
                                 <div class="episode-meta">
                                     <div class="episode-meta-item">
                                         <span>👤</span>
-                                        <span>${mainChars.length} 角色</span>
+                                        <span>${counts.characters} 角色</span>
                                     </div>
                                     <div class="episode-meta-item">
                                         <span>🏞️</span>
-                                        <span>${mainScenes.length} 场景</span>
+                                        <span>${counts.scenes} 场景</span>
                                     </div>
                                     <div class="episode-meta-item">
                                         <span>👔</span>
-                                        <span>${mainCostumes.length} 服装</span>
+                                        <span>${counts.costumes} 服装</span>
                                     </div>
                                 </div>
                                 ${ep.cliffhanger ? `<div style="background: #fff3cd; padding: 10px; border-radius: 5px; font-size: 0.85rem; margin-bottom: 10px;"><strong>伏笔：</strong>${ep.cliffhanger}</div>` : ''}
                                 <div class="episode-actions">
-                                    <button class="btn btn-sm btn-primary" onclick="selectEpisodeAssets('${ep.id}')">
-                                        配置资产
+                                    <button class="btn btn-sm btn-info" onclick="viewEpisodeDetail('${ep.id}')">
+                                        📝 查看详情
                                     </button>
-                                    <button class="btn btn-sm btn-info" onclick="viewEpisodeScenes('${ep.id}')">
-                                        查看镜头
+                                    <button class="btn btn-sm btn-danger" onclick="deleteEpisode('${ep.id}', ${ep.episode_number})">
+                                        🗑️ 删除
                                     </button>
                                 </div>
                             </div>
@@ -971,9 +1393,6 @@
                                     ${scene.character_expression ? `<div class="scene-asset-item">😊 ${scene.character_expression}</div>` : ''}
                                 </div>
                                 <div class="scene-actions">
-                                    <button class="btn btn-sm btn-primary" onclick="configureScene('${scene.id}')">
-                                        配置资产
-                                    </button>
                                     <button class="btn btn-sm btn-success" onclick="generateSceneAssets('${scene.id}')">
                                         生成素材
                                     </button>
@@ -987,33 +1406,93 @@
 
         // 选择剧集级资产
         async function selectEpisodeAssets(episodeId) {
+            const episode = currentEpisodes.find(ep => ep.id === episodeId);
+            if (!episode) {
+                alert('剧集不存在');
+                return;
+            }
+            
+            // 智能解析字段（兼容数组和JSON字符串）
+            const parseField = (field) => {
+                if (!field) return [];
+                if (Array.isArray(field)) return field;
+                if (typeof field === 'string') {
+                    try {
+                        return JSON.parse(field);
+                    } catch (e) {
+                        console.warn('解析失败:', field, e);
+                        return [];
+                    }
+                }
+                return [];
+            };
+            
+            // 解析AI生成的资产清单
+            const aiCharacters = parseField(episode.main_characters);
+            const aiScenes = parseField(episode.main_scenes);
+            const aiCostumes = parseField(episode.main_costumes);
+            
             document.getElementById('selectedEpisodeId').value = episodeId;
             
-            // 填充资产选项
-            document.getElementById('characterOptions').innerHTML = allCharacters.map(char => `
-                <div class="asset-option" data-id="${char.id}" onclick="toggleAssetSelection('characters', '${char.id}')">
-                    <div class="asset-option-name">${char.name}</div>
-                </div>
-            `).join('');
-
-            document.getElementById('sceneAssetOptions').innerHTML = allSceneAssets.map(scene => `
-                <div class="asset-option" data-id="${scene.id}" onclick="toggleAssetSelection('scenes', '${scene.id}')">
-                    <div class="asset-option-name">${scene.name}</div>
-                </div>
-            `).join('');
-
-            document.getElementById('costumeOptions').innerHTML = allCostumes.map(costume => `
-                <div class="asset-option" data-id="${costume.id}" onclick="toggleAssetSelection('costumes', '${costume.id}')">
-                    <div class="asset-option-name">${costume.name}</div>
-                </div>
-            `).join('');
+            // 生成角色选项（显示AI提取的名称，并智能匹配）
+            let characterHTML = '';
+            if (aiCharacters.length > 0) {
+                characterHTML += '<div style="background: #e3f2fd; padding: 10px; border-radius: 5px; margin-bottom: 15px; border-left: 3px solid #2196f3;"><strong style="color: #1976d2;">🤖 AI提取的角色：</strong> ' + aiCharacters.join(', ') + '</div>';
+            }
+            characterHTML += allCharacters.map(char => {
+                // 智能匹配：检查名称是否在AI清单中
+                const isMatched = aiCharacters.some(aiName => 
+                    char.name.includes(aiName) || aiName.includes(char.name)
+                );
+                return `
+                    <div class="asset-option ${isMatched ? 'matched' : ''}" data-id="${char.id}" onclick="toggleAssetSelection('characters', '${char.id}')">
+                        <div class="asset-option-name">${char.name} ${isMatched ? '<span style="color: #4caf50; font-size: 0.8rem;">✅ 匹配</span>' : ''}</div>
+                    </div>
+                `;
+            }).join('');
+            document.getElementById('characterOptions').innerHTML = characterHTML;
+            
+            // 生成地点选项
+            let sceneHTML = '';
+            if (aiScenes.length > 0) {
+                sceneHTML += '<div style="background: #e3f2fd; padding: 10px; border-radius: 5px; margin-bottom: 15px; border-left: 3px solid #2196f3;"><strong style="color: #1976d2;">🤖 AI提取的地点：</strong> ' + aiScenes.join(', ') + '</div>';
+            }
+            sceneHTML += allSceneAssets.map(scene => {
+                const isMatched = aiScenes.some(aiName => 
+                    scene.name.includes(aiName) || aiName.includes(scene.name)
+                );
+                return `
+                    <div class="asset-option ${isMatched ? 'matched' : ''}" data-id="${scene.id}" onclick="toggleAssetSelection('scenes', '${scene.id}')">
+                        <div class="asset-option-name">${scene.name} ${isMatched ? '<span style="color: #4caf50; font-size: 0.8rem;">✅ 匹配</span>' : ''}</div>
+                    </div>
+                `;
+            }).join('');
+            document.getElementById('sceneAssetOptions').innerHTML = sceneHTML;
+            
+            // 生成服装选项
+            let costumeHTML = '';
+            if (aiCostumes.length > 0) {
+                costumeHTML += '<div style="background: #e3f2fd; padding: 10px; border-radius: 5px; margin-bottom: 15px; border-left: 3px solid #2196f3;"><strong style="color: #1976d2;">🤖 AI提取的服装：</strong> ' + aiCostumes.join(', ') + '</div>';
+            }
+            costumeHTML += allCostumes.map(costume => {
+                const isMatched = aiCostumes.some(aiName => 
+                    costume.name.includes(aiName) || aiName.includes(costume.name) ||
+                    (costume.description && costume.description.includes(aiName))
+                );
+                return `
+                    <div class="asset-option ${isMatched ? 'matched' : ''}" data-id="${costume.id}" onclick="toggleAssetSelection('costumes', '${costume.id}')">
+                        <div class="asset-option-name">${costume.name} ${isMatched ? '<span style="color: #4caf50; font-size: 0.8rem;">✅ 匹配</span>' : ''}</div>
+                        ${costume.description ? `<div style="font-size: 0.8rem; color: #666;">${costume.description}</div>` : ''}
+                    </div>
+                `;
+            }).join('');
+            document.getElementById('costumeOptions').innerHTML = costumeHTML;
 
             // 加载已选择的资产
-            const episode = currentEpisodes.find(ep => ep.id === episodeId);
             if (episode) {
-                selectedAssets.characters = episode.main_characters ? JSON.parse(episode.main_characters) : [];
-                selectedAssets.scenes = episode.main_scenes ? JSON.parse(episode.main_scenes) : [];
-                selectedAssets.costumes = episode.main_costumes ? JSON.parse(episode.main_costumes) : [];
+                selectedAssets.characters = parseField(episode.main_characters);
+                selectedAssets.scenes = parseField(episode.main_scenes);
+                selectedAssets.costumes = parseField(episode.main_costumes);
                 document.getElementById('cliffhangerInput').value = episode.cliffhanger || '';
                 
                 // 更新UI显示选中状态
@@ -1202,14 +1681,71 @@
         function closeModal(modalId) {
             document.getElementById(modalId).classList.remove('show');
         }
+        
+        function openModal(modalId) {
+            document.getElementById(modalId).classList.add('show');
+        }
+        
+        // 显示成功消息
+        function showSuccess(message) {
+            const messageBox = document.createElement('div');
+            messageBox.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                padding: 15px 25px;
+                background: #28a745;
+                color: white;
+                border-radius: 8px;
+                box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+                z-index: 10000;
+                font-weight: 600;
+                animation: slideIn 0.3s ease;
+            `;
+            messageBox.textContent = message;
+            document.body.appendChild(messageBox);
+            
+            setTimeout(() => {
+                messageBox.remove();
+            }, 3000);
+        }
 
         function viewEpisodeScenes(episodeId) {
             switchTab('scenes');
             loadScenes(episodeId);
         }
+        
+        // 查看剧集详情
+        function viewEpisodeDetail(episodeId) {
+            window.location.href = `episode-detail.html?episodeId=${episodeId}&novelId=${novelId}`;
+        }
 
         function generateSceneAssets(sceneId) {
             alert('生成镜头素材功能待实现，镜头ID: ' + sceneId);
+        }
+        
+        // 删除剧集
+        async function deleteEpisode(episodeId, episodeNumber) {
+            if (!confirm(`确定要删除第 ${episodeNumber} 集吗？\n\n注意：删除剧集后，该剧集下的所有镜头也将被删除！`)) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/episodes/${episodeId}`, {
+                    method: 'DELETE'
+                });
+                
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.message || '删除失败');
+                }
+                
+                showSuccess(`第 ${episodeNumber} 集已删除`);
+                await loadEpisodes();
+            } catch (error) {
+                console.error('Error deleting episode:', error);
+                alert('删除失败: ' + error.message);
+            }
         }
 
         // 剧集筛选器

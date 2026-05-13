@@ -27,8 +27,9 @@ class SceneDAO {
         selected_character_id, character_expression, character_action,
         selected_costume_id, selected_scene_id, scene_objects, lighting_style,
         first_frame_image, video_clip_path, voice_audio_path, composed_video_path,
+        continuation_of,
         created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     stmt.run(
@@ -53,6 +54,7 @@ class SceneDAO {
       sceneData.video_clip_path || sceneData.videoClipPath || null,
       sceneData.voice_audio_path || sceneData.voiceAudioPath || null,
       sceneData.composed_video_path || sceneData.composedVideoPath || null,
+      sceneData.continuation_of || sceneData.continuationOf || null,
       now,
       now
     );

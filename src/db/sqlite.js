@@ -63,6 +63,70 @@ const initDatabase = () => {
       FOREIGN KEY (novel_id) REFERENCES novels(id) ON DELETE CASCADE
     )
   `);
+  
+  // 添加 voice_sample_path 列（如果不存在）
+  try {
+    db.exec(`ALTER TABLE assets ADD COLUMN voice_sample_path TEXT`);
+    console.log('✅ 已添加 voice_sample_path 列');
+  } catch (e) {
+    // 列已存在，忽略错误
+  }
+  
+  // 添加 main_voice_sample_id 列（如果不存在）
+  try {
+    db.exec(`ALTER TABLE assets ADD COLUMN main_voice_sample_id TEXT`);
+    console.log('✅ 已添加 main_voice_sample_id 列');
+  } catch (e) {
+    // 列已存在，忽略错误
+  }
+  
+  // 添加 continuation_of 列（如果不存在）
+  try {
+    db.exec(`ALTER TABLE scenes ADD COLUMN continuation_of INTEGER`);
+    console.log('✅ 已添加 continuation_of 列到 scenes 表');
+  } catch (e) {
+    // 列已存在，忽略错误
+  }
+  
+  // 添加 camera_movement 列（如果不存在）
+  try {
+    db.exec(`ALTER TABLE scenes ADD COLUMN camera_movement TEXT`);
+    console.log('✅ 已添加 camera_movement 列到 scenes 表');
+  } catch (e) {
+    // 列已存在，忽略错误
+  }
+  
+  // 添加 sound_effect 列（如果不存在）
+  try {
+    db.exec(`ALTER TABLE scenes ADD COLUMN sound_effect TEXT`);
+    console.log('✅ 已添加 sound_effect 列到 scenes 表');
+  } catch (e) {
+    // 列已存在，忽略错误
+  }
+  
+  // 添加 character_name 列（如果不存在）
+  try {
+    db.exec(`ALTER TABLE scenes ADD COLUMN character_name TEXT`);
+    console.log('✅ 已添加 character_name 列到 scenes 表');
+  } catch (e) {
+    // 列已存在，忽略错误
+  }
+  
+  // 添加 costume_name 列（如果不存在）
+  try {
+    db.exec(`ALTER TABLE scenes ADD COLUMN costume_name TEXT`);
+    console.log('✅ 已添加 costume_name 列到 scenes 表');
+  } catch (e) {
+    // 列已存在，忽略错误
+  }
+  
+  // 添加 location_name 列（如果不存在）
+  try {
+    db.exec(`ALTER TABLE scenes ADD COLUMN location_name TEXT`);
+    console.log('✅ 已添加 location_name 列到 scenes 表');
+  } catch (e) {
+    // 列已存在，忽略错误
+  }
 
   // 剧集表
   db.exec(`
@@ -76,9 +140,6 @@ const initDatabase = () => {
       duration INTEGER,
       status TEXT DEFAULT 'pending',
       cliffhanger TEXT,
-      main_characters TEXT,
-      main_scenes TEXT,
-      main_costumes TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (novel_id) REFERENCES novels(id) ON DELETE CASCADE
@@ -113,6 +174,7 @@ const initDatabase = () => {
       video_clip_path TEXT,
       voice_audio_path TEXT,
       composed_video_path TEXT,
+      continuation_of INTEGER,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (episode_id) REFERENCES episodes(id) ON DELETE CASCADE
@@ -299,6 +361,20 @@ const initDatabase = () => {
       voice_prompt_used TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (character_id) REFERENCES assets(id) ON DELETE CASCADE
+    )
+  `);
+
+  // 服装图像表（生成历史）
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS costume_images (
+      id TEXT PRIMARY KEY,
+      costume_id TEXT NOT NULL,
+      image_path TEXT NOT NULL,
+      prompt TEXT,
+      seed INTEGER,
+      api_config_id TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (costume_id) REFERENCES assets(id) ON DELETE CASCADE
     )
   `);
 

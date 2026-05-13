@@ -193,7 +193,7 @@ class AssetDAO {
     
     stmt.run(
       id,
-      assetData.novelId,
+      assetData.novelId || assetData.novel_id,  // 支持两种命名方式
       type,
       assetData.category || '',
       assetData.name,
@@ -366,6 +366,10 @@ class EpisodeDAO {
     const fields = [];
     const values = [];
     
+    console.log('\n[EpisodeDAO.update] 开始更新');
+    console.log('ID:', id);
+    console.log('更新数据:', JSON.stringify(episodeData, null, 2));
+    
     if (episodeData.title !== undefined) {
       fields.push('title = ?');
       values.push(episodeData.title);
@@ -386,12 +390,19 @@ class EpisodeDAO {
     fields.push('updated_at = CURRENT_TIMESTAMP');
     values.push(id);
     
-    const stmt = db.prepare(`
+    console.log('构造的 fields:', fields);
+    console.log('构造的 values 长度:', values.length);
+    
+    const sql = `
       UPDATE episodes 
       SET ${fields.join(', ')}
       WHERE id = ?
-    `);
+    `;
     
+    console.log('SQL:', sql.replace(/\n/g, ' ').replace(/\s+/g, ' '));
+    console.log('[EpisodeDAO.update] 完成\n');
+    
+    const stmt = db.prepare(sql);
     stmt.run(...values);
     return this.findById(id);
   }
@@ -404,25 +415,47 @@ class EpisodeDAO {
 }
 
 class SceneDAO {
+  // 用于生成唯一ID的计数器
+  static _idCounter = 0;
+  
+  // 生成唯一ID
+  static _generateId() {
+    const timestamp = Date.now();
+    SceneDAO._idCounter = (SceneDAO._idCounter + 1) % 10000;
+    return `${timestamp}_${SceneDAO._idCounter}`;
+  }
+  
   // 创建分镜
   static create(sceneData) {
     const stmt = db.prepare(`
-      INSERT INTO scenes (id, episode_id, scene_number, description, prompt, first_frame_prompt, duration, assets, video_path, status)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO scenes (
+        id, episode_id, scene_number, description, prompt, first_frame_prompt, duration, assets, video_path, status,
+        original_text, dialogue_text, camera_movement, sound_effect, character_name, costume_name, location_name,
+        continuation_of
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     
-    const id = Date.now().toString();
+    const id = SceneDAO._generateId();
     stmt.run(
       id,
-      sceneData.episodeId,
-      sceneData.sceneNumber,
+      sceneData.episodeId || sceneData.episode_id,
+      sceneData.sceneNumber || sceneData.scene_number,
       sceneData.description || '',
       sceneData.prompt || '',
-      sceneData.firstFramePrompt || '',
+      sceneData.firstFramePrompt || sceneData.first_frame_prompt || '',
       sceneData.duration || 0,
       JSON.stringify(sceneData.assets || []),
-      sceneData.videoPath || '',
-      sceneData.status || 'pending'
+      sceneData.videoPath || sceneData.video_path || '',
+      sceneData.status || 'pending',
+      sceneData.originalText || sceneData.original_text || null,
+      sceneData.dialogueText || sceneData.dialogue_text || sceneData.dialogue || null,
+      sceneData.cameraMovement || sceneData.camera_movement || null,
+      sceneData.soundEffect || sceneData.sound_effect || null,
+      sceneData.characterName || sceneData.character_name || null,
+      sceneData.costumeName || sceneData.costume_name || null,
+      sceneData.locationName || sceneData.location_name || null,
+      sceneData.continuationOf || sceneData.continuation_of || null
     );
     
     return this.findById(id);

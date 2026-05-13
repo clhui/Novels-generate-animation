@@ -44,6 +44,23 @@
             transform: translateX(-5px);
         }
 
+        .card {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+        }
+
+        .card-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+        }
+
+        .card-body {
+            padding: 30px;
+        }
+
         .main-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
@@ -82,6 +99,31 @@
         .no-image {
             font-size: 4rem;
             color: #ccc;
+        }
+
+        /* 自定义滚动条样式 */
+        .material-preview::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .material-preview::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+
+        .material-preview::-webkit-scrollbar-thumb {
+            background: #667eea;
+            border-radius: 4px;
+        }
+
+        .material-preview::-webkit-scrollbar-thumb:hover {
+            background: #5568d3;
+        }
+
+        /* Firefox 滚动条 */
+        .material-preview {
+            scrollbar-width: thin;
+            scrollbar-color: #667eea #f1f1f1;
         }
 
         .image-tabs {
@@ -307,6 +349,22 @@
             100% { transform: rotate(360deg); }
         }
 
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes slideUp {
+            from { 
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to { 
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
         .error {
             background: white;
             color: #d32f2f;
@@ -406,12 +464,72 @@
         </div>
 
         <div id="contentContainer" style="display: none;">
-            <div class="main-grid" id="mainContent"></div>
+            <div class="card">
+                <div id="cardHeader" class="card-header"></div>
+                <div id="cardBody" class="card-body"></div>
+            </div>
         </div>
     </div>
 
     <div id="successMessage" class="message success"></div>
     <div id="errorMessageBox" class="message error"></div>
+
+    <!-- AI编辑弹窗 -->
+    <div id="editDialog" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 10000; justify-content: center; align-items: center;">
+        <div style="background: white; border-radius: 12px; width: 90%; max-width: 800px; max-height: 90vh; overflow-y: auto; box-shadow: 0 10px 40px rgba(0,0,0,0.3);">
+            <!-- 弹窗头部 -->
+            <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 12px 12px 0 0; display: flex; justify-content: space-between; align-items: center;">
+                <h3 id="editDialogTitle" style="margin: 0; font-size: 1.3rem;">✏️ AI编辑服装描述</h3>
+                <button onclick="closeEditDialog()" style="background: none; border: none; color: white; font-size: 1.5rem; cursor: pointer; padding: 0; width: 30px; height: 30px;">×</button>
+            </div>
+            
+            <!-- 弹窗内容 -->
+            <div style="padding: 25px;">
+                <!-- API选择 -->
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; font-weight: 600; color: #333; margin-bottom: 8px;">🤖 选择AI模型</label>
+                    <select id="editApiSelect" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 0.95rem;">
+                        <option value="">请选择API配置...</option>
+                    </select>
+                </div>
+                
+                <!-- 系统提示词 -->
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; font-weight: 600; color: #333; margin-bottom: 8px;">📝 系统提示词</label>
+                    <textarea id="editSystemPrompt" 
+                              placeholder="输入系统提示词，指导 AI 如何生成内容..."
+                              style="width: 100%; min-height: 80px; padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 0.9rem; resize: vertical; font-family: inherit;"></textarea>
+                </div>
+                
+                <!-- 生成按钮 -->
+                <button id="generateBtn" onclick="generateDescription()" 
+                        style="width: 100%; padding: 12px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 1rem; margin-bottom: 20px;">
+                    🎨 生成
+                </button>
+                
+                <!-- 生成结果预览 -->
+                <div id="previewSection" style="display: none;">
+                    <div style="border-top: 2px solid #e0e0e0; padding-top: 20px; margin-top: 20px;">
+                        <label style="display: block; font-weight: 600; color: #333; margin-bottom: 8px;">👁️ 生成结果预览</label>
+                        <div id="previewContent" 
+                             style="width: 100%; min-height: 120px; padding: 15px; border: 2px solid #667eea; border-radius: 6px; background: #f8f9ff; font-size: 0.95rem; line-height: 1.6; white-space: pre-wrap;"></div>
+                        
+                        <!-- 确认保存按钮 -->
+                        <div style="display: flex; gap: 10px; margin-top: 15px;">
+                            <button onclick="confirmSave()" 
+                                    style="flex: 1; padding: 12px; background: #28a745; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.95rem;">
+                                ✅ 确认保存
+                            </button>
+                            <button onclick="regenerateDescription()" 
+                                    style="flex: 1; padding: 12px; background: #6c757d; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.95rem;">
+                                🔄 重新生成
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <script src="js/dialog-utils.js"></script>
     <script>
@@ -422,6 +540,8 @@
 
         let currentCostume = null;
         let currentCharacterName = '';
+        let currentEditType = ''; // 'description' 或 'prompt'
+        let generatedContent = '';
 
         async function init() {
             try {
@@ -441,21 +561,34 @@
             try {
                 let costume = null;
 
-                // 先尝试从 localStorage 获取服装数据
-                const storageKey = `costume_${costumeId}`;
-                const stored = localStorage.getItem(storageKey);
-                
-                if (stored) {
-                    costume = JSON.parse(stored);
-                    console.log('从 localStorage 加载了服装数据:', costume);
-                } else if (costumeId) {
-                    // 从服务器加载具体服装
-                    const response = await fetch(`/api/assets?id=${costumeId}`);
-                    if (!response.ok) throw new Error('加载服装失败');
-                    
-                    const data = await response.json();
-                    costume = data.asset || data.data || data;
-                    console.log('从服务器加载了服装:', costume);
+                // 优先从 API 加载最新数据
+                if (costumeId) {
+                    try {
+                        console.log('🔄 从 API 加载服装数据...');
+                        // 使用 /api/assets/:id 直接获取
+                        const response = await fetch(`/api/assets/${costumeId}`);
+                        if (!response.ok) throw new Error('加载服装失败');
+                        
+                        const data = await response.json();
+                        // 提取asset字段
+                        costume = data.asset || data.data || data;
+                        console.log('📦 从 API 加载了服装数据:', costume);
+                        console.log('📝 服装提示词字段:', {
+                            costume_prompt: costume.costume_prompt,
+                            prompt: costume.prompt
+                        });
+                    } catch (apiError) {
+                        console.warn('从 API 加载失败，尝试从 localStorage 加载:', apiError.message);
+                        
+                        // 尝试从 localStorage 获取服装数据
+                        const storageKey = `costume_${costumeId}`;
+                        const stored = localStorage.getItem(storageKey);
+                        
+                        if (stored) {
+                            costume = JSON.parse(stored);
+                            console.log('从 localStorage 加载了服装数据:', costume);
+                        }
+                    }
                 }
 
                 if (!costume) {
@@ -476,7 +609,7 @@
             }
         }
 
-        function renderCostumeDetail() {
+        async function renderCostumeDetail() {
             if (!currentCostume) {
                 document.getElementById('errorContainer').style.display = 'block';
                 document.getElementById('errorMessage').textContent = '找不到服装信息';
@@ -485,185 +618,1133 @@
             }
 
             const costume = currentCostume;
-            const images = costume.images || [];
-            const occasions = costume.occasions || costume.metadata?.occasions || [];
-            const colorScheme = costume.colorScheme || costume.metadata?.colorScheme || '';
 
-            // 构建图片卡片
-            const imageCardHTML = `
-                <div class="image-card">
-                    <div class="image-section">
-                        ${costume.front_image ? `<img id="mainImage" src="${costume.front_image}" alt="${costume.name}">` : 
-                          images.length > 0 ? `<img id="mainImage" src="${images[0]}" alt="${costume.name}">` :
-                          '<div class="no-image">👔</div>'}
+            // 渲染头部 - 两栏布局（参考角色详情页）
+            const headerHTML = `
+                <div style="display: grid; grid-template-columns: 220px 1fr; gap: 30px; align-items: start;">
+                    <!-- 左侧：服装图片区 -->
+                    <div style="display: flex; flex-direction: column; gap: 12px;">
+                        <div style="text-align: center;">
+                            <div style="font-size: 1.5rem; font-weight: 700; color: white; margin-bottom: 4px;">${costume.name}</div>
+                            ${currentCharacterName ? `<div style="font-size: 0.9rem; color: rgba(255,255,255,0.9); font-weight: 600;">👤 ${currentCharacterName}</div>` : ''}
+                        </div>
+                        
+                        <!-- 服装图片 -->
+                        <div style="width: 200px; height: 250px; background: rgba(255,255,255,0.1); border-radius: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: 3rem;">
+                            ${costume.file_path ? `<img src="${costume.file_path}" alt="${costume.name}" style="width: 100%; height: 100%; object-fit: cover;">` : '👔'}
+                        </div>
                     </div>
-                    <div class="image-tabs">
-                        ${costume.front_image ? `<div class="image-tab active" onclick="switchImage('${costume.front_image}', 0)" title="正面">
-                            <img src="${costume.front_image}" alt="正面">
-                        </div>` : ''}
-                        ${costume.side_image ? `<div class="image-tab" onclick="switchImage('${costume.side_image}', 1)" title="侧面">
-                            <img src="${costume.side_image}" alt="侧面">
-                        </div>` : ''}
-                        ${costume.back_image ? `<div class="image-tab" onclick="switchImage('${costume.back_image}', 2)" title="背面">
-                            <img src="${costume.back_image}" alt="背面">
-                        </div>` : ''}
-                        ${images.map((img, idx) => `<div class="image-tab" onclick="switchImage('${img}', ${idx + 3})" title="参考图 ${idx + 1}">
-                            <img src="${img}" alt="参考图 ${idx + 1}">
-                        </div>`).join('')}
-                    </div>
-                </div>
-            `;
-
-            // 构建信息卡片
-            const infoCardHTML = `
-                <div class="info-card">
-                    <div class="info-header">
-                        <div class="costume-name">${costume.name}</div>
-                        ${currentCharacterName ? `<div class="costume-character">👤 ${currentCharacterName}</div>` : ''}
-                    </div>
-                    <div class="info-body">
-                        <div class="section">
-                            <div class="section-title">📝 服装描述</div>
-                            <div class="description-text">${costume.description || '<span class="empty-text">暂无描述</span>'}</div>
+                    
+                    <!-- 右侧：服装描述 -->
+                    <div style="display: flex; flex-direction: column; gap: 15px; padding-top: 10px; color: white;">
+                        <div style="font-weight: 600; font-size: 1.1rem; border-bottom: 2px solid rgba(255,255,255,0.3); padding-bottom: 8px;">
+                            📝 服装描述
                         </div>
-
-                        ${costume.prompt ? `
-                        <div class="section">
-                            <div class="section-title">✨ 设计提示词</div>
-                            <div class="prompt-box">
-                                <div class="prompt-text">${costume.prompt}</div>
-                                <button class="btn btn-sm btn-secondary" style="margin-top: 15px;" onclick="toggleEditPrompt()">编辑提示词</button>
-                                <div class="editing-area" id="editingArea">
-                                    <textarea class="textarea-edit" id="promptTextarea">${costume.prompt}</textarea>
-                                    <div class="edit-buttons">
-                                        <button class="btn btn-sm btn-primary" onclick="savePrompt()">保存</button>
-                                        <button class="btn btn-sm btn-secondary" onclick="cancelEditPrompt()">取消</button>
-                                    </div>
-                                </div>
-                            </div>
+                        
+                        <!-- 服装描述 -->
+                        <div>
+                            <textarea id="costumeDescription" 
+                                      placeholder="请输入服装的描述...\n\n可以包含：服装款式、颜色、材质、穿着场合等详细信息"
+                                      style="width: 100%; min-height: 150px; padding: 12px; border: 1px solid rgba(255,255,255,0.3); border-radius: 6px; font-size: 0.9rem; resize: vertical; font-family: inherit; line-height: 1.6; background: rgba(255,255,255,0.1); color: white;">${costume.description || ''}</textarea>
                         </div>
-                        ` : `
-                        <div class="section">
-                            <div class="section-title">✨ 设计提示词</div>
-                            <p class="empty-text">还未添加设计提示词</p>
-                            <button class="btn btn-sm btn-primary" style="margin-top: 10px;" onclick="startEditPrompt()">添加提示词</button>
-                            <div class="editing-area" id="editingArea">
-                                <textarea class="textarea-edit" id="promptTextarea" placeholder="输入设计提示词..."></textarea>
-                                <div class="edit-buttons">
-                                    <button class="btn btn-sm btn-primary" onclick="savePrompt()">保存</button>
-                                    <button class="btn btn-sm btn-secondary" onclick="cancelEditPrompt()">取消</button>
-                                </div>
-                            </div>
-                        </div>
-                        `}
-
-                        <div class="section">
-                            <div class="section-title">📊 服装属性</div>
-                            <div class="details-grid">
-                                ${costume.style ? `<div class="detail-item">
-                                    <div class="detail-label">风格</div>
-                                    <div class="detail-value">${costume.style}</div>
-                                </div>` : ''}
-                                ${costume.fit ? `<div class="detail-item">
-                                    <div class="detail-label">版型</div>
-                                    <div class="detail-value">${costume.fit}</div>
-                                </div>` : ''}
-                                ${colorScheme ? `<div class="detail-item">
-                                    <div class="detail-label">色彩</div>
-                                    <div class="detail-value">${colorScheme}</div>
-                                </div>` : ''}
-                                ${costume.material ? `<div class="detail-item">
-                                    <div class="detail-label">材质</div>
-                                    <div class="detail-value">${costume.material}</div>
-                                </div>` : ''}
-                            </div>
-                        </div>
-
-                        ${occasions.length > 0 ? `
-                        <div class="section">
-                            <div class="section-title">🎭 适用场合</div>
-                            <div class="tags-container">
-                                ${occasions.map(occ => `<span class="tag">${occ}</span>`).join('')}
-                            </div>
-                        </div>
-                        ` : ''}
-
-                        <div class="action-buttons">
-                            <button class="btn btn-primary" onclick="editCostume()">✏️ 编辑</button>
-                            <button class="btn btn-secondary" onclick="goBack()">返回列表</button>
+                        
+                        <!-- 按钮组 -->
+                        <div style="display: flex; gap: 10px;">
+                            <button class="btn btn-secondary" onclick="openEditDialog('description')" style="flex: 1; padding: 10px; font-size: 0.95rem; background: rgba(255,255,255,0.15); border: 2px solid rgba(255,255,255,0.5);">
+                                ✏️ AI编辑描述
+                            </button>
+                            <button class="btn btn-primary" onclick="saveCostumeDescription()" style="flex: 1; padding: 10px; font-size: 0.95rem; background: rgba(255,255,255,0.2); border: 2px solid white;">
+                                💾 保存描述
+                            </button>
                         </div>
                     </div>
                 </div>
             `;
 
-            document.getElementById('mainContent').innerHTML = imageCardHTML + infoCardHTML;
+            document.getElementById('cardHeader').innerHTML = headerHTML;
+
+           // 渲染主体内容 - 服装提示词模块
+            const bodyHTML = `
+                <!-- 服装提示词模块 -->
+                <div class="section" style="margin-bottom: 30px;">
+                    <div class="section-title" style="font-size: 1.2rem; font-weight: 600; color: #333; border-bottom: 2px solid #667eea; padding-bottom: 10px; margin-bottom: 20px;">
+                        👗 服装提示词
+                    </div>
+                    <div class="prompt-layout" style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px;">
+                        <!-- 左侧：提示词输入 -->
+                        <div class="prompt-left">
+                            <textarea id="costumePromptInput" class="prompt-textarea" 
+                                      placeholder="请输入服装的视觉提示词...\n\n包括：详细的款式、颜色、图案、材质、配饰等，用于AI生成服装图像"
+                                      style="width: 100%; min-height: 200px; padding: 15px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 0.95rem; resize: vertical; font-family: inherit; line-height: 1.6; background: white;">${costume.costume_prompt || costume.prompt || ''}</textarea>
+                            <small class="prompt-hint" style="display: block; margin-top: 8px; color: #666; font-size: 0.85rem;">
+                                用于生成服装的图像，包括款式、颜色、材质、图案等
+                            </small>
+                            <div style="display: flex; gap: 10px; margin-top: 15px;">
+                                <button class="btn btn-secondary" onclick="openEditDialog('prompt')" style="flex: 1; padding: 12px; background: #6c757d; color: white; border: none; border-radius: 8px; font-size: 0.95rem; cursor: pointer; font-weight: 600;">
+                                    ✏️ AI编辑提示词
+                                </button>
+                                <button class="btn btn-primary" onclick="saveCostumePrompt()" style="flex: 1; padding: 12px; background: #667eea; color: white; border: none; border-radius: 8px; font-size: 0.95rem; cursor: pointer; font-weight: 600;">
+                                    💾 保存提示词
+                                </button>
+                            </div>
+                        </div>
+                                   
+                        <!-- 右侧：图像预览 -->
+                        <div class="prompt-right">
+                            <div class="material-preview" id="costumeImagesPreview" style="border: 2px solid #e0e0e0; border-radius: 8px; padding: 15px; min-height: 200px; max-height: 500px; overflow-y: auto; background: #f8f9fa;">
+                                <div class="empty-preview" style="display: flex; align-items: center; justify-content: center; min-height: 170px; color: #999; font-size: 0.95rem;">
+                                    暂无服装图像，请生成
+                                </div>
+                            </div>
+                            <button class="btn btn-secondary" onclick="openGenerateModal('costume', 'costumePromptInput')" style="margin-top: 15px; width: 100%; padding: 12px; background: #28a745; color: white; border: none; border-radius: 8px; font-size: 1rem; cursor: pointer; font-weight: 600;">
+                                🎨 生成服装图像
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('cardBody').innerHTML = bodyHTML;
+            
             document.getElementById('loadingContainer').style.display = 'none';
             document.getElementById('contentContainer').style.display = 'block';
-        }
-
-        function switchImage(imageSrc, tabIndex) {
-            document.getElementById('mainImage').src = imageSrc;
             
-            // 更新活跃标签
-            document.querySelectorAll('.image-tab').forEach((tab, idx) => {
-                tab.classList.toggle('active', idx === tabIndex);
-            });
+            // 加载服装图像历史
+            await loadCostumeImages();
         }
 
-        function toggleEditPrompt() {
-            const area = document.getElementById('editingArea');
-            area.classList.toggle('active');
-        }
-
-        function startEditPrompt() {
-            const area = document.getElementById('editingArea');
-            area.classList.add('active');
-        }
-
-        function cancelEditPrompt() {
-            const area = document.getElementById('editingArea');
-            area.classList.remove('active');
-        }
-
-        async function savePrompt() {
-            const textarea = document.getElementById('promptTextarea');
-            const newPrompt = textarea.value.trim();
-
-            if (!newPrompt) {
-                showError('提示词不能为空');
+        // 加载服装图像历史
+        async function loadCostumeImages() {
+            if (!currentCostume || !currentCostume.id) {
+                console.log('⚠️ 无法加载服装图像：缺少服装ID');
                 return;
             }
-
+            
+            console.log(`🔄 开始加载服装 ${currentCostume.id} 的图像历史...`);
+            
             try {
-                currentCostume.prompt = newPrompt;
+                const response = await fetch(`/api/costumes/${currentCostume.id}/images`);
+                console.log('🖼️ 服装图像响应:', response.status);
                 
-                // 调用 API 保存
-                if (currentCostume.id) {
-                    const response = await fetch(`/api/assets/${currentCostume.id}`, {
-                        method: 'PUT',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ prompt: newPrompt })
-                    });
-
-                    if (!response.ok) throw new Error('保存失败');
+                // API不存在，跳过
+                if (response.status === 404) {
+                    console.log('⚠️ 服装图像历史API不存在，跳过加载');
+                    return;
                 }
-
-                renderCostumeDetail();
-                showSuccess('提示词已保存');
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    console.log('🖼️ 服装图像数据:', data);
+                    
+                    if (data.success && data.data && data.data.length > 0) {
+                        displayCostumeImagesList(data.data);
+                        console.log(`✅ 加载了 ${data.data.length} 个服装图像`);
+                    } else {
+                        console.log('ℹ️ 暂无服装图像数据');
+                        const previewDiv = document.getElementById('costumeImagesPreview');
+                        if (previewDiv) {
+                            previewDiv.innerHTML = '<div class="empty-preview" style="display: flex; align-items: center; justify-content: center; min-height: 200px; color: #999; font-size: 1rem;">暂无生成历史，点击上方"生成/更新图像"按钮开始生成</div>';
+                        }
+                    }
+                } else {
+                    console.warn('❌ 加载服装图像失败:', response.status);
+                }
             } catch (error) {
-                console.error('保存失败:', error);
-                showError('保存提示词失败: ' + error.message);
+                console.warn('⚠️ 加载服装图像失败:', error.message);
+                // 不抛出错误，让程序继续执行
             }
         }
 
-        function editCostume() {
-            const newDescription = prompt('编辑服装描述:', currentCostume.description);
+        // 显示服装图像列表
+        function displayCostumeImagesList(images) {
+            const previewDiv = document.getElementById('costumeImagesPreview');
+            console.log('🖌️ 预览区元素:', previewDiv);
             
-            if (newDescription !== null && newDescription !== currentCostume.description) {
-                currentCostume.description = newDescription;
-                renderCostumeDetail();
-                showSuccess('服装信息已更新');
+            if (!previewDiv) {
+                console.error('❌ 找不到 costumeImagesPreview 元素');
+                return;
             }
+            
+            if (images.length === 0) {
+                previewDiv.innerHTML = '<div class="empty-preview" style="display: flex; align-items: center; justify-content: center; min-height: 200px; color: #999; font-size: 1rem;">暂无生成历史</div>';
+                return;
+            }
+            
+            // 显示图像数量提示
+            let html = `<div style="margin-bottom: 15px; padding: 10px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 8px; text-align: center; font-weight: 600;">
+                📚 共有 ${images.length} 次生成记录
+            </div>`;
+            
+            html += '<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px;">';
+            
+            images.forEach((image, index) => {
+                const isLatest = index === 0;
+                const imagePath = image.image_path || image.file_path || image.url;
+                const seed = image.seed ? `🎲 种子: ${image.seed}` : '';
+                html += `
+                    <div style="border: 2px solid ${isLatest ? '#667eea' : '#e0e0e0'}; border-radius: 10px; padding: 8px; position: relative; background: white; transition: transform 0.2s ease;" 
+                         onmouseover="this.style.transform='scale(1.02)'" 
+                         onmouseout="this.style.transform='scale(1)'">
+                        ${isLatest ? '<div style="position: absolute; top: 5px; right: 5px; background: #667eea; color: white; padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; z-index: 1;">最新</div>' : ''}
+                        <img src="${imagePath}" 
+                             alt="服装图像" 
+                             style="width: 100%; height: 180px; object-fit: cover; border-radius: 6px; cursor: pointer;"
+                             onclick="viewCostumeImageLarge('${imagePath}')">
+                        <div style="margin-top: 6px; font-size: 0.75rem; color: #666;">
+                            <div>📅 ${new Date(image.created_at).toLocaleString('zh-CN', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</div>
+                            ${seed ? `<div style="margin-top: 2px; color: #999;">${seed}</div>` : ''}
+                        </div>
+                        <div style="display: flex; gap: 4px; margin-top: 6px;">
+                            <button onclick="viewCostumeImageLarge('${imagePath}')" 
+                                    style="flex: 1; padding: 5px; background: #667eea; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.75rem;">
+                                👁️ 查看
+                            </button>
+                            <button onclick="setCostumeMainImage('${image.id}', '${imagePath}')" 
+                                    style="flex: 1; padding: 5px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.75rem;">
+                                ✅ 主图
+                            </button>
+                            <button onclick="deleteCostumeImage('${image.id}')" 
+                                    style="padding: 5px 8px; background: #ef4444; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.75rem;">
+                                🗑️
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            html += '</div>';
+            console.log('🖌️ 生成的HTML长度:', html.length);
+            
+            previewDiv.innerHTML = html;
+            console.log('✅ 服装图像列表已设置到 DOM');
+        }
+
+        // 查看服装图像大图
+        function viewCostumeImageLarge(imagePath) {
+            const modal = document.createElement('div');
+            modal.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0,0,0,0.9);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                z-index: 10000;
+                cursor: pointer;
+            `;
+            
+            modal.innerHTML = `
+                <div style="max-width: 90%; max-height: 90%; position: relative;">
+                    <img src="${imagePath}" style="max-width: 100%; max-height: 90vh; border-radius: 10px;" alt="服装大图">
+                    <button onclick="this.parentElement.parentElement.remove()" 
+                            style="position: absolute; top: -40px; right: 0; padding: 10px 20px; background: white; border: none; border-radius: 8px; cursor: pointer; font-size: 1.2rem;">
+                        ✖ 关闭
+                    </button>
+                </div>
+            `;
+            
+            modal.onclick = () => modal.remove();
+            document.body.appendChild(modal);
+        }
+
+        // 设置服装主图
+        async function setCostumeMainImage(imageId, imagePath) {
+            if (!confirm('确认将此图像设为服装主图？')) return;
+            
+            try {
+                const response = await fetch(`/api/assets/${currentCostume.id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        file_path: imagePath,
+                        imageUrl: imagePath
+                    })
+                });
+                
+                if (!response.ok) {
+                    throw new Error('设置主图失败');
+                }
+                
+                // 更新本地数据
+                currentCostume.file_path = imagePath;
+                currentCostume.imageUrl = imagePath;
+                
+                // 重新渲染
+                renderCostumeDetail();
+                showSuccess('主图已更新！');
+            } catch (error) {
+                console.error('设置主图失败:', error);
+                showError('设置主图失败：' + error.message);
+            }
+        }
+
+        // 删除服装图像
+        async function deleteCostumeImage(imageId) {
+            if (!confirm('确认删除该服装图像？')) return;
+            
+            try {
+                const response = await fetch(`/api/costumes/${currentCostume.id}/images/${imageId}`, {
+                    method: 'DELETE'
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    showSuccess('服装图像已删除');
+                    await loadCostumeImages(); // 重新加载
+                } else {
+                    showError('删除失败: ' + data.message);
+                }
+            } catch (error) {
+                console.error('删除服装图像失败:', error);
+                showError('删除失败：' + error.message);
+            }
+        }
+
+        // AI编辑弹窗相关函数
+        async function openEditDialog(type) {
+            currentEditType = type;
+            
+            // 设置弹窗标题
+            const title = type === 'description' ? '✏️ AI编辑服装描述' : '✏️ AI编辑服装提示词';
+            document.getElementById('editDialogTitle').textContent = title;
+            
+            // 设置默认系统提示词
+            const systemPrompt = type === 'description' 
+                ? `你是一个专业的服装设计描述师。根据服装的基本信息和改编后的小说内容，生成详细的服装描述。
+
+请包括以下内容：
+1. 服装的整体款式和风格
+2. 主要颜色和色彩搭配
+3. 材质和质感描述
+4. 细节装饰（如图案、刺绣、配饰等）
+5. 适合的穿着场合和人物性格
+
+**重要：请用中文输出**，用简洁、形象的语言描述，150-250字左右。`
+                : `你是一个专业的AI绘图中文提示词专家。根据服装描述，生成适合AI图像生成的详细中文提示词。
+
+请包括以下要素：
+1. 服装类型和整体风格关键词
+2. 详细的颜色描述（主色、辅助色）
+3. 材质和质感关键词
+4. 图案、装饰细节
+5. 视角和呈现方式建议（例如：正面悬挂、平铺展示等）
+
+**重要约束**：
+- 必须明确说明"服装悬挂展示"或"服装平铺展示"
+- 严禁出现任何"人物穿着"、"模特展示"、"某某穿着"等场景描述
+- 不要包含任何人物、模特、人体模型相关的词汇
+- 最多可以描述"适合什么样的人穿"作为风格说明，但不能描述穿着场景
+- 强调背景简洁，突出服装本身
+
+**正确示例**："青绿色道袍，悬挂在衣架上，祥云图案刺绣，简洁白色背景，适合飘逸仙侠风格"
+**错误示例**："青衣少年穿着道袍"、"模特身穿青色长袍"
+
+**重要：请用中文输出**，使用中文逗号分隔的关键词格式，注重视觉细节描述。`;
+            
+            document.getElementById('editSystemPrompt').value = systemPrompt;
+            
+            // 加载API列表
+            await loadTextApis();
+            
+            // 显示弹窗
+            document.getElementById('editDialog').style.display = 'flex';
+            
+            // 隐藏预览区域
+            document.getElementById('previewSection').style.display = 'none';
+        }
+
+        function closeEditDialog() {
+            document.getElementById('editDialog').style.display = 'none';
+            currentEditType = '';
+            generatedContent = '';
+        }
+
+        // 加载文本生成API列表
+        async function loadTextApis() {
+            try {
+                const response = await fetch('/api/api-configs?apiType=text2text');
+                const data = await response.json();
+                
+                const select = document.getElementById('editApiSelect');
+                select.innerHTML = '<option value="">请选择API配置...</option>';
+                
+                if (data.success && data.data && data.data.length > 0) {
+                    data.data.forEach(api => {
+                        if (api.enabled) {
+                            const option = document.createElement('option');
+                            option.value = api.id;
+                            option.textContent = `${api.name} (${api.modelType} - ${api.modelName})`;
+                            select.appendChild(option);
+                        }
+                    });
+                } else {
+                    console.warn('没有可用的text2text API配置');
+                }
+            } catch (error) {
+                console.error('加载API列表失败:', error);
+                alert('加载API列表失败，请检查网络连接');
+            }
+        }
+
+        // 生成描述
+        async function generateDescription() {
+            const apiId = document.getElementById('editApiSelect').value;
+            const systemPrompt = document.getElementById('editSystemPrompt').value;
+            
+            if (!apiId) {
+                alert('请选择AI模型');
+                return;
+            }
+            
+            if (!currentCostume) {
+                alert('服装数据未加载');
+                return;
+            }
+            
+            // 获取改编后的小说（作为参考上下文）
+            let adaptedNovel = '';
+            try {
+                if (novelId) {
+                    const projectResponse = await fetch(`/api/novels/${novelId}`);
+                    const projectData = await projectResponse.json();
+                    
+                    let novelData;
+                    if (projectData.success && projectData.data) {
+                        novelData = projectData.data;
+                    } else if (projectData.id) {
+                        novelData = projectData;
+                    } else {
+                        throw new Error('获取项目数据失败');
+                    }
+                    
+                    adaptedNovel = novelData.adaptedContent || novelData.adapted_script || novelData.content || '';
+                }
+            } catch (error) {
+                console.error('获取小说内容失败:', error);
+                // 不阻断流程，继续生成
+            }
+            
+            // 构建提示词
+            let userPrompt = `以下是服装的基本信息：
+
+服装名称：${currentCostume.name}
+`;
+            
+            if (currentCharacterName) {
+                userPrompt += `所属角色：${currentCharacterName}
+`;
+            }
+            
+            if (currentEditType === 'description') {
+                // 编辑描述时，包含现有提示词作为参考
+                const existingPrompt = currentCostume.costume_prompt || currentCostume.prompt || '';
+                if (existingPrompt) {
+                    userPrompt += `现有提示词：${existingPrompt}
+`;
+                }
+            } else {
+                // 编辑提示词时，包含现有描述作为参考
+                const existingDesc = currentCostume.description || '';
+                if (existingDesc) {
+                    userPrompt += `现有描述：${existingDesc}
+`;
+                }
+            }
+            
+            if (adaptedNovel) {
+                userPrompt += `
+相关小说片段：
+${adaptedNovel.substring(0, 1000)}...
+`;
+            }
+            
+            userPrompt += `
+---
+
+请为服装「${currentCostume.name}」生成${currentEditType === 'description' ? '详细的服装描述' : '适合AI图像生成的提示词'}。`;
+            
+            // 禁用按钮
+            const generateBtn = document.getElementById('generateBtn');
+            generateBtn.disabled = true;
+            generateBtn.textContent = '🔄 生成中...';
+            
+            try {
+                const response = await fetch('/api/adapters/call-ai-service', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        apiConfigId: apiId,
+                        apiType: 'text2text',
+                        content: userPrompt,
+                        systemPrompt: systemPrompt,
+                        temperature: 0.7,
+                        max_tokens: 800
+                    })
+                });
+                
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.message || '生成失败');
+                }
+                
+                const data = await response.json();
+                
+                if (data.success && data.result) {
+                    generatedContent = data.result;
+                    
+                    // 显示预览
+                    document.getElementById('previewContent').textContent = generatedContent;
+                    document.getElementById('previewSection').style.display = 'block';
+                } else {
+                    throw new Error('生成结果为空');
+                }
+            } catch (error) {
+                console.error('生成失败:', error);
+                alert('生成失败：' + error.message);
+            } finally {
+                // 恢复按钮
+                generateBtn.disabled = false;
+                generateBtn.textContent = '🎨 生成';
+            }
+        }
+
+        // 重新生成
+        function regenerateDescription() {
+            document.getElementById('previewSection').style.display = 'none';
+            generatedContent = '';
+            generateDescription();
+        }
+
+        // 确认保存
+        async function confirmSave() {
+            if (!generatedContent) {
+                alert('没有生成内容可保存');
+                return;
+            }
+            
+            try {
+                // 更新到文本框
+                if (currentEditType === 'description') {
+                    document.getElementById('costumeDescription').value = generatedContent;
+                    // 保存到后端
+                    await saveCostumeDescription();
+                } else if (currentEditType === 'prompt') {
+                    // 更新到主体区域的提示词输入框
+                    const promptInput = document.getElementById('costumePromptInput');
+                    if (promptInput) {
+                        promptInput.value = generatedContent;
+                    } else {
+                        // 兼容：如果新输入框不存在，使用旧的
+                        document.getElementById('costumePrompt').value = generatedContent;
+                    }
+                    // 保存到后端
+                    await saveCostumePrompt();
+                }
+                
+                // 关闭弹窗
+                closeEditDialog();
+                showSuccess('保存成功！');
+            } catch (error) {
+                console.error('保存失败:', error);
+                alert('保存失败：' + error.message);
+            }
+        }
+
+        // 保存服装描述
+        async function saveCostumeDescription() {
+            try {
+                const descriptionEl = document.getElementById('costumeDescription');
+                const description = descriptionEl.value;
+                
+                if (!description.trim()) {
+                    showError('请输入服装描述');
+                    return;
+                }
+                
+                console.log('💾 保存服装描述:', description);
+                
+                const response = await fetch(`/api/assets/${currentCostume.id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ description })
+                });
+                
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({}));
+                    throw new Error(errorData.message || '保存描述失败');
+                }
+                
+                const result = await response.json();
+                console.log('✅ API响应:', result);
+                
+                // 提取asset数据
+                const asset = result.asset || result;
+                console.log('✅ 保存后的数据:', {
+                    description: asset.description
+                });
+                
+                // 更新本地数据
+                currentCostume.description = asset.description || description;
+                
+                // 重要：更新输入框的显示值（防止保存后不显示）
+                if (descriptionEl) {
+                    descriptionEl.value = asset.description || description;
+                    console.log('✅ 已更新输入框显示值');
+                }
+                
+                showSuccess('✅ 描述已保存！');
+            } catch (error) {
+                console.error('❌ 保存描述失败:', error);
+                showError('保存失败：' + error.message);
+            }
+        }
+
+        // 保存服装提示词
+        async function saveCostumePrompt() {
+            try {
+                // 从新的输入框读取提示词
+                const promptInput = document.getElementById('costumePromptInput');
+                const prompt = promptInput ? promptInput.value : document.getElementById('costumePrompt')?.value || '';
+                
+                if (!prompt.trim()) {
+                    showError('请输入服装提示词');
+                    return;
+                }
+                
+                console.log('💾 保存服装提示词:', prompt);
+                
+                const response = await fetch(`/api/assets/${currentCostume.id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        costume_prompt: prompt,
+                        prompt: prompt  // 兼容旧字段名
+                    })
+                });
+                
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({}));
+                    throw new Error(errorData.message || '保存提示词失败');
+                }
+                
+                const result = await response.json();
+                console.log('✅ API响应:', result);
+                
+                // 提取asset数据
+                const asset = result.asset || result;
+                console.log('✅ 保存后的数据:', {
+                    costume_prompt: asset.costume_prompt,
+                    prompt: asset.prompt
+                });
+                
+                // 更新本地数据
+                currentCostume.costume_prompt = asset.costume_prompt || prompt;
+                currentCostume.prompt = asset.prompt || prompt;
+                
+                // 重要：更新输入框的显示值（防止保存后不显示）
+                if (promptInput) {
+                    promptInput.value = asset.costume_prompt || asset.prompt || prompt;
+                    console.log('✅ 已更新输入框显示值:', promptInput.value);
+                }
+                
+                showSuccess('✅ 提示词已保存！');
+            } catch (error) {
+                console.error('❌ 保存提示词失败:', error);
+                showError('保存失败：' + error.message);
+            }
+        }
+
+        // 生成服装图像
+        async function generateCostumeImage() {
+            if (!currentCostume) {
+                showError('服装数据未加载');
+                return;
+            }
+            
+            // 从新的输入框或旧的输入框读取提示词
+            const promptInput = document.getElementById('costumePromptInput');
+            const costumePrompt = promptInput ? promptInput.value : document.getElementById('costumePrompt')?.value || '';
+            const costumeDescription = document.getElementById('costumeDescription')?.value || '';
+            
+            if (!costumePrompt && !costumeDescription) {
+                showError('请先填写服装描述或提示词');
+                return;
+            }
+            
+            try {
+                console.log('🎨 开始生成服装图像...');
+                
+                // 获取按钮元素
+                const generateBtn = event?.target || document.querySelector('button[onclick*="generateCostumeImage"]');
+                if (generateBtn) {
+                    generateBtn.disabled = true;
+                    generateBtn.textContent = '🔄 生成中...';
+                }
+                
+                // 构建完整的提示词
+                let fullPrompt = costumePrompt || costumeDescription;
+                if (currentCharacterName) {
+                    fullPrompt = `${currentCharacterName}的服装: ${fullPrompt}`;
+                }
+                
+                console.log('📝 完整提示词:', fullPrompt);
+                
+                // 使用通用的图像生成API
+                const response = await fetch('/api/adapters/call-ai-service', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        apiType: 'text2image',
+                        content: fullPrompt,
+                        systemPrompt: '生成服装图像',
+                        temperature: 0.7
+                    })
+                });
+                
+                if (!response.ok) {
+                    const error = await response.json().catch(() => ({ message: '服装图像生成失败' }));
+                    throw new Error(error.message || error.error || '服装图像生成失败');
+                }
+                
+                const result = await response.json();
+                console.log('✅ 生成结果:', result);
+                
+                // 提取图像路径
+                const imagePath = result.result || result.imageUrl || result.image_path || result.url;
+                
+                if (imagePath) {
+                    console.log('✅ 图像路径:', imagePath);
+                    showSuccess('✅ 服装图像生成成功！');
+                    
+                    // 重新加载图像历史
+                    await loadCostumeImages();
+                } else {
+                    throw new Error('生成成功但未返回图像路径');
+                }
+                
+                // 恢复按钮
+                if (generateBtn) {
+                    generateBtn.disabled = false;
+                    generateBtn.textContent = '🎨 生成服装图像';
+                }
+            } catch (error) {
+                console.error('❌ 生成服装图像失败:', error);
+                showError('生成失败：' + error.message);
+                
+                // 恢复按钮
+                const generateBtn = event?.target || document.querySelector('button[onclick*="generateCostumeImage"]');
+                if (generateBtn) {
+                    generateBtn.disabled = false;
+                    generateBtn.textContent = '🎨 生成服装图像';
+                }
+            }
+        }
+
+        // ===== 材料生成相关函数 =====
+        
+        let currentMaterialType = null;
+        let availableApis = [];
+        let tempGenerationData = null; // 用于存储生成后待确认的数据
+        
+        // 打开材料生成弹窗
+        async function openGenerateModal(materialType, promptFieldId) {
+            currentMaterialType = materialType;
+            
+            // 加载API配置
+            if (availableApis.length === 0) {
+                await loadAvailableApis();
+            }
+            
+            // 获取当前提示词
+            const promptValue = document.getElementById(promptFieldId)?.value || '';
+            
+            // 设置弹窗内容
+            const modal = document.getElementById('materialGenerateModal');
+            document.getElementById('materialTypeName').textContent = getMaterialTypeName(materialType);
+            document.getElementById('materialPromptInput').value = promptValue;
+            
+            // 设置默认系统提示词
+            const systemPrompt = getSystemPrompt(materialType);
+            document.getElementById('systemPromptInput').value = systemPrompt;
+            
+            // 加载API选项
+            await loadApiOptions(materialType);
+            
+            // 显示弹窗
+            modal.style.display = 'flex';
+        }
+        
+        // 关闭生成弹窗
+        function closeMaterialGenerateModal() {
+            document.getElementById('materialGenerateModal').style.display = 'none';
+        }
+        
+        // 获取材料类型名称
+        function getMaterialTypeName(type) {
+            const names = {
+                'costume': '服装图像'
+            };
+            return names[type] || '材料';
+        }
+        
+        // 获取系统提示词
+        function getSystemPrompt(type) {
+            const prompts = {
+                'costume': '你是一个专业的服装设计师，擅长根据描述生成高质量、精细的服装图像。重要：只生成服装本身（悬挂或平铺展示），不要出现任何人物、模特或人体模型，突出服装的设计细节和精美工艺。'
+            };
+            return prompts[type] || '你是一个专业的AI助手。';
+        }
+        
+        // 加载API选项
+        async function loadApiOptions(materialType) {
+            const select = document.getElementById('apiConfigSelect');
+            select.innerHTML = '';
+            
+            // 根据材料类型过滤API
+            const apiType = 'text2image';
+            console.log(`🔍 加载API配置 - materialType: ${materialType}, apiType: ${apiType}`);
+            
+            try {
+                const response = await fetch(`/api/configs?apiType=${apiType}`);
+                if (!response.ok) throw new Error('加载API配置失败');
+                
+                const configs = await response.json();
+                console.log(`📊 查询到 ${configs.length} 个 ${apiType} 配置:`, configs);
+                
+                const enabledConfigs = configs.filter(c => c.enabled);
+                console.log(`✅ 其中 ${enabledConfigs.length} 个已启用`);
+                
+                if (enabledConfigs.length === 0) {
+                    const option = document.createElement('option');
+                    option.value = '';
+                    option.textContent = `暂无可用的 ${apiType} 配置`;
+                    select.appendChild(option);
+                } else {
+                    enabledConfigs.forEach(config => {
+                        const option = document.createElement('option');
+                        option.value = config.id;
+                        option.textContent = `${config.name} (${config.modelType || 'API'})`;
+                        select.appendChild(option);
+                    });
+                }
+            } catch (error) {
+                console.error('加载API配置失败:', error);
+                const option = document.createElement('option');
+                option.value = '';
+                option.textContent = '加载失败，请重试';
+                select.appendChild(option);
+            }
+        }
+        
+        // 加载可用API配置
+        async function loadAvailableApis() {
+            try {
+                const response = await fetch('/api/configs?apiType=text2image');
+                if (!response.ok) throw new Error('加载API配置失败');
+                availableApis = await response.json();
+                console.log('📊 加载了', availableApis.length, '个 API 配置');
+            } catch (error) {
+                console.error('加载API配置失败:', error);
+                availableApis = [];
+            }
+        }
+        
+        // 开始材料生成
+        async function startMaterialGeneration() {
+            const apiConfigId = document.getElementById('apiConfigSelect').value;
+            const systemPrompt = document.getElementById('systemPromptInput').value;
+            const materialPrompt = document.getElementById('materialPromptInput').value;
+            const temperature = parseFloat(document.getElementById('temperatureSlider').value);
+            
+            if (!apiConfigId) {
+                showError('请选择 AI 模型配置');
+                return;
+            }
+            
+            if (!materialPrompt.trim()) {
+                showError('请输入材料提示词');
+                return;
+            }
+            
+            // 禁用按钮，显示加载状态
+            const generateBtn = document.querySelector('button[onclick*="startMaterialGeneration"]');
+            const originalBtnText = generateBtn.innerHTML;
+            generateBtn.disabled = true;
+            generateBtn.innerHTML = '🔄 生成中...';
+            generateBtn.style.opacity = '0.6';
+            
+            try {
+                // 生成随机种子（0-4294967295）
+                const seed = Math.floor(Math.random() * 4294967295);
+                
+                // 🎯 服装图像生成约束：强调只生成服装挂起来的样子，不要人物
+                let enhancedPrompt = materialPrompt;
+                if (currentMaterialType === 'costume') {
+                    enhancedPrompt = `${materialPrompt}。
+重要约束：
+- 只展示服装本身，服装悬挂在衣架上或平铺展示
+- 不要出现任何人物、模特、人体模型
+- 重点突出服装的款式、颜色、材质、图案细节
+- 背景简洁干净，突出服装主体`;
+                    console.log('👔 服装图像生成 - 应用约束条件');
+                }
+                
+                console.log('🎨 开始生成材料...', {
+                    type: currentMaterialType,
+                    apiConfigId,
+                    originalPrompt: materialPrompt,
+                    enhancedPrompt: enhancedPrompt,
+                    seed: seed
+                });
+                
+                // 关闭弹窗，在预览区显示加载动画
+                closeMaterialGenerateModal();
+                showGeneratingAnimation();
+                
+                // 调用生成API
+                const response = await fetch('/api/adapters/call-ai-service', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        apiConfigId: apiConfigId,
+                        apiType: 'text2image',
+                        content: enhancedPrompt,  // 使用增强后的提示词
+                        systemPrompt: systemPrompt,
+                        temperature: temperature,
+                        seed: seed  // 传递随机种子
+                    })
+                });
+                
+                if (!response.ok) {
+                    const error = await response.json().catch(() => ({ message: '生成失败' }));
+                    throw new Error(error.message || error.error || '生成失败');
+                }
+                
+                const result = await response.json();
+                console.log('✅ 生成结果:', result);
+                
+                // 提取图像路径
+                const imagePath = result.result || result.imageUrl || result.image_path || result.url;
+                
+                if (imagePath) {
+                    console.log('✅ 图像路径:', imagePath);
+                    
+                    // 存储临时数据用于确认保存
+                    tempGenerationData = {
+                        costumeId: currentCostume.id,
+                        imagePath: imagePath,
+                        prompt: materialPrompt,
+                        seed: seed,
+                        apiConfigId: apiConfigId
+                    };
+                    
+                    showSuccess('✅ 服装图像生成成功，请确认是否保存！');
+                    
+                    // 显示生成的图像及确认按钮
+                    displayGenerationResultWithConfirmation(imagePath);
+                    
+                } else {
+                    throw new Error('生成成功但未返回图像路径');
+                }
+            } catch (error) {
+                console.error('❌ 生成失败:', error);
+                showError('生成失败：' + error.message);
+                // 显示错误状态
+                const previewDiv = document.getElementById('costumeImagesPreview');
+                if (previewDiv) {
+                    previewDiv.innerHTML = '<div style="padding: 40px; text-align: center; color: #f44336;">❌ 生成失败：' + error.message + '</div>';
+                }
+            } finally {
+                // 恢复按钮状态
+                if (generateBtn) {
+                    generateBtn.disabled = false;
+                    generateBtn.innerHTML = originalBtnText;
+                    generateBtn.style.opacity = '1';
+                }
+            }
+        }
+        
+        // 显示生成的图像及确认按钮
+        function displayGenerationResultWithConfirmation(imagePath) {
+            // 使用弹窗而不是在预览区显示
+            const modal = document.createElement('div');
+            modal.id = 'confirmGenerationModal';
+            modal.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                background: rgba(0, 0, 0, 0.6);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                z-index: 10000;
+                animation: fadeIn 0.2s ease;
+            `;
+            
+            modal.innerHTML = `
+                <div style="background: white; border-radius: 12px; padding: 25px; max-width: 500px; width: 90%; box-shadow: 0 10px 40px rgba(0,0,0,0.3); animation: slideUp 0.3s ease;">
+                    <div style="margin-bottom: 15px; font-weight: 600; color: #667eea; display: flex; justify-content: space-between; align-items: center; font-size: 1.1rem;">
+                        <span>✨ AI 生成预览</span>
+                        <span style="font-size: 0.8rem; background: #eee; padding: 4px 10px; border-radius: 4px; color: #666;">🎲 种子: ${tempGenerationData.seed}</span>
+                    </div>
+                    <img src="${imagePath}" 
+                         alt="服装图像" 
+                         style="width: 100%; height: auto; border-radius: 8px; border: 1px solid #eee; cursor: pointer;"
+                         onclick="window.open('${imagePath}', '_blank')">
+                    <div style="margin-top: 15px; padding: 10px; background: #f8f9fa; border-radius: 6px; color: #666; font-size: 0.9rem;">
+                        💡 提示：确认保存后，可在列表中选择任意图像设为主图
+                    </div>
+                    <div style="display: flex; gap: 10px; margin-top: 20px;">
+                        <button onclick="closeConfirmModal()" 
+                                style="flex: 1; padding: 12px; background: #f0f0f0; border: none; border-radius: 6px; cursor: pointer; color: #666; font-weight: 600; font-size: 0.95rem;">
+                            🗑️ 放弃
+                        </button>
+                        <button onclick="confirmSaveCostumeImage()" 
+                                style="flex: 2; padding: 12px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.95rem;">
+                            💾 确认保存
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            document.body.appendChild(modal);
+        }
+
+        // 关闭确认弹窗
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirmGenerationModal');
+            if (modal) {
+                modal.remove();
+            }
+            // 清除临时数据
+            tempGenerationData = null;
+        }
+
+        // 确认保存生成的服装图像
+        async function confirmSaveCostumeImage() {
+            if (!tempGenerationData) return;
+            
+            try {
+                const saveBtn = event.target.closest('button');
+                const originalText = saveBtn.innerHTML;
+                saveBtn.disabled = true;
+                saveBtn.innerHTML = '🔄 正在保存...';
+                
+                // 保存到历史记录
+                const savedRecord = await saveCostumeImageToHistory(tempGenerationData);
+                
+                showSuccess('✅ 图像已保存至历史记录！可在列表中设为主图');
+                
+                // 关闭弹窗
+                closeConfirmModal();
+                
+                // 清除临时数据
+                tempGenerationData = null;
+                
+                // 刷新历史记录
+                await loadCostumeImages();
+                
+            } catch (error) {
+                showError('保存失败：' + error.message);
+                if (saveBtn) {
+                    saveBtn.disabled = false;
+                    saveBtn.innerHTML = originalText;
+                }
+            }
+        }
+
+        // 显示生成的图像 (保持旧函数用于直接显示)
+        function displayGeneratedImage(imagePath) {
+            const previewDiv = document.getElementById('costumeImagesPreview');
+            if (!previewDiv) {
+                console.error('❌ 找不到 costumeImagesPreview 元素');
+                return;
+            }
+            
+            console.log('🖼️ 显示生成的图像:', imagePath);
+            
+            // 生成HTML，显示刚生成的图像
+            const html = `
+                <div style="border: 2px solid #667eea; border-radius: 10px; padding: 10px; background: white;">
+                    <img src="${imagePath}" 
+                         alt="服装图像" 
+                         style="width: 100%; height: auto; border-radius: 8px; cursor: pointer;"
+                         onclick="viewCostumeImageLarge('${imagePath}')">
+                    <div style="margin-top: 10px; text-align: center; color: #666; font-size: 0.9rem;">
+                        <span>🌟 刚刚生成</span>
+                    </div>
+                </div>
+            `;
+            
+            previewDiv.innerHTML = html;
+            console.log('✅ 图像已显示在预览区');
+        }
+        
+        // 显示生成中动画
+        function showGeneratingAnimation() {
+            const previewDiv = document.getElementById('costumeImagesPreview');
+            if (!previewDiv) {
+                console.error('❌ 找不到 costumeImagesPreview 元素');
+                return;
+            }
+            
+            console.log('🔄 显示生成中动画');
+            
+            const html = `
+                <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 300px; padding: 40px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 10px; color: white;">
+                    <div style="width: 80px; height: 80px; border: 4px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 20px;"></div>
+                    <div style="font-size: 1.2rem; font-weight: 600; margin-bottom: 10px;">🎨 AI 正在生成图像...</div>
+                    <div style="font-size: 0.9rem; opacity: 0.9;">请稍候，这可能需要几秒钟</div>
+                </div>
+                <style>
+                    @keyframes spin {
+                        0% { transform: rotate(0deg); }
+                        100% { transform: rotate(360deg); }
+                    }
+                </style>
+            `;
+            
+            previewDiv.innerHTML = html;
+        }
+        
+        // 保存服装图像到历史记录
+        async function saveCostumeImageToHistory(data) {
+            try {
+                console.log('💾 保存服装图像到历史...', data);
+                
+                const response = await fetch(`/api/costumes/${data.costumeId}/images`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        image_path: data.imagePath,
+                        prompt: data.prompt,
+                        seed: data.seed,
+                        api_config_id: data.apiConfigId,
+                        created_at: new Date().toISOString()
+                    })
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    console.log('✅ 历史记录已保存:', result);
+                    return result.data || result;
+                } else if (response.status === 404) {
+                    console.log('⚠️ 后端暂未实现保存历史API，跳过');
+                } else {
+                    console.warn('⚠️ 保存历史失败:', response.status);
+                }
+            } catch (error) {
+                console.warn('⚠️ 保存历史失败:', error.message);
+            }
+            return null;
         }
 
         function goBack() {
@@ -698,5 +1779,46 @@
 
         window.addEventListener('load', init);
     </script>
+
+    <!-- 材料生成弹窗 -->
+    <div id="materialGenerateModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2000; align-items: center; justify-content: center;">
+        <div style="background: white; border-radius: 15px; padding: 30px; max-width: 700px; width: 90%; box-shadow: 0 10px 40px rgba(0,0,0,0.3); max-height: 90vh; overflow-y: auto;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2 style="margin: 0; color: #333;">生成 <span id="materialTypeName">材料</span></h2>
+                <button onclick="closeMaterialGenerateModal()" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #999;">&times;</button>
+            </div>
+
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 10px; font-weight: 600; color: #333;">选择 AI 模型配置 *</label>
+                <select id="apiConfigSelect" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 1rem;">
+                    <option value="">正在加载模型...</option>
+                </select>
+            </div>
+
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 10px; font-weight: 600; color: #333;">系统提示词</label>
+                <textarea id="systemPromptInput" style="width: 100%; min-height: 80px; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 0.95rem; resize: vertical;" placeholder="输入系统提示词..."></textarea>
+                <small style="color: #999; display: block; margin-top: 5px;">定义AI的角色和行为风格</small>
+            </div>
+
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 10px; font-weight: 600; color: #333;">材料提示词 *</label>
+                <textarea id="materialPromptInput" style="width: 100%; min-height: 120px; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 0.95rem; resize: vertical;" placeholder="输入详细的材料描述..."></textarea>
+                <small style="color: #999; display: block; margin-top: 5px;">请提供尽可能详细的描述以获得更好的生成效果</small>
+            </div>
+
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 10px; font-weight: 600; color: #333;">创意度（Temperature）</label>
+                <input type="range" id="temperatureSlider" min="0" max="1" step="0.1" value="0.7" style="width: 100%; cursor: pointer;" oninput="document.getElementById('tempValueDisplay').textContent = this.value">
+                <small style="color: #666; display: block; margin-top: 5px;">低值(0-0.3)：保守，高值(0.7-1)：创新 | 当前：<span id="tempValueDisplay">0.7</span></small>
+            </div>
+
+            <div style="display: flex; gap: 10px; margin-top: 30px;">
+                <button onclick="closeMaterialGenerateModal()" style="flex: 1; padding: 12px; background: #f0f0f0; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;">取消</button>
+                <button onclick="startMaterialGeneration()" style="flex: 2; padding: 12px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;">🎨 开始生成</button>
+            </div>
+        </div>
+    </div>
+
 </body>
 </html>
