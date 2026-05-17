@@ -359,3 +359,6 @@ module.exports = {
   initApiConfigTable,
   ApiConfigDAO
 };
+
+// 自动初始化表结构
+initApiConfigTable();

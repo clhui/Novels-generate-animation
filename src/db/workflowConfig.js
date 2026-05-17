@@ -11,17 +11,18 @@ class WorkflowConfigDAO {
   static create(configData) {
     try {
       const stmt = db.prepare(`
-        INSERT INTO workflow_configs (
-          id, name, scenario_type, workflow_json, node_mapping, 
+        INSERT INTO custom_workflows (
+          id, name, category, scenario_type, workflow_json, node_mapping,
           node_count, mapped_params, description, enabled
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
 
       const id = Date.now().toString(36) + Math.random().toString(36).substr(2);
-      
+
       stmt.run(
         id,
         configData.workflowName,
+        configData.scenarioType || 'general',
         configData.scenarioType,
         JSON.stringify(configData.workflow),
         JSON.stringify(configData.nodeMapping),
@@ -43,7 +44,7 @@ class WorkflowConfigDAO {
    */
   static findById(id) {
     try {
-      const stmt = db.prepare('SELECT * FROM workflow_configs WHERE id = ?');
+      const stmt = db.prepare('SELECT * FROM custom_workflows WHERE id = ?');
       const config = stmt.get(id);
       return this.normalize(config);
     } catch (error) {
@@ -57,7 +58,7 @@ class WorkflowConfigDAO {
    */
   static findAll() {
     try {
-      const stmt = db.prepare('SELECT * FROM workflow_configs WHERE enabled = 1 ORDER BY created_at DESC');
+      const stmt = db.prepare('SELECT * FROM custom_workflows WHERE enabled = 1 ORDER BY created_at DESC');
       const configs = stmt.all();
       return configs.map(config => this.normalize(config));
     } catch (error) {
@@ -71,7 +72,7 @@ class WorkflowConfigDAO {
    */
   static findByScenarioType(scenarioType) {
     try {
-      const stmt = db.prepare('SELECT * FROM workflow_configs WHERE scenario_type = ? AND enabled = 1 ORDER BY created_at DESC');
+      const stmt = db.prepare('SELECT * FROM custom_workflows WHERE scenario_type = ? AND enabled = 1 ORDER BY created_at DESC');
       const configs = stmt.all(scenarioType);
       return configs.map(config => this.normalize(config));
     } catch (error) {
@@ -86,7 +87,7 @@ class WorkflowConfigDAO {
   static update(id, configData) {
     try {
       const stmt = db.prepare(`
-        UPDATE workflow_configs 
+        UPDATE custom_workflows
         SET name = ?, description = ?, updated_at = CURRENT_TIMESTAMP
         WHERE id = ?
       `);
@@ -109,7 +110,7 @@ class WorkflowConfigDAO {
    */
   static delete(id) {
     try {
-      const stmt = db.prepare('DELETE FROM workflow_configs WHERE id = ?');
+      const stmt = db.prepare('DELETE FROM custom_workflows WHERE id = ?');
       const result = stmt.run(id);
       return result.changes > 0;
     } catch (error) {

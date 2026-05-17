@@ -132,10 +132,10 @@ describe('DeepSeekAdapter', () => {
       
       const request = adapter.transformRequest(userInput, config);
       
-      expect(request).toHaveProperty('model', 'deepseek-chat');
-      expect(request).toHaveProperty('messages');
-      expect(request.messages[0].role).toBe('user');
-      expect(request.messages[0].content).toBe('你好');
+      expect(request.data).toHaveProperty('model', 'deepseek-chat');
+      expect(request.data).toHaveProperty('messages');
+      expect(request.data.messages[0].role).toBe('user');
+      expect(request.data.messages[0].content).toBe('你好');
     });
 
     test('应该使用默认值', () => {
@@ -148,8 +148,8 @@ describe('DeepSeekAdapter', () => {
       
       const request = adapter.transformRequest(userInput, config);
       
-      expect(request.temperature).toBe(0.7);
-      expect(request.max_tokens).toBe(2048);
+      expect(request.data.temperature).toBe(0.7);
+      expect(request.data.max_tokens).toBe(2048);
     });
 
     test('无效输入应抛出错误', () => {
@@ -262,7 +262,7 @@ describe('DeepSeekAdapter', () => {
       
       // 2. 转换请求
       const request = adapter.transformRequest(userInput, { model: 'deepseek-coder' });
-      expect(request).toHaveProperty('messages');
+      expect(request.data).toHaveProperty('messages');
       
       // 3. 模拟 API 响应
       const apiResponse = {

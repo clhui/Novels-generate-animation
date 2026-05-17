@@ -223,6 +223,10 @@ const initDatabase = () => {
       name TEXT NOT NULL,
       api_type TEXT NOT NULL,
       model_type TEXT NOT NULL,
+      vendor TEXT,
+      model_series TEXT,
+      category TEXT,
+      workflow_id TEXT,
       endpoint TEXT NOT NULL,
       api_key TEXT NOT NULL,
       secret_key TEXT,
@@ -486,7 +490,7 @@ const initDatabase = () => {
     CREATE INDEX IF NOT EXISTS idx_intermediate_source ON intermediate_products(source_id, source_type);
     CREATE INDEX IF NOT EXISTS idx_api_type ON api_configs(api_type);
     CREATE INDEX IF NOT EXISTS idx_model_type ON api_configs(model_type);
-    CREATE INDEX IF NOT EXISTS idx_workflow_scenario ON workflow_configs(scenario_type);
+    CREATE INDEX IF NOT EXISTS idx_workflow_scenario ON custom_workflows(scenario_type);
     CREATE INDEX IF NOT EXISTS idx_custom_workflow_category ON custom_workflows(category);
     CREATE INDEX IF NOT EXISTS idx_custom_workflow_name ON custom_workflows(name);
     
