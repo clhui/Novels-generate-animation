@@ -296,6 +296,7 @@
             font-weight: 500;
         }
     </style>
+  <script src="/js/custom-dialogs.js"></script>
 </head>
 <body>
     <header>
@@ -481,7 +482,7 @@
         // 打开API选择弹窗
         function openApiSelector() {
             if (availableApis.length === 0) {
-                alert('没有可用的API配置\n\n请前往"AI API管理"页面添加文生文类型的API配置');
+                showToast('没有可用的API配置\n\n请前往"AI API管理"页面添加文生文类型的API配置');
                 return;
             }
             
@@ -640,9 +641,9 @@
         function polishContent() {
             const content = currentPolishSelection || document.getElementById('content').value;
             
-            if (!content) { alert('请输入内容'); return; }
+            if (!content) { showToast('请输入内容'); return; }
             if (!polishConfig.apiId) { 
-                alert('❌ 未配置AI API\n\n请先配置AI服务：\n1. 点击右上角的"⚙️ 调整"按钮\n2. 在弹窗中选择可用的API服务\n3. 如果没有可用API，请前往"AI API管理"页面配置\n\n目前支持：\n• 阿里云通义千问\n• OpenAI GPT-4\n• Anthropic Claude'); 
+                showToast('❌ 未配置AI API\n\n请先配置AI服务：\n1. 点击右上角的"⚙️ 调整"按钮\n2. 在弹窗中选择可用的API服务\n3. 如果没有可用API，请前往"AI API管理"页面配置\n\n目前支持：\n• 阿里云通义千问\n• OpenAI GPT-4\n• Anthropic Claude'); 
                 return; 
             }
             
@@ -674,24 +675,24 @@
                     // 错误响应
                     let errorMsg = data.message || '未知错误';
                     if (data.type === 'config_error') {
-                        alert('❌ API配置错误\n\n' + errorMsg + '\n\n解决方案：\n1. 前往「AI API管理」页面\n2. 配置或启用text2text类型的API\n3. 或点击这里的「⚙️ \u8c03整」\n4. 然后重新尝试润色');
+                        showToast('❌ API配置错误\n\n' + errorMsg + '\n\n解决方案：\n1. 前往「AI API管理」页面\n2. 配置或启用text2text类型的API\n3. 或点击这里的「⚙️ \u8c03整」\n4. 然后重新尝试润色');
                     } else if (data.type === 'api_error') {
-                        alert('❌ API调用错误\n\n' + errorMsg + '\n\n请检查：\n1. API Key是否有效\n2. API端点是否正确\n3. 账户余额是否足够\n4. 当前选中的模型是否有效');
+                        showToast('❌ API调用错误\n\n' + errorMsg + '\n\n请检查：\n1. API Key是否有效\n2. API端点是否正确\n3. 账户余额是否足够\n4. 当前选中的模型是否有效');
                     } else {
-                        alert('❌ 润色失败\n\n' + errorMsg + '\n\n稍后重试或联系技术支持');
+                        showToast('❌ 润色失败\n\n' + errorMsg + '\n\n稍后重试或联系技术支持');
                     }
                 } else if (data.polishedContent) {
                     currentPolishResult = data.polishedContent;
                     document.getElementById('polishResultText').textContent = data.polishedContent;
                     document.getElementById('polishResult').style.display = 'block';
                 } else if (data.message) {
-                    alert('⚠️ ' + data.message);
+                    showToast('⚠️ ' + data.message);
                 }
             })
             .catch(error => {
                 document.getElementById('polishLoading').style.display = 'none';
                 console.error('润色错误:', error);
-                alert('❌ 润色失败\n\n错误信息：' + error.message + '\n\n请检查：\n1. API配置是否正确\n2. API Key是否有效\n3. 网络连接是否正常\n4. 在控制台查看详细错误。');
+                showToast('❌ 润色失败\n\n错误信息：' + error.message + '\n\n请检查：\n1. API配置是否正确\n2. API Key是否有效\n3. 网络连接是否正常\n4. 在控制台查看详细错误。');
             });
         }
 
@@ -724,7 +725,7 @@
 
         function getSuggestions() {
             const content = document.getElementById('content').value;
-            if (!content) { alert('请输入内容'); return; }
+            if (!content) { showToast('请输入内容'); return; }
             
             document.getElementById('suggestionsLoading').style.display = 'block';
             document.getElementById('suggestionsResult').style.display = 'none';
@@ -750,7 +751,7 @@
             })
             .catch(error => {
                 document.getElementById('suggestionsLoading').style.display = 'none';
-                alert('失败：' + error.message);
+                showToast('失败：' + error.message);
             });
         }
 
@@ -758,7 +759,7 @@
             const title = document.getElementById('title').value;
             const content = document.getElementById('content').value;
             
-            if (!title || !content) { alert('请填写标题和内容'); return; }
+            if (!title || !content) { showToast('请填写标题和内容'); return; }
             
             const method = workId ? 'PUT' : 'POST';
             const url = workId ? `/api/novels/${workId}` : '/api/novels';
@@ -791,7 +792,7 @@
                 }
             })
             .catch(error => {
-                alert('保存失败');
+                showToast('保存失败');
                 document.getElementById('saveStatus').textContent = '保存失败';
                 document.getElementById('saveStatus').style.color = '#f44336';
             });

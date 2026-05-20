@@ -242,7 +242,7 @@ class WorkflowManager {
     const preset = this.presets.find(p => p.id === presetId);
     if (!preset) return;
 
-    if (!confirm(`确定删除预设 \"${preset.name}\" 吗？`)) return;
+    if (!await showConfirm(`确定删除预设 \"${preset.name}\" 吗？`)) return;
 
     try {
       const response = await fetch(`/api/presets/${presetId}`, {
@@ -256,11 +256,11 @@ class WorkflowManager {
         await this.loadStats();
         this.render();
       } else {
-        alert('删除失败: ' + data.message);
+        showToast('删除失败: ' + data.message);
       }
     } catch (error) {
       console.error('❌ 删除失败:', error);
-      alert('删除失败: ' + error.message);
+      showToast('删除失败: ' + error.message);
     }
   }
 
@@ -363,7 +363,7 @@ class WorkflowManager {
     const tagsStr = document.getElementById('presetTags')?.value || '';
 
     if (!name || !workflowId) {
-      alert('请填写必填项');
+      showToast('请填写必填项');
       return;
     }
 
@@ -407,11 +407,11 @@ class WorkflowManager {
         await this.loadStats();
         this.render();
       } else {
-        alert('保存失败: ' + data.message);
+        showToast('保存失败: ' + data.message);
       }
     } catch (error) {
       console.error('❌ 保存失败:', error);
-      alert('保存失败: ' + error.message);
+      showToast('保存失败: ' + error.message);
     }
   }
 

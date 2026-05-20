@@ -18,7 +18,7 @@ async function analyzeWorkflow() {
     }
     
     if (!workflowId) {
-        alert('请先选择一个工作流');
+        showToast('请先选择一个工作流');
         return;
     }
     

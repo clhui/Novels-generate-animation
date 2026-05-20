@@ -217,6 +217,7 @@
             cursor: not-allowed;
         }
     </style>
+  <script src="/js/custom-dialogs.js"></script>
 </head>
 <body>
     <div class="container">
@@ -374,7 +375,7 @@
          */
         function showCurrentSchema() {
             if (!formEngine || !formEngine.currentSchema) {
-                alert('❌ 尚未加载 Schema');
+                showToast('❌ 尚未加载 Schema');
                 return;
             }
 
@@ -387,7 +388,7 @@
          */
         function showFormData() {
             if (!formEngine) {
-                alert('❌ 表单未初始化');
+                showToast('❌ 表单未初始化');
                 return;
             }
 

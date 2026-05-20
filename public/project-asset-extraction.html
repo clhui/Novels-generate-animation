@@ -453,6 +453,7 @@
             margin-bottom: 20px;
         }
     </style>
+  <script src="/js/custom-dialogs.js"></script>
 </head>
 <body>
     <div class="workspace">
@@ -747,7 +748,7 @@
             novelId = urlParams.get('novelId') || urlParams.get('id');
         
             if (!novelId) {
-                alert('缺少项目 ID 参数');
+                showToast('缺少项目 ID 参数');
                 window.location.href = 'projects.html';
                 return;
             }
@@ -903,7 +904,7 @@
                 startBtn.onmouseout = () => startBtn.style.opacity = '1';
                 startBtn.onclick = () => {
                     if (!selectElement.value) {
-                        alert('⚠️ 请先选择 AI 服务！');
+                        showToast('⚠️ 请先选择 AI 服务！');
                         return;
                     }
                     modal.remove();
@@ -1312,10 +1313,10 @@
                         
                         modal.remove();
                         await loadCharacters();
-                        alert(`✅ 成功保存 ${savedCount} 个角色！`);
+                        showToast(`✅ 成功保存 ${savedCount} 个角色！`);
                         resolve(true);
                     } catch (error) {
-                        alert('保存失败: ' + error.message);
+                        showToast('保存失败: ' + error.message);
                         resolve(false);
                     }
                 };
@@ -1505,10 +1506,10 @@
                         
                         modal.remove();
                         await loadCostumes();
-                        alert(`✅ 成功保存 ${savedCount} 个服装！`);
+                        showToast(`✅ 成功保存 ${savedCount} 个服装！`);
                         resolve(true);
                     } catch (error) {
-                        alert('保存失败: ' + error.message);
+                        showToast('保存失败: ' + error.message);
                         resolve(false);
                     }
                 };
@@ -1699,10 +1700,10 @@
                         
                         modal.remove();
                         await loadSceneAssets();
-                        alert(`✅ 成功保存 ${savedCount} 个场景！`);
+                        showToast(`✅ 成功保存 ${savedCount} 个场景！`);
                         resolve(true);
                     } catch (error) {
-                        alert('保存失败: ' + error.message);
+                        showToast('保存失败: ' + error.message);
                         resolve(false);
                     }
                 };
@@ -1755,7 +1756,7 @@
             }
 
             if (!novelContent) {
-                alert('请先上传小说内容');
+                showToast('请先上传小说内容');
                 return;
             }
 
@@ -1858,7 +1859,7 @@
             } catch (error) {
                 console.error('AI 提取失败:', error);
                 progressDiv.style.display = 'none';
-                alert('AI 提取失败: ' + error.message);
+                showToast('AI 提取失败: ' + error.message);
             } finally {
                 btn.disabled = false;
                 btn.textContent = '🤖 AI一键提取';
@@ -1884,7 +1885,7 @@
             }
 
             if (!novelContent) {
-                alert('请先上传小说内容');
+                showToast('请先上传小说内容');
                 return;
             }
 
@@ -1975,7 +1976,7 @@
             } catch (error) {
                 console.error('AI 提取失败:', error);
                 progressDiv.style.display = 'none';
-                alert('AI 提取失败: ' + error.message);
+                showToast('AI 提取失败: ' + error.message);
             } finally {
                 btn.disabled = false;
                 btn.textContent = '🔍 AI提取服装';
@@ -2001,7 +2002,7 @@
             }
 
             if (!novelContent) {
-                alert('请先上传小说内容');
+                showToast('请先上传小说内容');
                 return;
             }
 
@@ -2094,7 +2095,7 @@
             } catch (error) {
                 console.error('AI 提取失败:', error);
                 progressDiv.style.display = 'none';
-                alert('AI 提取失败: ' + error.message);
+                showToast('AI 提取失败: ' + error.message);
             } finally {
                 btn.disabled = false;
                 btn.textContent = '🔏 AI提取地点';
@@ -2363,13 +2364,13 @@
                 const result = await response.json();
                 console.log('✅ 角色创建成功:', result);
 
-                alert('角色创建成功！');
+                showToast('角色创建成功！');
                 closeModal('addCharacterModal');
                 e.target.reset();
                 await loadCharacters();
             } catch (error) {
                 console.error('Error creating character:', error);
-                alert('创建失败: ' + error.message);
+                showToast('创建失败: ' + error.message);
             }
         });
 
@@ -2399,13 +2400,13 @@
 
                 if (!response.ok) throw new Error('Failed to create costume');
 
-                alert('服装创建成功！');
+                showToast('服装创建成功！');
                 closeModal('addCostumeModal');
                 e.target.reset();
                 await loadCostumes();
             } catch (error) {
                 console.error('Error creating costume:', error);
-                alert('创建失败: ' + error.message);
+                showToast('创建失败: ' + error.message);
             }
         });
 
@@ -2431,13 +2432,13 @@
 
                 if (!response.ok) throw new Error('Failed to create location');
 
-                alert('地点场景创建成功！');
+                showToast('地点场景创建成功！');
                 closeModal('addSceneModal');
                 e.target.reset();
                 await loadSceneAssets();
             } catch (error) {
                 console.error('Error creating location:', error);
-                alert('创建失败: ' + error.message);
+                showToast('创建失败: ' + error.message);
             }
         });
 
@@ -2782,7 +2783,7 @@
             const characterDesc = document.querySelector('#addCharacterForm textarea[name="description"]').value;
             
             if (!characterName.trim()) {
-                alert('请先填写角色名称');
+                showToast('请先填写角色名称');
                 return;
             }
             
@@ -2907,7 +2908,7 @@
             console.log('=== 提示词填充完成 ===');
             
             closeModal('promptGeneratorModal');
-            alert('✓ 提示词已填充到表单，请检查内容后保存');
+            showToast('✓ 提示词已填充到表单，请检查内容后保存');
         }
     </script>
 </body>

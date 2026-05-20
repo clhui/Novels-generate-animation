@@ -446,6 +446,7 @@
             }
         }
     </style>
+  <script src="/js/custom-dialogs.js"></script>
 </head>
 <body>
     <div class="container">
@@ -766,7 +767,7 @@
         }
         
         // 选择肖像（查看大图）
-        function selectPortrait(portraitId, imagePath) {
+        async function selectPortrait(portraitId, imagePath) {
             const modal = document.createElement('div');
             modal.style.cssText = `
                 position: fixed;
@@ -804,7 +805,7 @@
             console.log('[前端] - 肖像ID:', portraitId);
             console.log('[前端] - 图片路径:', imagePath);
             
-            if (!confirm('确认将此肖像设为角色主头像？')) {
+            if (!await showConfirm('确认将此肖像设为角色主头像？')) {
                 console.log('[前端] 用户取消操作');
                 return;
             }
@@ -882,7 +883,7 @@
         
         // 删除肖像
         async function deletePortrait(portraitId) {
-            if (!confirm('确认删除该肖像？')) return;
+            if (!await showConfirm('确认删除该肖像？')) return;
             
             try {
                 const response = await fetch(`/api/characters/${currentCharacter.id}/portraits/${portraitId}`, {
@@ -905,7 +906,7 @@
         
         // 设置为主语音
         async function setAsMainVoice(sampleId, audioPath) {
-            if (!confirm('确认将此语音样本设为角色主语音？')) return;
+            if (!await showConfirm('确认将此语音样本设为角色主语音？')) return;
             
             try {
                 console.log('📄 开始设置主语音:', { characterId: currentCharacter.id, audioPath });
@@ -958,7 +959,7 @@
         
         // 删除语音样本
         async function deleteVoiceSample(sampleId) {
-            if (!confirm('确认删除该语音样本？')) return;
+            if (!await showConfirm('确认删除该语音样本？')) return;
             
             try {
                 const response = await fetch(`/api/characters/${currentCharacter.id}/voice-samples/${sampleId}`, {
@@ -3078,7 +3079,7 @@ ${personalityPrompt}`;
                 }
             } catch (error) {
                 console.error('加载API列表失败:', error);
-                alert('加载API列表失败，请检查网络连接');
+                showToast('加载API列表失败，请检查网络连接');
             }
         }
 
@@ -3088,12 +3089,12 @@ ${personalityPrompt}`;
             const systemPrompt = document.getElementById('editSystemPrompt').value;
             
             if (!apiId) {
-                alert('请选择AI模型');
+                showToast('请选择AI模型');
                 return;
             }
             
             if (!currentCharacter) {
-                alert('角色数据未加载');
+                showToast('角色数据未加载');
                 return;
             }
             
@@ -3124,7 +3125,7 @@ ${personalityPrompt}`;
                 adaptedNovel = novelData.adaptedContent || novelData.adapted_script || novelData.content || '';
             } catch (error) {
                 console.error('获取小说内容失败:', error);
-                alert('获取小说内容失败：' + error.message);
+                showToast('获取小说内容失败：' + error.message);
                 return;
             }
             
@@ -3174,7 +3175,7 @@ ${adaptedNovel}
                 }
             } catch (error) {
                 console.error('生成失败:', error);
-                alert('生成失败：' + error.message);
+                showToast('生成失败：' + error.message);
             } finally {
                 // 恢复按钮
                 generateBtn.disabled = false;
@@ -3193,7 +3194,7 @@ ${adaptedNovel}
         // 确认保存
         async function confirmSave() {
             if (!generatedContent) {
-                alert('没有生成内容可保存');
+                showToast('没有生成内容可保存');
                 return;
             }
             
@@ -3212,10 +3213,10 @@ ${adaptedNovel}
                 // 关闭弹窗
                 closeEditDialog();
                 
-                alert('✅ 保存成功！');
+                showToast('✅ 保存成功！');
             } catch (error) {
                 console.error('保存失败:', error);
-                alert('保存失败：' + error.message);
+                showToast('保存失败：' + error.message);
             }
         }
     </script>

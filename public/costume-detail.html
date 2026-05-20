@@ -445,6 +445,7 @@
             font-style: italic;
         }
     </style>
+  <script src="/js/custom-dialogs.js"></script>
 </head>
 <body>
     <div class="container">
@@ -820,7 +821,7 @@
         }
 
         // 查看服装图像大图
-        function viewCostumeImageLarge(imagePath) {
+        async function viewCostumeImageLarge(imagePath) {
             const modal = document.createElement('div');
             modal.style.cssText = `
                 position: fixed;
@@ -852,7 +853,7 @@
 
         // 设置服装主图
         async function setCostumeMainImage(imageId, imagePath) {
-            if (!confirm('确认将此图像设为服装主图？')) return;
+            if (!await showConfirm('确认将此图像设为服装主图？')) return;
             
             try {
                 const response = await fetch(`/api/assets/${currentCostume.id}`, {
@@ -883,7 +884,7 @@
 
         // 删除服装图像
         async function deleteCostumeImage(imageId) {
-            if (!confirm('确认删除该服装图像？')) return;
+            if (!await showConfirm('确认删除该服装图像？')) return;
             
             try {
                 const response = await fetch(`/api/costumes/${currentCostume.id}/images/${imageId}`, {
@@ -986,7 +987,7 @@
                 }
             } catch (error) {
                 console.error('加载API列表失败:', error);
-                alert('加载API列表失败，请检查网络连接');
+                showToast('加载API列表失败，请检查网络连接');
             }
         }
 
@@ -996,12 +997,12 @@
             const systemPrompt = document.getElementById('editSystemPrompt').value;
             
             if (!apiId) {
-                alert('请选择AI模型');
+                showToast('请选择AI模型');
                 return;
             }
             
             if (!currentCostume) {
-                alert('服装数据未加载');
+                showToast('服装数据未加载');
                 return;
             }
             
@@ -1104,7 +1105,7 @@ ${adaptedNovel.substring(0, 1000)}...
                 }
             } catch (error) {
                 console.error('生成失败:', error);
-                alert('生成失败：' + error.message);
+                showToast('生成失败：' + error.message);
             } finally {
                 // 恢复按钮
                 generateBtn.disabled = false;
@@ -1122,7 +1123,7 @@ ${adaptedNovel.substring(0, 1000)}...
         // 确认保存
         async function confirmSave() {
             if (!generatedContent) {
-                alert('没有生成内容可保存');
+                showToast('没有生成内容可保存');
                 return;
             }
             
@@ -1150,7 +1151,7 @@ ${adaptedNovel.substring(0, 1000)}...
                 showSuccess('保存成功！');
             } catch (error) {
                 console.error('保存失败:', error);
-                alert('保存失败：' + error.message);
+                showToast('保存失败：' + error.message);
             }
         }
 

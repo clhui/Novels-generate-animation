@@ -306,6 +306,7 @@
             gap: 1rem;
         }
     </style>
+  <script src="/js/custom-dialogs.js"></script>
 </head>
 <body>
     <header>
@@ -543,7 +544,7 @@
         // 编辑作品
         function editWork() {
             const workId = getUrlParameter('id');
-            const newContent = prompt('请输入新的作品内容:');
+            const newContent = await showPrompt('请输入新的作品内容:');
             if (newContent !== null) {
                 fetch(`/api/novels/${workId}`, {
                     method: 'PUT',
@@ -559,12 +560,12 @@
                     return response.json();
                 })
                 .then(work => {
-                    alert('作品更新成功');
+                    showToast('作品更新成功');
                     loadWorkDetail(workId); // 重新加载作品详情
                 })
                 .catch(error => {
                     console.error('更新作品失败:', error);
-                    alert('作品更新失败，请重试');
+                    showToast('作品更新失败，请重试');
                 });
             }
         }
@@ -575,7 +576,7 @@
             if (workId) {
                 window.location.href = `/workflow-selector.html?workId=${workId}`;
             } else {
-                alert('无法获取作品信息');
+                showToast('无法获取作品信息');
             }
         }
 
@@ -585,7 +586,7 @@
             if (workId) {
                 window.location.href = `/editor.html?id=${workId}`;
             } else {
-                alert('无法获取作品信息');
+                showToast('无法获取作品信息');
             }
         }
 
@@ -606,16 +607,16 @@
                     window.location.href = `/episode-split.html?novelId=${workId}`;
                     break;
                 case 'scenes':
-                    alert('打开分镜头制作模块');
+                    showToast('打开分镜头制作模块');
                     break;
                 case 'intermediate':
-                    alert('打开中间产物管理模块');
+                    showToast('打开中间产物管理模块');
                     break;
                 case 'animation':
-                    alert('打开动画合成模块');
+                    showToast('打开动画合成模块');
                     break;
                 default:
-                    alert(`打开 ${moduleName} 模块`);
+                    showToast(`打开 ${moduleName} 模块`);
             }
         }
 
@@ -658,13 +659,13 @@
                     });
                     
                     if (polishConfigs.length === 0) {
-                        alert('你需要先设置polish类型的API配置');
+                        showToast('你需要先设置polish类型的API配置');
                         closePolishModal();
                     }
                 })
                 .catch(error => {
                     console.error('加载API配置失败:', error);
-                    alert('加载API配置失败');
+                    showToast('加载API配置失败');
                 });
         }
         
@@ -685,12 +686,12 @@
             const temperature = parseFloat(document.getElementById('polishTemperature').value) || 0.7;
             
             if (!apiId) {
-                alert('请选择AI服务');
+                showToast('请选择AI服务');
                 return;
             }
             
             if (!content || content === '加载中...') {
-                alert('请先加载小说内容');
+                showToast('请先加载小说内容');
                 return;
             }
             
@@ -724,11 +725,11 @@
                 // 显示润色结果
                 if (data.polishedContent) {
                     document.getElementById('workContent').textContent = data.polishedContent;
-                    alert('✨ AI润色完成！\n\n📊 原文长度: ' + originalContent.length + ' 字\n📊 新文长度: ' + data.polishedContent.length + ' 字');
+                    showToast('✨ AI润色完成！\n\n📊 原文长度: ' + originalContent.length + ' 字\n📊 新文长度: ' + data.polishedContent.length + ' 字');
                     
                     // 可选：询问是否保存
                     setTimeout(() => {
-                        if (confirm('💾 是否保存润色后的内容？')) {
+                        if (await showConfirm('💾 是否保存润色后的内容？')) {
                             savePolishedContent(novelId, data.polishedContent);
                         }
                     }, 500);
@@ -739,7 +740,7 @@
             .catch(error => {
                 console.error('润色失败:', error);
                 document.getElementById('workContent').textContent = originalContent;
-                alert('⚠️ AI润色失败: ' + error.message);
+                showToast('⚠️ AI润色失败: ' + error.message);
             });
         }
         
@@ -747,7 +748,7 @@
         function savePolishedContent(novelId, polishedContent) {
             const novelId_safe = novelId || getUrlParameter('id');
             if (!novelId_safe) {
-                alert('无法识别作品ID');
+                showToast('无法识别作品ID');
                 return;
             }
             
@@ -765,17 +766,17 @@
                 return response.json();
             })
             .then(data => {
-                alert('✅ 润色内容已保存！');
+                showToast('✅ 润色内容已保存！');
             })
             .catch(error => {
                 console.error('保存失败:', error);
-                alert('⚠️ 保存失败: ' + error.message);
+                showToast('⚠️ 保存失败: ' + error.message);
             });
         }
 
         // 生成素材
         function generateAssets() {
-            alert('正在生成素材...');
+            showToast('正在生成素材...');
             // 这里可以调用素材生成API
         }
 
@@ -787,7 +788,7 @@
 
         // 生成分镜头
         function generateScenes() {
-            alert('正在生成分镜头...');
+            showToast('正在生成分镜头...');
             // 这里可以调用分镜头生成API
         }
 
@@ -807,16 +808,16 @@
                     showSplitEpisodesDialog(workId);
                     break;
                 case 'scenes':
-                    alert('打开分镜头制作模块');
+                    showToast('打开分镜头制作模块');
                     break;
                 case 'intermediate':
-                    alert('打开中间产物管理模块');
+                    showToast('打开中间产物管理模块');
                     break;
                 case 'animation':
-                    alert('打开动画合成模块');
+                    showToast('打开动画合成模块');
                     break;
                 default:
-                    alert(`打开 ${moduleType} 模块`);
+                    showToast(`打开 ${moduleType} 模块`);
             }
         }
 
@@ -934,14 +935,14 @@
             
             // 验证输入
             if (episodeCount && (episodeCount < 1 || episodeCount > 10)) {
-                alert('❌ 剧集数量必须在 1-10 之间');
+                showToast('❌ 剧集数量必须在 1-10 之间');
                 return;
             }
             
             // 获取小说内容
             const workContent = document.getElementById('workContent');
             if (!workContent || !workContent.textContent.trim()) {
-                alert('❌ 无法读取作品内容');
+                showToast('❌ 无法读取作品内容');
                 return;
             }
             
@@ -990,17 +991,17 @@
                     // 3秒后自动关闭
                     setTimeout(() => {
                         closeSplitEpisodesDialog();
-                        alert(`✨ 成功分割为 ${data.data.totalEpisodes} 集！`);
+                        showToast(`✨ 成功分割为 ${data.data.totalEpisodes} 集！`);
                     }, 2000);
                 } else {
                     document.getElementById('split-episodes-loading').style.display = 'none';
-                    alert(`❌ 分割失败: ${data.message}`);
+                    showToast(`❌ 分割失败: ${data.message}`);
                 }
             })
             .catch(error => {
                 document.getElementById('split-episodes-loading').style.display = 'none';
                 console.error('分割错误:', error);
-                alert(`❌ 分割出错: ${error.message}`);
+                showToast(`❌ 分割出错: ${error.message}`);
             });
         }
 
@@ -1383,12 +1384,12 @@
             
             // 验证输入
             if (!title) {
-                alert('❌ 请输入剧集标题');
+                showToast('❌ 请输入剧集标题');
                 return;
             }
             
             if (!content) {
-                alert('❌ 请输入剧集内容');
+                showToast('❌ 请输入剧集内容');
                 return;
             }
             
@@ -1416,26 +1417,26 @@
                 saveButton.disabled = false;
                 
                 if (data.success) {
-                    alert('✅ 剧集已更新');
+                    showToast('✅ 剧集已更新');
                     closeEditEpisodeDialog();
                     // 刷新管理界面
                     closeManageEpisodesDialog();
                     setTimeout(() => manageEpisodes(), 300);
                 } else {
-                    alert(`❌ 更新失败: ${data.message}`);
+                    showToast(`❌ 更新失败: ${data.message}`);
                 }
             })
             .catch(error => {
                 saveButton.textContent = originalText;
                 saveButton.disabled = false;
                 console.error('保存错误:', error);
-                alert(`❌ 保存出错: ${error.message}`);
+                showToast(`❌ 保存出错: ${error.message}`);
             });
         }
 
         // 删除剧集
         function deleteEpisode(episodeId, episodeTitle) {
-            if (!confirm(`确定要删除 "${episodeTitle}" 吗？此操作不可撤销。`)) {
+            if (!await showConfirm(`确定要删除 "${episodeTitle}" 吗？此操作不可撤销。`)) {
                 return;
             }
             
@@ -1445,29 +1446,29 @@
             .then(response => response.json())
             .then(data => {
                 if (data.success || data.message === '剧集已删除成功') {
-                    alert(`✅ ${episodeTitle} 已删除`);
+                    showToast(`✅ ${episodeTitle} 已删除`);
                     // 刷新列表
                     const novelId = getUrlParameter('id');
                     closeManageEpisodesDialog();
                     setTimeout(() => manageEpisodes(), 300);
                 } else {
-                    alert(`❌ 删除失败: ${data.message}`);
+                    showToast(`❌ 删除失败: ${data.message}`);
                 }
             })
             .catch(error => {
                 console.error('删除错误:', error);
-                alert(`❌ 删除出错: ${error.message}`);
+                showToast(`❌ 删除出错: ${error.message}`);
             });
         }
 
         // 导出产物
         function exportProducts() {
-            alert('正在导出中间产物...');
+            showToast('正在导出中间产物...');
         }
 
         // 导出动画
         function exportAnimation() {
-            alert('正在导出动画作品...');
+            showToast('正在导出动画作品...');
         }
     </script>
 </body>

@@ -221,6 +221,7 @@
             to { transform: translateY(0); opacity: 1; }
         }
     </style>
+  <script src="/js/custom-dialogs.js"></script>
 </head>
 <body>
     <div class="container">
@@ -1341,7 +1342,7 @@
 
         // 删除场景图片
         function deleteSceneImage(imageId) {
-            if (!confirm('确定要删除这张图片吗？')) {
+            if (!await showConfirm('确定要删除这张图片吗？')) {
                 return;
             }
             
@@ -1394,7 +1395,7 @@
 
         // 设置场景主图
         async function setSceneMainImage(imagePath) {
-            if (!confirm('确认将此图像设为场景主图？')) return;
+            if (!await showConfirm('确认将此图像设为场景主图？')) return;
             
             try {
                 const response = await fetch(`/api/assets/${sceneId}`, {

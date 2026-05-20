@@ -505,6 +505,7 @@
             color: #ffcdd2;
         }
     </style>
+  <script src="/js/custom-dialogs.js"></script>
 </head>
 <body>
     <div class="workspace">
@@ -702,7 +703,7 @@
             novelId = urlParams.get('novelId');
 
             if (!novelId) {
-                alert('缺少项目ID参数');
+                showToast('缺少项目ID参数');
                 window.location.href = 'projects.html';
                 return;
             }
@@ -837,7 +838,7 @@
          */
         function showAIParamsDialog(onSubmit, defaultValues = {}) {
             if (!aiConfig) {
-                alert('请先选择AI服务');
+                showToast('请先选择AI服务');
                 return;
             }
 
@@ -855,7 +856,7 @@
                         defaultValues
                     );
                 } else {
-                    alert('ComfyUI对话框组件未加载');
+                    showToast('ComfyUI对话框组件未加载');
                 }
             } else {
                 // 其他AI厂商: 显示通用参数对话框
@@ -1016,7 +1017,7 @@
         // 开始动画改编分析
         async function startAdaptationAnalysis() {
             if (!currentAIService) {
-                alert('请先选择并配置 AI 服务');
+                showToast('请先选择并配置 AI 服务');
                 return;
             }
             
@@ -1108,7 +1109,7 @@ ${(novelData?.content || novelData?.description || '暂无内容').substring(0, 
                             btn.textContent = '重新分析';
                             updateCompletionStatus();
                         } else {
-                            alert('保存失败，请重试');
+                            showToast('保存失败，请重试');
                             confirmBtn.disabled = false;
                             confirmBtn.textContent = '✅ 确认并保存';
                         }
@@ -1140,7 +1141,7 @@ ${(novelData?.content || novelData?.description || '暂无内容').substring(0, 
         // 开始世界观提取
         async function startWorldbuildingAnalysis() {
             if (!currentAIService) {
-                alert('请先选择并配置 AI 服务');
+                showToast('请先选择并配置 AI 服务');
                 return;
             }
             
@@ -1225,7 +1226,7 @@ ${(novelData?.content || novelData?.description || '暂无内容').substring(0, 
                             btn.textContent = '重新提取';
                             updateCompletionStatus();
                         } else {
-                            alert('保存失败，请重试');
+                            showToast('保存失败，请重试');
                             confirmBtn.disabled = false;
                             confirmBtn.textContent = '✅ 确认并保存';
                         }
@@ -1256,7 +1257,7 @@ ${(novelData?.content || novelData?.description || '暂无内容').substring(0, 
         // 开始风格提取
         async function startStyleAnalysis() {
             if (!currentAIService) {
-                alert('请先选择并配置 AI 服务');
+                showToast('请先选择并配置 AI 服务');
                 return;
             }
             
@@ -1341,7 +1342,7 @@ ${(novelData?.content || novelData?.description || '暂无内容').substring(0, 
                             btn.textContent = '重新提取';
                             updateCompletionStatus();
                         } else {
-                            alert('保存失败，请重试');
+                            showToast('保存失败，请重试');
                             confirmBtn.disabled = false;
                             confirmBtn.textContent = '✅ 确认并保存';
                         }
@@ -1372,7 +1373,7 @@ ${(novelData?.content || novelData?.description || '暂无内容').substring(0, 
         // 开始剧情提取
         async function startPlotAnalysis() {
             if (!currentAIService) {
-                alert('请先选择并配置 AI 服务');
+                showToast('请先选择并配置 AI 服务');
                 return;
             }
             
@@ -1455,7 +1456,7 @@ ${(novelData?.content || novelData?.description || '暂无内容').substring(0, 
                             btn.textContent = '重新提取';
                             updateCompletionStatus();
                         } else {
-                            alert('保存失败，请重试');
+                            showToast('保存失败，请重试');
                             confirmBtn.disabled = false;
                             confirmBtn.textContent = '✅ 确认并保存';
                         }
@@ -1609,7 +1610,7 @@ ${(novelData?.content || novelData?.description || '暂无内容').substring(0, 
             if (novelId) {
                 window.location.href = `project-novel-upload.html?id=${novelId}`;
             } else {
-                alert('项目ID不存在，无法返回');
+                showToast('项目ID不存在，无法返回');
             }
         }
 
@@ -1775,7 +1776,7 @@ ${(novelData?.content || novelData?.description || '暂无内容').substring(0, 
          */
         async function testAIConnection() {
             if (!currentAIService || !aiConfig) {
-                alert('请先选择 AI 服务');
+                showToast('请先选择 AI 服务');
                 return;
             }
             
@@ -1806,15 +1807,15 @@ ${(novelData?.content || novelData?.description || '暂无内容').substring(0, 
                 
                 if (result.success) {
                     updateAIStatus(true, `就绪`);
-                    alert('✅ AI 服务连接成功!');
+                    showToast('✅ AI 服务连接成功!');
                 } else {
                     updateAIStatus(false, `连接失败`);
-                    alert(`❌ 连接失败: ${result.message || '未知错误'}`);
+                    showToast(`❌ 连接失败: ${result.message || '未知错误'}`);
                 }
             } catch (error) {
                 console.error('测试错误:', error);
                 updateAIStatus(false, '测试失败');
-                alert(`❌ 测试失败: ${error.message}`);
+                showToast(`❌ 测试失败: ${error.message}`);
             }
         }
 

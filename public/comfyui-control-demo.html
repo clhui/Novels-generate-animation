@@ -287,6 +287,7 @@
             margin-top: 5px;
         }
     </style>
+  <script src="/js/custom-dialogs.js"></script>
 </head>
 <body>
     <div class="container">
@@ -485,7 +486,7 @@
         async function getHistory() {
             const promptId = document.getElementById('promptId').value.trim();
             if (!promptId) {
-                alert('请输入任务 ID');
+                showToast('请输入任务 ID');
                 return;
             }
             showLoading('historyResponse');
@@ -502,7 +503,7 @@
         async function getProgress() {
             const promptId = document.getElementById('promptId').value.trim();
             if (!promptId) {
-                alert('请输入任务 ID');
+                showToast('请输入任务 ID');
                 return;
             }
             showLoading('historyResponse');
@@ -517,7 +518,7 @@
 
         // 中断任务
         async function interruptTask() {
-            if (!confirm('确定要中断当前任务吗？')) return;
+            if (!await showConfirm('确定要中断当前任务吗？')) return;
             showLoading('interruptResponse');
             try {
                 const response = await fetch(`${API_BASE}/interrupt`, { method: 'POST' });
@@ -530,7 +531,7 @@
 
         // 清空队列
         async function clearQueue() {
-            if (!confirm('确定要清空队列吗？这将删除所有待执行的任务。')) return;
+            if (!await showConfirm('确定要清空队列吗？这将删除所有待执行的任务。')) return;
             showLoading('clearResponse');
             try {
                 const response = await fetch(`${API_BASE}/queue/clear`, { method: 'POST' });

@@ -569,6 +569,7 @@
             margin-top: 5px;
         }
     </style>
+  <script src="/js/custom-dialogs.js"></script>
 </head>
 <body>
     <div class="split-container">
@@ -963,7 +964,7 @@
             }
             
             async deleteEpisode(episodeId, episodeTitle) {
-                if (!confirm(`确定要删除 "${episodeTitle}" 吗？此操作不可撤销。`)) {
+                if (!await showConfirm(`确定要删除 "${episodeTitle}" 吗？此操作不可撤销。`)) {
                     return;
                 }
                 

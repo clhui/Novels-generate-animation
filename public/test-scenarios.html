@@ -314,6 +314,7 @@
             100% { width: 100%; }
         }
     </style>
+  <script src="/js/custom-dialogs.js"></script>
 </head>
 <body>
     <div class="container">
@@ -621,7 +622,7 @@
         async function validateInput() {
             const scenarioId = document.getElementById('validateScenario').value;
             if (!scenarioId) {
-                alert('请选择场景');
+                showToast('请选择场景');
                 return;
             }
 
@@ -647,7 +648,7 @@
         async function transformInput() {
             const scenarioId = document.getElementById('transformScenario').value;
             if (!scenarioId) {
-                alert('请选择场景');
+                showToast('请选择场景');
                 return;
             }
 
@@ -673,7 +674,7 @@
         async function processScenario() {
             const scenarioId = document.getElementById('processScenario').value;
             if (!scenarioId) {
-                alert('请选择场景');
+                showToast('请选择场景');
                 return;
             }
 

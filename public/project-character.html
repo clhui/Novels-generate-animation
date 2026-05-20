@@ -333,6 +333,7 @@
             display: block;
         }
     </style>
+  <script src="/js/custom-dialogs.js"></script>
 </head>
 <body>
     <div class="workspace">
@@ -680,9 +681,9 @@
         }
 
         // 编辑角色
-        function editCharacter(index) {
+        async function editCharacter(index) {
             const character = currentCharacters[index];
-            const newDescription = prompt('编辑角色描述:', character.description);
+            const newDescription = await showPrompt('编辑角色描述:', character.description);
             
             if (newDescription !== null && newDescription !== character.description) {
                 character.description = newDescription;
@@ -1000,10 +1001,10 @@
                         // 保存成功后关闭弹窗
                         modal.remove();
                         await loadCharacters();  // 刷新角色列表
-                        alert('✅ 成功保存 ' + characters.length + ' 个角色！');
+                        showToast('✅ 成功保存 ' + characters.length + ' 个角色！');
                         resolve(true);
                     } catch (error) {
-                        alert('❌ 保存失败: ' + error.message);
+                        showToast('❌ 保存失败: ' + error.message);
                         saveBtn.disabled = false;
                         saveBtn.textContent = '✅ 确认提取';
                         resolve(false);

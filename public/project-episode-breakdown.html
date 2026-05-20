@@ -560,6 +560,7 @@
             display: block;
         }
     </style>
+  <script src="/js/custom-dialogs.js"></script>
 </head>
 <body>
     <div class="workspace">
@@ -869,7 +870,7 @@
             novelId = urlParams.get('novelId');
 
             if (!novelId) {
-                alert('缺少项目ID参数');
+                showToast('缺少项目ID参数');
                 window.location.href = 'projects.html';
                 return;
             }
@@ -944,7 +945,7 @@
                 }
             } catch (error) {
                 console.error('加载AI模型列表失败:', error);
-                alert('加载AI模型列表失败，请检查网络连接');
+                showToast('加载AI模型列表失败，请检查网络连接');
             }
         }
         
@@ -958,12 +959,12 @@
                             
             // 验证输入
             if (!aiModelId) {
-                alert('请选择AI模型');
+                showToast('请选择AI模型');
                 return;
             }
                             
             if (!episodeCount || episodeCount < 2 || episodeCount > 20) {
-                alert('请输入2-20之间的剧集数量');
+                showToast('请输入2-20之间的剧集数量');
                 return;
             }
                     
@@ -1011,7 +1012,7 @@
             } catch (error) {
                 console.error('❌ AI拆分失败:', error);
                 closeModal('aiSplitProgressModal');
-                alert(`AI拆分失败：${error.message}`);
+                showToast(`AI拆分失败：${error.message}`);
             }
         }
         
@@ -1137,7 +1138,7 @@
         // 确认保存AI拆分结果
         async function confirmAISplitResult() {
             if (!pendingAISplitResult || pendingAISplitResult.length === 0) {
-                alert('没有待保存的剧集');
+                showToast('没有待保存的剧集');
                 return;
             }
             
@@ -1191,7 +1192,7 @@
                         
             } catch (error) {
                 console.error('❌ 保存剧集失败:', error);
-                alert(`保存失败：${error.message}`);
+                showToast(`保存失败：${error.message}`);
             }
         }
 
@@ -1408,7 +1409,7 @@
         async function selectEpisodeAssets(episodeId) {
             const episode = currentEpisodes.find(ep => ep.id === episodeId);
             if (!episode) {
-                alert('剧集不存在');
+                showToast('剧集不存在');
                 return;
             }
             
@@ -1565,12 +1566,12 @@
                     });
                 }
 
-                alert('剧集资产选择保存成功！');
+                showToast('剧集资产选择保存成功！');
                 closeModal('assetSelectionModal');
                 await loadEpisodes();
             } catch (error) {
                 console.error('Error saving episode assets:', error);
-                alert('保存失败: ' + error.message);
+                showToast('保存失败: ' + error.message);
             }
         });
 
@@ -1660,22 +1661,22 @@
                     body: JSON.stringify({ emotionPrompt, visualPrompt })
                 });
 
-                alert('镜头配置保存成功！');
+                showToast('镜头配置保存成功！');
                 closeModal('sceneConfigModal');
                 await loadScenes();
             } catch (error) {
                 console.error('Error saving scene config:', error);
-                alert('保存失败: ' + error.message);
+                showToast('保存失败: ' + error.message);
             }
         });
 
         // 模态框操作
         function showCreateEpisodeModal() {
-            alert('创建剧集功能待实现');
+            showToast('创建剧集功能待实现');
         }
 
         function showCreateSceneModal() {
-            alert('添加镜头功能待实现');
+            showToast('添加镜头功能待实现');
         }
 
         function closeModal(modalId) {
@@ -1721,12 +1722,12 @@
         }
 
         function generateSceneAssets(sceneId) {
-            alert('生成镜头素材功能待实现，镜头ID: ' + sceneId);
+            showToast('生成镜头素材功能待实现，镜头ID: ' + sceneId);
         }
         
         // 删除剧集
         async function deleteEpisode(episodeId, episodeNumber) {
-            if (!confirm(`确定要删除第 ${episodeNumber} 集吗？\n\n注意：删除剧集后，该剧集下的所有镜头也将被删除！`)) {
+            if (!await showConfirm(`确定要删除第 ${episodeNumber} 集吗？\n\n注意：删除剧集后，该剧集下的所有镜头也将被删除！`)) {
                 return;
             }
             
@@ -1744,7 +1745,7 @@
                 await loadEpisodes();
             } catch (error) {
                 console.error('Error deleting episode:', error);
-                alert('删除失败: ' + error.message);
+                showToast('删除失败: ' + error.message);
             }
         }
 

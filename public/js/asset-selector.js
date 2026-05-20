@@ -298,7 +298,7 @@ class AssetSelector {
 
     // 清除选择按钮
     document.getElementById('btn-clear-select')?.addEventListener('click', () => {
-      if (confirm('确定要清除所有选择吗？')) {
+      if (await showConfirm('确定要清除所有选择吗？')) {
         this.clearSelection();
       }
     });

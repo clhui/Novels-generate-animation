@@ -394,7 +394,7 @@ class AdapterIntegration {
    * 删除配置
    */
   deleteConfiguration(id) {
-    if (confirm('确定要删除此配置吗？')) {
+    if (await showConfirm('确定要删除此配置吗？')) {
       this.configManager.deleteConfiguration(id);
       this.updateConfigHistory();
       this.showSuccess('✅ 配置已删除');
@@ -557,7 +557,7 @@ class ConfigurationManager {
    * 清空所有配置
    */
   clearAll() {
-    if (confirm('确定要清空所有配置吗？')) {
+    if (await showConfirm('确定要清空所有配置吗？')) {
       localStorage.removeItem(this.storageKey);
     }
   }

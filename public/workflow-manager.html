@@ -468,6 +468,7 @@
             resize: vertical;
         }
     </style>
+  <script src="/js/custom-dialogs.js"></script>
 </head>
 <body>
     <div class="container">
@@ -827,7 +828,7 @@
             const description = document.getElementById('uploadDescription').value;
 
             if (!name || !uploadedFileContent) {
-                alert('请填写工作流名称并选择文件');
+                showToast('请填写工作流名称并选择文件');
                 return;
             }
 
@@ -837,7 +838,7 @@
                 try {
                     workflowContent = JSON.parse(uploadedFileContent);
                 } catch (parseError) {
-                    alert('JSON 格式错误，请检查工作流文件');
+                    showToast('JSON 格式错误，请检查工作流文件');
                     return;
                 }
 
@@ -854,15 +855,15 @@
                 });
 
                 if (response.ok) {
-                    alert('上传成功！');
+                    showToast('上传成功！');
                     closeUploadModal();
                     loadWorkflows();
                 } else {
-                    alert('上传失败');
+                    showToast('上传失败');
                 }
             } catch (error) {
                 console.error('上传失败:', error);
-                alert('上传失败');
+                showToast('上传失败');
             }
         }
 
@@ -874,7 +875,7 @@
             const content = document.getElementById('createContent').value;
 
             if (!name || !content) {
-                alert('请填写工作流名称和内容');
+                showToast('请填写工作流名称和内容');
                 return;
             }
 
@@ -895,14 +896,14 @@
                 });
 
                 if (response.ok) {
-                    alert('创建成功！');
+                    showToast('创建成功！');
                     closeCreateModal();
                     loadWorkflows();
                 } else {
-                    alert('创建失败');
+                    showToast('创建失败');
                 }
             } catch (error) {
-                alert('JSON 格式错误，请检查');
+                showToast('JSON 格式错误，请检查');
             }
         }
 
@@ -1462,13 +1463,13 @@
                 }, 200);
             } catch (error) {
                 console.error('编辑工作流失败:', error);
-                alert('打开编辑面板失败: ' + error.message);
+                showToast('打开编辑面板失败: ' + error.message);
             }
         }
 
         // ... existing code ...
         async function deleteWorkflow(id) {
-            if (!confirm('确定要删除这个工作流吗？')) {
+            if (!await showConfirm('确定要删除这个工作流吗？')) {
                 return;
             }
 
@@ -1830,11 +1831,11 @@
                 // 如果没有配置，提示用户输入
                 if (!comfyuiUrl) {
                     comfyuiUrl = localStorage.getItem('comfyuiUrl') || 'http://127.0.0.1:8188';
-                    comfyuiUrl = prompt('请输入 ComfyUI 服务器 URL:', comfyuiUrl);
+                    comfyuiUrl = await showPrompt('请输入 ComfyUI 服务器 URL:', comfyuiUrl);
                     if (!comfyuiUrl) return;
                 } else {
                     // 确认使用已配置的地址或输入新地址
-                    const confirmed = prompt(`检测到已配置的 ComfyUI 地址: ${comfyuiUrl}\n\n点击确定使用该地址，或输入新地址:`, comfyuiUrl);
+                    const confirmed = await showPrompt(`检测到已配置的 ComfyUI 地址: ${comfyuiUrl}\n\n点击确定使用该地址，或输入新地址:`, comfyuiUrl);
                     if (confirmed === null) return;
                     comfyuiUrl = confirmed;
                 }
@@ -2652,7 +2653,7 @@
             const fieldName = fieldNameInput.value.trim();
             
             if (!fieldName) {
-                alert('请输入字段名');
+                showToast('请输入字段名');
                 return;
             }
             
@@ -2745,7 +2746,7 @@
 
         async function saveSidebarConfiguration() {
             if (!sidebarNodeMap || !sidebarSelectedScenario) {
-                alert('请完成所有步骤');
+                showToast('请完成所有步骤');
                 return;
             }
             
@@ -2754,7 +2755,7 @@
             if (rules) {
                 const missingRequired = rules.required.filter(param => !sidebarNodeMapping[param]);
                 if (missingRequired.length > 0) {
-                    alert(`⚠️ 以下应需参数未配置:
+                    showToast(`⚠️ 以下应需参数未配置:
 \n${missingRequired.map(p => {
                         const rule = rules.required.find(() => p);
                         return `• ${p}`;
@@ -2816,7 +2817,7 @@
                     console.log('API 返回的响应:', data, '状态码:', updateResponse.status);
 
                     if (data.success || updateResponse.ok) {
-                        alert('✅ 工作流已更新');
+                        showToast('✅ 工作流已更新');
                         window.editingWorkflowId = null;
                         window.editingWorkflowData = null;
                         closeConfigGuideSidebar();
@@ -2830,7 +2831,7 @@
                             loadWorkflows();
                         }, 300);
                     } else {
-                        alert('✖ ' + (data.message || '更新失败'));
+                        showToast('✖ ' + (data.message || '更新失败'));
                     }
                 } else {
                     // 新建模式：上传新的工作流
@@ -2844,7 +2845,7 @@
                     console.log('新建模式 API 返回的响应:', data, '状态码:', response.status);
 
                     if (data.success) {
-                        alert('✅ ' + data.message);
+                        showToast('✅ ' + data.message);
                         closeConfigGuideSidebar();
                         // 清除 api-config.html 中的工作流缓存
                         if (window.clearWorkflowsCache) {
@@ -2856,11 +2857,11 @@
                             loadWorkflows();
                         }, 300);
                     } else {
-                        alert('✖ ' + data.message);
+                        showToast('✖ ' + data.message);
                     }
                 }
             } catch (error) {
-                alert('✖ 保存失败: ' + error.message);
+                showToast('✖ 保存失败: ' + error.message);
             }
         }
 
@@ -3090,7 +3091,7 @@
             const tags = document.getElementById('presetTags').value;
             
             if (!presetName || !workflowId) {
-                alert('请填写预设名称和选择工作流');
+                showToast('请填写预设名称和选择工作流');
                 return;
             }
             
@@ -3128,7 +3129,7 @@
             })
             .then(data => {
                 console.log('预设保存成功:', data);
-                alert('预设' + (presetId ? '更新' : '保存') + '成功');
+                showToast('预设' + (presetId ? '更新' : '保存') + '成功');
                 closeWorkflowPresetModal();
                 // 稍微延迟刷新，确保后端数据已更新
                 setTimeout(() => {
@@ -3137,7 +3138,7 @@
             })
             .catch(error => {
                 console.error('保存预设失败:', error);
-                alert('保存预设失败: ' + error);
+                showToast('保存预设失败: ' + error);
             });
         }
         
@@ -3210,13 +3211,13 @@
                 })
                 .catch(error => {
                     console.error('加载预设失败:', error);
-                    alert('加载预设失败');
+                    showToast('加载预设失败');
                 });
         }
         
         // 删除预设
         function deletePreset(presetId) {
-            if (!confirm('确定要删除该预设？')) return;
+            if (!await showConfirm('确定要删除该预设？')) return;
             
             fetch(`/api/presets/${presetId}`, { 
                 method: 'DELETE',
@@ -3232,7 +3233,7 @@
                 })
                 .then(data => {
                     console.log('预设删除成功:', data);
-                    alert('预设删除成功');
+                    showToast('预设删除成功');
                     // 稍微延迟刷新，确保后端数据已更新
                     setTimeout(() => {
                         loadWorkflowPresets();
@@ -3240,7 +3241,7 @@
                 })
                 .catch(error => {
                     console.error('删除预设失败:', error);
-                    alert('删除预设失败: ' + error);
+                    showToast('删除预设失败: ' + error);
                 });
         }
 
@@ -3273,7 +3274,7 @@
                         .then(r => r.json())
                         .then(validateResult => {
                             if (!validateResult.success) {
-                                alert('❌ 工作流配置错误: ' + validateResult.message);
+                                showToast('❌ 工作流配置错误: ' + validateResult.message);
                                 return;
                             }
 
@@ -3325,11 +3326,11 @@
                             );
                         })
                         .catch(error => {
-                            alert('❌ 验证工作流失败: ' + error.message);
+                            showToast('❌ 验证工作流失败: ' + error.message);
                         });
                 })
                 .catch(error => {
-                    alert('❌ 获取工作流失败: ' + error.message);
+                    showToast('❌ 获取工作流失败: ' + error.message);
                 });
         }
     </script>

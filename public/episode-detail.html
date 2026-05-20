@@ -659,6 +659,7 @@
             margin-bottom: 20px;
         }
     </style>
+  <script src="/js/custom-dialogs.js"></script>
 </head>
 <body>
     <div class="container">
@@ -1036,7 +1037,7 @@
         // 页面加载
         window.addEventListener('DOMContentLoaded', async () => {
             if (!episodeId || !novelId) {
-                alert('缺少必要参数');
+                showToast('缺少必要参数');
                 window.history.back();
                 return;
             }
@@ -1062,7 +1063,7 @@
                 renderEpisodeInfo();
             } catch (error) {
                 console.error('Error loading episode:', error);
-                alert('加载剧集数据失败: ' + error.message);
+                showToast('加载剧集数据失败: ' + error.message);
             }
         }
 
@@ -1536,14 +1537,14 @@
         
         // 编辑镜头（占位函数）
         function editScene(sceneId) {
-            alert('编辑功能开发中...');
+            showToast('编辑功能开发中...');
         }
         
         // 生成镜头
         function generateScene(sceneId) {
             const scene = scenesList.find(s => s.id === sceneId);
             if (!scene) {
-                alert('未找到镜头信息');
+                showToast('未找到镜头信息');
                 return;
             }
 
@@ -1596,7 +1597,7 @@
         async function startSceneGeneration(sceneId) {
             const generateType = document.querySelector('input[name="generateType"]:checked')?.value;
             if (!generateType) {
-                alert('请选择生成内容');
+                showToast('请选择生成内容');
                 return;
             }
 
@@ -1629,7 +1630,7 @@
                 }
 
                 if (availableApis.length === 0) {
-                    alert('❌ 没有可用的API配置，请先在API管理页面配置相关的工作流');
+                    showToast('❌ 没有可用的API配置，请先在API管理页面配置相关的工作流');
                     return;
                 }
 
@@ -1637,7 +1638,7 @@
                 showApiSelectionModal(sceneId, generateType, availableApis);
             } catch (error) {
                 console.error('加载API配置失败:', error);
-                alert('❌ 加载API配置失败：' + error.message);
+                showToast('❌ 加载API配置失败：' + error.message);
             }
         }
 
@@ -1696,7 +1697,7 @@
         async function confirmApiAndGenerate(sceneId, generateType) {
             const selectedApiId = document.querySelector('input[name="selectedApi"]:checked')?.value;
             if (!selectedApiId) {
-                alert('请选择API配置');
+                showToast('请选择API配置');
                 return;
             }
 
@@ -1761,7 +1762,7 @@
             } catch (error) {
                 console.error('生成失败:', error);
                 document.getElementById('generatingModal')?.remove();
-                alert('❌ 生成失败：' + error.message);
+                showToast('❌ 生成失败：' + error.message);
             }
         }
 
@@ -1850,10 +1851,10 @@
                     renderSceneDetail();
                 }
 
-                alert('✅ 保存成功！');
+                showToast('✅ 保存成功！');
             } catch (error) {
                 console.error('保存失败:', error);
-                alert('❌ 保存失败：' + error.message);
+                showToast('❌ 保存失败：' + error.message);
             }
         }
 
@@ -1877,25 +1878,25 @@
 
         // 上传封面
         function uploadCover() {
-            alert('上传封面功能待实现');
+            showToast('上传封面功能待实现');
         }
 
         // 配置资产
         function configureAssets() {
-            alert('配置素材功能待实现，您可以使用“AI提取所需素材”功能或者在剧集列表页面进行配置');
+            showToast('配置素材功能待实现，您可以使用“AI提取所需素材”功能或者在剧集列表页面进行配置');
         }
 
         // AI提取所需资产
         async function extractAssetsWithAI() {
             if (!episodeData || !episodeData.content) {
-                alert('剧集内容为空，无法提取素材');
+                showToast('剧集内容为空，无法提取素材');
                 return;
             }
 
             // 1. 加载AI模型列表
             const apiConfigs = await loadAIModels();
             if (apiConfigs.length === 0) {
-                alert('没有可用的AI模型，请先配置text2text类型的API');
+                showToast('没有可用的AI模型，请先配置text2text类型的API');
                 return;
             }
 
@@ -1933,7 +1934,7 @@
         // 处理确认
         async function handleConfirm() {
             if (!pendingAssets || !pendingExtractType) {
-                alert('数据异常，请重试');
+                showToast('数据异常，请重试');
                 closeConfirmModal();
                 return;
             }
@@ -2035,7 +2036,7 @@
                 confirmBtn.textContent = originalText;
             } catch (error) {
                 console.error('保存错误:', error);
-                alert('❌ 保存失败：' + error.message);
+                showToast('❌ 保存失败：' + error.message);
                 
                 // 恢复按钮
                 const confirmBtn = document.getElementById('confirmBtn');
@@ -2161,7 +2162,7 @@
                 renderAssets();
             } catch (error) {
                 console.error('保存错误:', error);
-                alert('❌ 保存失败：' + error.message);
+                showToast('❌ 保存失败：' + error.message);
                 closeConfirmModal();
             }
         }
@@ -2506,7 +2507,7 @@
         async function aiAnalyzeAsset() {
             const resourceName = document.getElementById('resourceName').value.trim();
             if (!resourceName) {
-                alert('请先输入名称');
+                showToast('请先输入名称');
                 return;
             }
             
@@ -2523,7 +2524,7 @@
             }
             
             if (!type) {
-                alert('无法确定资源类型');
+                showToast('无法确定资源类型');
                 return;
             }
             
@@ -2670,7 +2671,7 @@ ${novelContent}
                 } else if (error.message.includes('没有可用的AI模型')) {
                     errorMsg = 'AI提取失败：没有可用的AI模型，请先配置API';
                 }
-                alert('❗ ' + errorMsg);
+                showToast('❗ ' + errorMsg);
                 
                 // 恢复按钮 - 错误状态
                 aiBtn.disabled = false;
@@ -2691,7 +2692,7 @@ ${novelContent}
             const description = document.getElementById('resourceDesc').value.trim();
             
             if (!resourceName) {
-                alert('请输入名称');
+                showToast('请输入名称');
                 return;
             }
             
@@ -2704,7 +2705,7 @@ ${novelContent}
                 console.log('📌 快速创建资源 - resourceName:', resourceName);
                 
                 if (!novelId) {
-                    alert('❗ 缺少小说ID，无法创建资源');
+                    showToast('❗ 缺少小说ID，无法创建资源');
                     return;
                 }
                 
@@ -2753,12 +2754,12 @@ ${novelContent}
                 }
             } catch (error) {
                 console.error('创建错误:', error);
-                alert('❗ 创建失败：' + error.message);
+                showToast('❗ 创建失败：' + error.message);
             }
         }
 
         // 详细创建资源（跳转）
-        function detailedCreateResource() {
+        async function detailedCreateResource() {
             if (!currentConfigAsset) return;
             
             const { type, name } = currentConfigAsset;
@@ -2777,14 +2778,14 @@ ${novelContent}
             
             closeConfigAssetModal();
             
-            if (confirm(`将跳转到${typeNames[type]}管理页面进行详细编辑。\n创建完成后请返回本页面继续配置。\n\n是否继续？`)) {
+            if (await showConfirm(`将跳转到${typeNames[type]}管理页面进行详细编辑。\n创建完成后请返回本页面继续配置。\n\n是否继续？`)) {
                 const url = `${pageMap[type]}?novelId=${novelId}&createName=${encodeURIComponent(name || '')}&returnUrl=${encodeURIComponent(window.location.href)}`;
                 window.location.href = url;
             }
         }
 
         // 快速创建资源
-        function createNewAsset() {
+        async function createNewAsset() {
             if (!currentConfigAsset) return;
             
             const { type, name } = currentConfigAsset;
@@ -2798,7 +2799,7 @@ ${novelContent}
             
             const page = pageMap[type];
             if (!page) {
-                alert('未知的资源类型');
+                showToast('未知的资源类型');
                 return;
             }
             
@@ -2806,7 +2807,7 @@ ${novelContent}
             closeConfigAssetModal();
             
             // 提示用户
-            if (confirm(`将跳转到资源管理页面创建“${name}”。\n创建完成后请返回本页面重新配置。\n\n是否继续？`)) {
+            if (await showConfirm(`将跳转到资源管理页面创建“${name}”。\n创建完成后请返回本页面重新配置。\n\n是否继续？`)) {
                 // 跳转到资源页面，并带上名称参数
                 window.location.href = `${page}?novelId=${novelId}&createName=${encodeURIComponent(name)}&returnUrl=${encodeURIComponent(window.location.href)}`;
             }
@@ -2834,7 +2835,7 @@ ${novelContent}
             
             // 检查是否有资源
             if (assets.length === 0) {
-                if (confirm(`资源库中没有${typeName}资源。\n\n是否立即创建？`)) {
+                if (await showConfirm(`资源库中没有${typeName}资源。\n\n是否立即创建？`)) {
                     const pageMap = {
                         'character': 'project-character.html',
                         'costume': 'project-character.html',
@@ -2878,7 +2879,7 @@ ${novelContent}
             document.getElementById('confirmBtn').onclick = async () => {
                 const selectedId = window.selectedAssetId;
                 if (!selectedId) {
-                    alert('请选择一个资源');
+                    showToast('请选择一个资源');
                     return;
                 }
                 
@@ -2917,7 +2918,7 @@ ${novelContent}
                     renderAssets();
                 } catch (error) {
                     console.error('添加错误:', error);
-                    alert('❗ 添加失败：' + error.message);
+                    showToast('❗ 添加失败：' + error.message);
                 }
             };
             
@@ -2963,7 +2964,7 @@ ${novelContent}
             
             const selectedId = document.getElementById('assetSelect').value;
             if (!selectedId) {
-                alert('请选择一个资源');
+                showToast('请选择一个资源');
                 return;
             }
             
@@ -3034,7 +3035,7 @@ ${novelContent}
                 saveBtn.textContent = '✅ 保存';
             } catch (error) {
                 console.error('保存错误:', error);
-                alert('❗ 保存失败：' + error.message);
+                showToast('❗ 保存失败：' + error.message);
                 
                 // 恢复按钮
                 const saveBtn = document.getElementById('saveAssetBtn');
@@ -3054,7 +3055,7 @@ ${novelContent}
             const typeName = typeNames[assetType] || '素材';
             
             // 确认删除
-            if (!confirm(`确定要删除这个${typeName}吗？`)) {
+            if (!await showConfirm(`确定要删除这个${typeName}吗？`)) {
                 return;
             }
             
@@ -3075,7 +3076,7 @@ ${novelContent}
                 await renderAssets();
             } catch (error) {
                 console.error('删除错误:', error);
-                alert('❗ 删除失败：' + error.message);
+                showToast('❗ 删除失败：' + error.message);
             }
         }
 
@@ -3084,7 +3085,7 @@ ${novelContent}
             // 1. 获取选择的AI模型
             const selectedModelId = document.getElementById('aiModelSelect').value;
             if (!selectedModelId) {
-                alert('请选择AI模型');
+                showToast('请选择AI模型');
                 return;
             }
 
@@ -3166,11 +3167,11 @@ ${novelContent}
                     document.getElementById('confirmContent').innerHTML = content;
                     document.getElementById('confirmModal').style.display = 'flex';
                 } else {
-                    alert('❌ AI提取失败：' + result.message);
+                    showToast('❌ AI提取失败：' + result.message);
                 }
             } catch (error) {
                 console.error('AI提取错误:', error);
-                alert('❌ AI提取失败：' + error.message);
+                showToast('❌ AI提取失败：' + error.message);
             } finally {
                 extractBtn.disabled = false;
                 extractBtn.textContent = originalText;
@@ -3299,22 +3300,22 @@ ${novelContent}
 
         // 添加镜头
         function addScene() {
-            alert('添加镜头功能待实现');
+            showToast('添加镜头功能待实现');
         }
 
         // 配置镜头
         function configureScene(sceneId) {
-            alert('配置镜头功能待实现，镜头ID: ' + sceneId);
+            showToast('配置镜头功能待实现，镜头ID: ' + sceneId);
         }
 
         // 生成镜头素材
         function generateSceneAssets(sceneId) {
-            alert('生成镜头素材功能待实现，镜头ID: ' + sceneId);
+            showToast('生成镜头素材功能待实现，镜头ID: ' + sceneId);
         }
 
         // 查看镜头详情
         function viewSceneDetail(sceneId) {
-            alert('查看镜头详情功能待实现，镜头ID: ' + sceneId);
+            showToast('查看镜头详情功能待实现，镜头ID: ' + sceneId);
         }
 
         // =========================
@@ -3324,7 +3325,7 @@ ${novelContent}
         // 打开AI拆分镜头弹窗
         async function aiSplitScenes() {
             if (!episodeData || !episodeData.content) {
-                alert('剧集内容为空，无法拆分镜头');
+                showToast('剧集内容为空，无法拆分镜头');
                 return;
             }
             
@@ -3332,7 +3333,7 @@ ${novelContent}
             const models = await loadAIModels();
             
             if (models.length === 0) {
-                alert('没有可用的AI模型，请先配置API');
+                showToast('没有可用的AI模型，请先配置API');
                 return;
             }
             
@@ -3349,7 +3350,7 @@ ${novelContent}
         async function startAISplit() {
             const selectedModelId = document.getElementById('aiSplitModelSelect').value;
             if (!selectedModelId) {
-                alert('请选择AI模型');
+                showToast('请选择AI模型');
                 return;
             }
             
@@ -3385,18 +3386,18 @@ ${novelContent}
                     // 显示分镜头结果
                     showStoryboardPreview(storyboard);
                 } else {
-                    alert('❌ AI拆分失败：' + result.message);
+                    showToast('❌ AI拆分失败：' + result.message);
                 }
             } catch (error) {
                 console.error('AI拆分错误:', error);
-                alert('❌ AI拆分失败：' + error.message);
+                showToast('❌ AI拆分失败：' + error.message);
             }
         }
 
         // 显示分镜头预览
         function showStoryboardPreview(storyboard) {
             if (!storyboard || !storyboard.scenes || storyboard.scenes.length === 0) {
-                alert('❗ 未生成有效的镜头');
+                showToast('❗ 未生成有效的镜头');
                 return;
             }
             
@@ -3495,7 +3496,7 @@ ${novelContent}
         // 保存分镜头脚本
         async function saveStoryboard() {
             if (!pendingStoryboard) {
-                alert('没有待保存的镜头数据');
+                showToast('没有待保存的镜头数据');
                 return;
             }
             
@@ -3540,7 +3541,7 @@ ${novelContent}
                 await loadScenes();
             } catch (error) {
                 console.error('保存错误:', error);
-                alert('❗ 保存失败：' + error.message);
+                showToast('❗ 保存失败：' + error.message);
             }
         }
     </script>
