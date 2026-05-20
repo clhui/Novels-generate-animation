@@ -353,6 +353,7 @@
             }
         }
     </style>
+  <script src="/js/custom-dialogs.js"></script>
 </head>
 <body>
     <div class="container">
@@ -606,7 +607,7 @@
                 });
                 const result = await response.json();
                 if (!result.success) {
-                    alert('创建失败：' + result.message);
+                    showToast('创建失败：' + result.message);
                 }
             } catch (error) {
                 console.error('创建失败:', error);
@@ -644,9 +645,9 @@
                 });
                 const result = await response.json();
                 if (result.success) {
-                    alert('✓ 剧本已保存');
+                    showToast('✓ 剧本已保存');
                 } else {
-                    alert('保存失败');
+                    showToast('保存失败');
                 }
             } else if (moduleNum === 2) {
                 try {
@@ -663,12 +664,12 @@
                     });
                     const result = await response.json();
                     if (result.success) {
-                        alert('✓ 分镜头已保存');
+                        showToast('✓ 分镜头已保存');
                     } else {
-                        alert('保存失败');
+                        showToast('保存失败');
                     }
                 } catch (e) {
-                    alert('分镜头数据格式错误，请检查JSON格式');
+                    showToast('分镜头数据格式错误，请检查JSON格式');
                 }
             } else if (moduleNum === 3) {
                 saveData.dialogue_requirements = {
@@ -684,9 +685,9 @@
                 });
                 const result = await response.json();
                 if (result.success) {
-                    alert('✓ 对话指导已保存');
+                    showToast('✓ 对话指导已保存');
                 } else {
-                    alert('保存失败');
+                    showToast('保存失败');
                 }
             } else if (moduleNum === 4) {
                 saveData.pacing_notes = document.getElementById('pacingNotes').value;
@@ -698,9 +699,9 @@
                 });
                 const result = await response.json();
                 if (result.success) {
-                    alert('✓ 时间节奏已保存');
+                    showToast('✓ 时间节奏已保存');
                 } else {
-                    alert('保存失败');
+                    showToast('保存失败');
                 }
             }
         }
@@ -759,13 +760,13 @@
                 }
             } catch (error) {
                 console.error('验证失败:', error);
-                alert('验证出错');
+                showToast('验证出错');
             }
         }
 
         // 完成第三步
         async function completePhase3() {
-            if (!confirm('确定要完成第三步吗？请确保所有内容已填写完整。')) {
+            if (!await showConfirm('确定要完成第三步吗？请确保所有内容已填写完整。')) {
                 return;
             }
 
@@ -777,16 +778,16 @@
                 const result = await response.json();
 
                 if (result.success) {
-                    alert('✓ 第三步已完成！即将跳转到第四步...');
+                    showToast('✓ 第三步已完成！即将跳转到第四步...');
                     setTimeout(() => {
                         window.location.href = `/project-visual-design.html?novelId=${currentNovelId}`;
                     }, 1500);
                 } else {
-                    alert('完成失败：' + result.message);
+                    showToast('完成失败：' + result.message);
                 }
             } catch (error) {
                 console.error('完成失败:', error);
-                alert('完成出错');
+                showToast('完成出错');
             }
         }
     </script>

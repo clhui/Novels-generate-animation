@@ -407,6 +407,7 @@
             color: #999;
         }
     </style>
+  <script src="/js/custom-dialogs.js"></script>
 </head>
 <body>
     <div class="container">
@@ -458,7 +459,7 @@
         // 页面加载时初始化
         window.addEventListener('DOMContentLoaded', async () => {
             if (!episodeId) {
-                alert('缺少剧集ID');
+                showToast('缺少剧集ID');
                 return;
             }
             await loadScenes();
@@ -665,12 +666,12 @@
 
         // 编辑镜头
         function editScene(sceneId) {
-            alert('编辑功能开发中...');
+            showToast('编辑功能开发中...');
         }
 
         // 生成镜头
         function generateScene(sceneId) {
-            alert('生成功能开发中...');
+            showToast('生成功能开发中...');
         }
 
         // 返回剧集

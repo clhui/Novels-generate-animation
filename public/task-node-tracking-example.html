@@ -255,6 +255,7 @@
       }
     }
   </style>
+  <script src="/js/custom-dialogs.js"></script>
 </head>
 <body>
   <div class="container">
@@ -356,12 +357,12 @@
       const workflowJson = document.getElementById('workflowInput').value.trim();
 
       if (!taskId) {
-        alert('请输入任务 ID');
+        showToast('请输入任务 ID');
         return;
       }
 
       if (!comfyuiUrl) {
-        alert('请输入 ComfyUI 服务地址');
+        showToast('请输入 ComfyUI 服务地址');
         return;
       }
 

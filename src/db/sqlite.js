@@ -233,6 +233,23 @@ const initDatabase = () => {
     )
   `);
 
+  // 工作流配置表
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS workflow_configs (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      scenario_type TEXT,
+      workflow_json TEXT NOT NULL,
+      node_mapping TEXT,
+      node_count INTEGER,
+      mapped_params TEXT DEFAULT '[]',
+      description TEXT,
+      enabled INTEGER DEFAULT 1,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
   // 自定义工作流表 - 合并了 workflow_configs 和 custom_workflows
   db.exec(`
     CREATE TABLE IF NOT EXISTS custom_workflows (

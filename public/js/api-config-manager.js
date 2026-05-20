@@ -312,7 +312,7 @@ async function editConfig(configId) {
 /**
  * 切换启用/禁用
  */
-function toggleConfig(configId) {
+async function toggleConfig(configId) {
     const config = currentConfigs.find(c => c.id === configId);
     if (!config) return;
 
@@ -335,8 +335,8 @@ function toggleConfig(configId) {
 /**
  * 删除配置
  */
-function deleteConfig(configId) {
-    if (!confirm('确定要删除这个API配置吗？此操作无法撤销。')) return;
+async function deleteConfig(configId) {
+    if (!await showConfirm('确定要删除这个API配置吗？此操作无法撤销。')) return;
 
     fetch(`/api/configs/${configId}`, {
         method: 'DELETE'

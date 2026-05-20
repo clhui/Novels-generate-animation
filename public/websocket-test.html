@@ -222,6 +222,7 @@
             color: #e65100;
         }
     </style>
+  <script src="/js/custom-dialogs.js"></script>
 </head>
 <body>
     <div class="container">
@@ -313,7 +314,7 @@
             const promptId = document.getElementById('promptId').value.trim();
             
             if (!promptId) {
-                alert('请输入任务ID');
+                showToast('请输入任务ID');
                 return;
             }
             
@@ -465,7 +466,7 @@
             const promptId = document.getElementById('promptId').value.trim();
             
             if (!promptId) {
-                alert('请输入任务ID');
+                showToast('请输入任务ID');
                 return;
             }
             

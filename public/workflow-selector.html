@@ -293,6 +293,7 @@
             font-size: 0.9rem;
         }
     </style>
+  <script src="/js/custom-dialogs.js"></script>
 </head>
 <body>
     <div class="container">
@@ -531,14 +532,14 @@
             const selected = Object.values(workflowSelection).filter(v => v);
             
             if (selected.length === 0) {
-                alert('请至少选择一个API配置');
+                showToast('请至少选择一个API配置');
                 return;
             }
 
             // 保存配置到localStorage供其他页面使用
             localStorage.setItem('workflowSelection', JSON.stringify(workflowSelection));
             
-            alert('工作流配置已保存！现在可以开始创作了。');
+            showToast('工作流配置已保存！现在可以开始创作了。');
             
             // 返回到作品详情页
             const workId = new URLSearchParams(window.location.search).get('workId');

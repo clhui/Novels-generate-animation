@@ -240,7 +240,7 @@ function renderPipeline() {
   `).join('');
 }
 
-function renderTools() {
+async function renderTools() {
   document.getElementById('toolGrid').innerHTML = tools.map(tool => `
     <article class="tool-card">
       <div>
@@ -284,7 +284,7 @@ async function runProjectAction(action, id) {
   };
 
   if (action === 'delete') {
-    if (!confirm('确定删除这个项目吗？此操作不可恢复。')) return;
+    if (!await showConfirm('确定删除这个项目吗？此操作不可恢复。')) return;
     try {
       const response = await fetch(`/api/novels/${id}`, { method: 'DELETE' });
       if (!response.ok) throw new Error(`删除失败：${response.status}`);

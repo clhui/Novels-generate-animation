@@ -137,6 +137,7 @@
             font-size: 0.9rem;
         }
     </style>
+  <script src="/js/custom-dialogs.js"></script>
 </head>
 <body>
     <header>
@@ -233,7 +234,7 @@
             const content = document.getElementById('content').value;
             
             if (!title || !content) {
-                alert('请填写完整的标题和内容');
+                showToast('请填写完整的标题和内容');
                 return;
             }
             
@@ -246,7 +247,7 @@
             })
             .then(response => response.json())
             .then(work => {
-                alert('作品创建成功');
+                showToast('作品创建成功');
                 toggleCreateForm();
                 document.getElementById('title').value = '';
                 document.getElementById('content').value = '';
@@ -254,23 +255,23 @@
             })
             .catch(error => {
                 console.error('创建作品失败:', error);
-                alert('作品创建失败，请重试');
+                showToast('作品创建失败，请重试');
             });
         }
 
         // 删除作品
-        function deleteWork(id) {
-            if (confirm('确定要删除这个作品吗？')) {
+        async function deleteWork(id) {
+            if (await showConfirm('确定要删除这个作品吗？')) {
                 fetch(`/api/novels/${id}`, {
                     method: 'DELETE'
                 })
                 .then(() => {
-                    alert('作品删除成功');
+                    showToast('作品删除成功');
                     loadWorks(); // 重新加载作品列表
                 })
                 .catch(error => {
                     console.error('删除作品失败:', error);
-                    alert('作品删除失败，请重试');
+                    showToast('作品删除失败，请重试');
                 });
             }
         }

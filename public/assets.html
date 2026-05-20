@@ -385,6 +385,7 @@
     <script src="/js/comfyui-progress-listener.js"></script>
     <!-- ComfyUI监控面板脚本 -->
     <script src="/js/comfyui-monitor-panel.js"></script>
+  <script src="/js/custom-dialogs.js"></script>
 </head>
 <body>
     <div class="container">
@@ -1024,13 +1025,13 @@
                     return response.json();
                 })
                 .then(() => {
-                    alert('素材更新成功');
+                    showToast('素材更新成功');
                     closeAssetModal();
                     loadAssets();
                 })
                 .catch(error => {
                     console.error('更新素材失败:', error);
-                    alert('更新失败，请重试');
+                    showToast('更新失败，请重试');
                 });
             } else {
                 // 添加新素材
@@ -1044,32 +1045,32 @@
                     return response.json();
                 })
                 .then(() => {
-                    alert('素材添加成功');
+                    showToast('素材添加成功');
                     closeAssetModal();
                     loadAssets();
                 })
                 .catch(error => {
                     console.error('添加素材失败:', error);
-                    alert('添加失败，请重试');
+                    showToast('添加失败，请重试');
                 });
             }
         }
 
         // 删除素材
-        function deleteAsset(assetId) {
-            if (!confirm('确定要删除这个素材吗？')) return;
+        async function deleteAsset(assetId) {
+            if (!await showConfirm('确定要删除这个素材吗？')) return;
 
             fetch(`/api/assets/${assetId}`, {
                 method: 'DELETE'
             })
             .then(response => {
                 if (!response.ok) throw new Error('Delete failed');
-                alert('素材删除成功');
+                showToast('素材删除成功');
                 loadAssets();
             })
             .catch(error => {
                 console.error('删除素材失败:', error);
-                alert('删除失败，请重试');
+                showToast('删除失败，请重试');
             });
         }
 
@@ -1182,7 +1183,7 @@
                         const message = duplicateCount > 0 
                             ? `✅ 成功添加 ${successCount} 个新素材！（${duplicateCount} 个素材已存在，已跳过）`
                             : `✅ 成功添加 ${successCount} 个素材！`;
-                        alert(message);
+                        showToast(message);
                         loadAssets();
                     });
                 } else {

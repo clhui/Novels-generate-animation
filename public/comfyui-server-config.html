@@ -403,6 +403,7 @@
             border-top: 1px solid #e0e0e0;
         }
     </style>
+  <script src="/js/custom-dialogs.js"></script>
 </head>
 <body>
     <div class="container">
@@ -606,7 +607,7 @@
 
         // 重置配置
         async function resetToDefault() {
-            if (!confirm('确定要重置为默认配置吗？')) {
+            if (!await showConfirm('确定要重置为默认配置吗？')) {
                 return;
             }
 
@@ -630,7 +631,7 @@
             const serverUrl = document.getElementById('serverUrl').value.trim();
 
             if (!serverUrl) {
-                alert('请输入服务器地址');
+                showToast('请输入服务器地址');
                 return;
             }
 
@@ -717,7 +718,7 @@
             const workflowId = document.getElementById('workflowId').value.trim();
 
             if (!workflowId) {
-                alert('请输入工作流 ID');
+                showToast('请输入工作流 ID');
                 return;
             }
 
