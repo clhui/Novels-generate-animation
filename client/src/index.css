@@ -1,0 +1,43 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 时间轴滚动条样式 */
+.timeline-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+.timeline-scroll::-webkit-scrollbar-thumb {
+  background: #d9d9d9;
+  border-radius: 3px;
+}
+.timeline-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 流水线节点动画 */
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+.pipeline-node-active {
+  animation: pulse 2s infinite;
+}
+
+/* 拖拽高亮 */
+.drop-zone-highlight {
+  border: 2px dashed #1677ff !important;
+  background: rgba(22, 119, 255, 0.05) !important;
+}
