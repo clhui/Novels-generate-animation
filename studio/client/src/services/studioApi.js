@@ -1,0 +1,189 @@
+import api from './api';
+
+// ============ 项目 ============
+export const projectApi = {
+  list: () => api.get('/api/projects').then((r) => r.data),
+  get: (id) => api.get(`/api/projects/${id}`).then((r) => r.data),
+  create: (data) => api.post('/api/projects', data).then((r) => r.data),
+  update: (id, data) => api.put(`/api/projects/${id}`, data).then((r) => r.data),
+  remove: (id) => api.delete(`/api/projects/${id}`).then((r) => r.data),
+  upload: (file, genre) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    if (genre) fd.append('genre', genre);
+    return api.post('/api/projects/upload', fd, { headers: { 'Content-Type': 'multipart/form-data' } }).then((r) => r.data);
+  },
+  // 上传参考图（AI 分析弹窗用），返回 { url: '/uploads/xxx' }
+  uploadImage: (file) => {
+    const fd = new FormData();
+    fd.append('image', file);
+    return api.post('/api/projects/upload-image', fd, { headers: { 'Content-Type': 'multipart/form-data' } }).then((r) => r.data);
+  },
+  // 上传任意媒体（图片/视频/音频），返回 { url: '/uploads/xxx' }
+  uploadMedia: (fd) => api.post('/api/projects/upload-media', fd, { headers: { 'Content-Type': 'multipart/form-data' } }).then((r) => r.data),
+  prompts: (id) => api.get(`/api/projects/${id}/prompts`).then((r) => r.data),
+  updatePrompts: (id, data) => api.put(`/api/projects/${id}/prompts`, data).then((r) => r.data),
+  analyze: (id) => api.post(`/api/projects/${id}/analyze`).then((r) => r.data),
+  adaptation: (id) => api.post(`/api/projects/${id}/adaptation`).then((r) => r.data),
+  episodes: (id) => api.get(`/api/projects/${id}/episodes`).then((r) => r.data),
+  scenes: (id) => api.get(`/api/projects/${id}/scenes`).then((r) => r.data),
+};
+
+// ============ 机位管理 ============
+export const cameraPosApi = {
+  list: (projectId) => api.get(`/api/camera-positions/${projectId}`).then((r) => r.data),
+  create: (data) => api.post('/api/camera-positions', data).then((r) => r.data),
+  update: (id, data) => api.put(`/api/camera-positions/${id}`, data).then((r) => r.data),
+  remove: (id) => api.delete(`/api/camera-positions/${id}`).then((r) => r.data),
+  bind: (id, sceneId, action) => api.patch(`/api/camera-positions/${id}/bind`, { scene_id: sceneId, action }).then((r) => r.data),
+  batchBind: (id, sceneIds) => api.post(`/api/camera-positions/${id}/batch-bind`, { scene_ids: sceneIds }).then((r) => r.data),
+};
+
+// ============ 镜头级资产绑定（分镜→角色/场景/服装） ============
+export const sceneAssetsApi = {
+  projectAssets: (projectId) => api.get(`/api/scene-assets/${projectId}`).then((r) => r.data),
+  bind: (sceneId, role, assetId) => api.patch(`/api/scene-assets/${sceneId}/bind`, { role, assetId }).then((r) => r.data),
+  update: (sceneId, data) => api.put(`/api/scene-assets/${sceneId}`, data).then((r) => r.data),
+};
+
+// ============ 流水线 ============
+export const pipelineApi = {
+  get: (projectId) => api.get(`/api/pipeline/project/${projectId}`).then((r) => r.data),
+  runStep: (projectId, step, options) => api.post(`/api/pipeline/project/${projectId}/step`, { step, ...(options || {}) }).then((r) => r.data),
+  generateH3: (projectId) => api.post(`/api/pipeline/project/${projectId}/storyboard-h3`).then((r) => r.data),
+  generateSceneH3Video: (sceneId) => api.post(`/api/pipeline/scene/${sceneId}/h3-video`).then((r) => r.data),
+};
+
+// ============ 资产 ============
+export const assetApi = {
+  list: (projectId, params = {}) => api.get(`/api/assets/project/${projectId}`, { params }).then((r) => r.data),
+  extract: (projectId, opts = {}) => api.post(`/api/assets/project/${projectId}/extract`, opts).then((r) => r.data),
+  get: (id) => api.get(`/api/assets/${id}`).then((r) => r.data),
+  create: (projectId, data) => api.post(`/api/assets/project/${projectId}`, data).then((r) => r.data),
+  update: (id, data) => api.put(`/api/assets/${id}`, data).then((r) => r.data),
+  remove: (id) => api.delete(`/api/assets/${id}`).then((r) => r.data),
+  promptPreview: (id) => api.get(`/api/assets/${id}/prompt-preview`).then((r) => r.data),
+  generate: (id, opts = {}) => api.post(`/api/assets/${id}/generate`, opts).then((r) => r.data),
+  generateVoice: (id, opts = {}) => api.post(`/api/assets/${id}/generate-voice`, opts).then((r) => r.data),
+  generateMusic: (id, opts = {}) => api.post(`/api/assets/${id}/generate-music`, opts).then((r) => r.data),
+  generatePortraits: (id, opts = {}) => api.post(`/api/assets/${id}/generate-portraits`, opts).then((r) => r.data),
+  generateVoiceSamples: (id, opts = {}) => api.post(`/api/assets/${id}/generate-voice-samples`, opts).then((r) => r.data),
+  generateSceneImages: (id, opts = {}) => api.post(`/api/assets/${id}/generate-scene-images`, opts).then((r) => r.data),
+  autoPrompt: (id) => api.post(`/api/assets/${id}/auto-prompt`).then((r) => r.data),
+  autoPromptProject: (projectId) => api.post(`/api/assets/project/${projectId}/auto-prompts`).then((r) => r.data),
+  scanDuplicates: (projectId) => api.get(`/api/assets/project/${projectId}/scan-duplicates`).then((r) => r.data),
+  mergeDuplicates: (projectId) => api.post(`/api/assets/project/${projectId}/merge-duplicates`).then((r) => r.data),
+  contentHistory: (id) => api.get(`/api/assets/${id}/content-history`).then((r) => r.data),
+  rollbackContent: (id, historyId) => api.post(`/api/assets/${id}/rollback`, { historyId }).then((r) => r.data),
+};
+
+// ============ API 配置 ============
+export const apiConfigApi = {
+  list: () => api.get('/api/api-configs').then((r) => r.data),
+  effective: () => api.get('/api/api-configs/effective').then((r) => r.data),
+  capabilities: () => api.get('/api/api-configs/capabilities').then((r) => r.data),
+  create: (data) => api.post('/api/api-configs', data).then((r) => r.data),
+  update: (id, data) => api.put(`/api/api-configs/${id}`, data).then((r) => r.data),
+  remove: (id) => api.delete(`/api/api-configs/${id}`).then((r) => r.data),
+  setDefault: (id) => api.post(`/api/api-configs/${id}/default`).then((r) => r.data),
+  test: (data) => api.post('/api/api-configs/test', data).then((r) => r.data),
+  models: (data) => api.post('/api/api-configs/models', data).then((r) => r.data),
+  // 能力清单自定义管理（增删改排序）
+  saveCapabilities: (list) => api.put('/api/api-configs/capabilities', list).then((r) => r.data),
+  resetCapabilities: () => api.delete('/api/api-configs/capabilities').then((r) => r.data),
+  // debug 可能轮询视频任务最长达 10 分钟，需覆盖默认的 5 分钟 axios 超时
+  debug: (data) => api.post('/api/api-configs/debug', data, { timeout: 600000 }).then((r) => r.data),
+};
+
+// ============ 视频 ============
+export const videoApi = {
+  compose: (projectId, opts = {}) => api.post('/api/video/compose', { projectId, ...opts }).then((r) => r.data),
+  // 异步渲染：立即返回 { taskId, status, progress }，ffmpeg 后台跑
+  render: (payload) => api.post('/api/video/render', payload).then((r) => r.data),
+  renderStatus: (taskId) => api.get(`/api/video/render/${taskId}`).then((r) => r.data),
+};
+
+// ============ 任务 ============
+export const taskApi = {
+  list: (params = {}) => api.get('/api/tasks', { params }).then((r) => r.data),
+};
+
+// ============ 生成历史记录 ============
+export const generationLogApi = {
+  list: (params = {}) => api.get('/api/generation-logs', { params }).then((r) => r.data),
+  history: (targetType, targetId, contentType) => api.get(`/api/generation-logs/history/${targetType}/${targetId}`, { params: contentType ? { content_type: contentType } : {} }).then((r) => r.data),
+  apply: (id) => api.post(`/api/generation-logs/${id}/apply`).then((r) => r.data),
+  cleanup: (targetType, targetId, contentType) => api.post(`/api/generation-logs/cleanup/${targetType}/${targetId}`, null, { params: contentType ? { content_type: contentType } : {} }).then((r) => r.data),
+};
+
+// ============ ComfyUI 工作流 ============
+export const workflowApi = {
+  list: (params = {}) => api.get('/api/workflows', { params }).then((r) => r.data),
+  get: (id) => api.get(`/api/workflows/${id}`).then((r) => r.data),
+  create: (data) => api.post('/api/workflows', data).then((r) => r.data),
+  update: (id, data) => api.put(`/api/workflows/${id}`, data).then((r) => r.data),
+  remove: (id) => api.delete(`/api/workflows/${id}`).then((r) => r.data),
+  duplicate: (id) => api.post(`/api/workflows/${id}/duplicate`).then((r) => r.data),
+  syncBuiltin: () => api.post('/api/workflows/import-builtin').then((r) => r.data),
+  history: (endpoint) => api.get('/api/workflows/history', { params: { endpoint } }).then((r) => r.data),
+  importHistory: (promptId, data) => api.post(`/api/workflows/history/${promptId}/import`, data).then((r) => r.data),
+  getHistoryWorkflow: (promptId, endpoint) => api.get(`/api/workflows/history/${promptId}/raw`, { params: { endpoint } }).then((r) => r.data),
+  nodeInfo: (nodeType, endpoint) => api.get(`/api/workflows/node-info/${nodeType}`, { params: { endpoint } }).then((r) => r.data),
+  userTemplates: () => api.get('/api/workflows/user-templates').then((r) => r.data),
+  userTemplate: (filename) => api.get(`/api/workflows/user-templates/${encodeURIComponent(filename)}`).then((r) => r.data),
+};
+
+// ============ ComfyUI 运行时管理 ============
+export const comfyuiApi = {
+  queue: (endpoint) => api.get('/api/comfyui/queue', { params: endpoint ? { endpoint } : {} }).then((r) => r.data),
+  interrupt: (endpoint) => api.post('/api/comfyui/interrupt', { endpoint }).then((r) => r.data),
+  freeMemory: (endpoint) => api.post('/api/comfyui/free-memory', { endpoint }).then((r) => r.data),
+  clearQueue: (endpoint) => api.post('/api/comfyui/queue/clear', { endpoint }).then((r) => r.data),
+  uploadImage: (file, endpoint) => {
+    const fd = new FormData();
+    fd.append('image', file);
+    if (endpoint) fd.append('endpoint', endpoint);
+    return api.post('/api/comfyui/upload-image', fd, { headers: { 'Content-Type': 'multipart/form-data' } }).then((r) => r.data);
+  },
+  objectInfo: (cls, endpoint) => api.get(`/api/comfyui/object-info/${encodeURIComponent(cls)}`, { params: endpoint ? { endpoint } : {} }).then((r) => r.data),
+};
+
+// ============ 工作流参数预设 ============
+export const presetApi = {
+  list: (params = {}) => api.get('/api/workflow-presets', { params }).then((r) => r.data),
+  get: (id) => api.get(`/api/workflow-presets/${id}`).then((r) => r.data),
+  stats: () => api.get('/api/workflow-presets/stats').then((r) => r.data),
+  create: (data) => api.post('/api/workflow-presets', data).then((r) => r.data),
+  update: (id, data) => api.put(`/api/workflow-presets/${id}`, data).then((r) => r.data),
+  remove: (id) => api.delete(`/api/workflow-presets/${id}`).then((r) => r.data),
+};
+
+// ============ 全局设置 ============
+export const settingsApi = {
+  get: (key) => api.get(`/api/settings/${key}`).then((r) => r.data),
+  all: () => api.get('/api/settings').then((r) => r.data),
+  set: (key, value) => api.put(`/api/settings/${key}`, { value }).then((r) => r.data),
+};
+
+// ============ 场景参数规则 ============
+export const scenarioRulesApi = {
+  get: () => api.get('/api/scenario-rules').then((r) => r.data),
+  save: (data) => api.put('/api/scenario-rules', data).then((r) => r.data),
+  reset: () => api.delete('/api/scenario-rules').then((r) => r.data),
+};
+
+// ============ 参数注册表（唯一能力×参数定义源） ============
+export const paramRegistryApi = {
+  get: () => api.get('/api/param-registry').then((r) => r.data),
+};
+
+// ============ 改编战略（企划书 + 决策日志） ============
+export const strategyApi = {
+  summary: (projectId) => api.get(`/api/strategy/${projectId}`).then((r) => r.data),
+  generate: (projectId) => api.post(`/api/strategy/${projectId}/generate`).then((r) => r.data),
+  regenerateModule: (projectId, moduleKey) => api.post(`/api/strategy/${projectId}/modules/${moduleKey}/regenerate`).then((r) => r.data),
+  decisions: (projectId, params = {}) => api.get(`/api/strategy/${projectId}/decisions`, { params }).then((r) => r.data),
+  decide: (projectId, data) => api.post(`/api/strategy/${projectId}/decisions`, data).then((r) => r.data),
+  updateMeta: (projectId, data) => api.put(`/api/strategy/${projectId}/meta`, data).then((r) => r.data),
+  exportDoc: (projectId, format = 'json') => api.post(`/api/strategy/${projectId}/export`, { format }).then((r) => r.data),
+};
