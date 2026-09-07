@@ -8,8 +8,10 @@ import {
   PlayCircleOutlined, ReloadOutlined, RobotOutlined, FileTextOutlined,
   ReadOutlined, CheckCircleOutlined,
 } from '@ant-design/icons';
-import { projectApi, pipelineApi } from '../services/studioApi';
+import { projectApi, pipelineApi, apiConfigApi } from '../services/studioApi';
 import useWebSocket from '../hooks/useWebSocket';
+import GenerationParamsModal from '../components/GenerationParamsModal';
+import AnalysisParamsModal from '../components/AnalysisParamsModal';
 
 const STEP_META = {
   import: { title: '导入小说', desc: '上传或粘贴小说原文，建立项目档案' },
@@ -28,6 +30,10 @@ export default function ProjectWorkspace() {
   const [pipeline, setPipeline] = useState(null);
   const [loading, setLoading] = useState(true);
   const [runningStep, setRunningStep] = useState(null);
+  const [genModalOpen, setGenModalOpen] = useState(false);
+  const [adaptModalOpen, setAdaptModalOpen] = useState(false);
+  const [apiConfigs, setApiConfigs] = useState([]);
+  const [apiEffective, setApiEffective] = useState([]);
   const { connected, messages, latestFor } = useWebSocket(['pipeline-progress']);
   const progressRef = useRef({});
 
@@ -60,17 +66,33 @@ export default function ProjectWorkspace() {
     }
   }, [messages, id, latestFor, load]);
 
-  const runStep = async (step) => {
+  const runStep = async (step, options) => {
     if (runningStep) return;
+    // 画面生成（generation）先弹参数设置框，其余步骤直接执行
+    if (step === 'generation') { setGenModalOpen(true); return; }
     try {
       setRunningStep(step);
       progressRef.current[step] = { progress: 0, message: '准备中…' };
-      const res = await pipelineApi.runStep(id, step);
+      const res = await pipelineApi.runStep(id, step, options);
       message.info(res.message || '步骤已开始');
     } catch (e) {
       message.error(e.message || '启动步骤失败');
       setRunningStep(null);
+      return false; // 确认弹窗约定：false = 失败，保持打开
     }
+    return undefined;
+  };
+
+  // 生成改编稿前先弹文生文确认弹窗（确认模型/温度/文本范围）
+  const openAdaptModal = async () => {
+    try {
+      const [list, eff] = await Promise.all([apiConfigApi.list(), apiConfigApi.effective()]);
+      setApiConfigs(list || []);
+      setApiEffective(eff || []);
+    } catch (e) {
+      message.warning(e.message || '读取配置失败');
+    }
+    setAdaptModalOpen(true);
   };
 
   if (loading) return <Spin size="large" style={{ display: 'block', margin: '80px auto' }} />;
@@ -263,15 +285,7 @@ export default function ProjectWorkspace() {
                     </Typography.Paragraph>
                   ) : (
                     <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="尚未生成改编稿">
-                      <Button onClick={async () => {
-                        try {
-                          const p = await projectApi.adaptation(id);
-                          setProject(p);
-                          message.success('改编稿已生成');
-                        } catch (e) {
-                          message.error(e.message || '生成失败');
-                        }
-                      }}>生成改编稿</Button>
+                      <Button onClick={openAdaptModal}>生成改编稿</Button>
                     </Empty>
                   )}
                 </div>
@@ -280,6 +294,39 @@ export default function ProjectWorkspace() {
           ]}
         />
       </Card>
+
+      {/* 画面生成参数弹窗（批量生成分镜画面） */}
+      <GenerationParamsModal
+        mode="generation"
+        open={genModalOpen}
+        projectId={id}
+        onClose={() => setGenModalOpen(false)}
+        onConfirm={async (params, saveAsDefault) => {
+          setGenModalOpen(false);
+          try {
+            setRunningStep('generation');
+            progressRef.current.generation = { progress: 0, message: '准备中…' };
+            const res = await pipelineApi.runStep(id, 'generation', { params, saveAsDefault });
+            message.info(res.message || '步骤已开始');
+          } catch (e) {
+            message.error(e.message || '启动步骤失败');
+            setRunningStep(null);
+          }
+        }}
+      />
+      {/* 改编稿文生文确认弹窗：执行期间保持打开，失败留在弹窗 */}
+      <AnalysisParamsModal
+        open={adaptModalOpen}
+        onClose={() => setAdaptModalOpen(false)}
+        onConfirm={(params, saveAsDefault) => runStep('adaptation', { params, saveAsDefault })}
+        configs={apiConfigs}
+        effective={apiEffective}
+        contentPreview={project?.content || ''}
+        title="生成改编稿确认"
+        okText="开始生成"
+        projectId={id}
+        promptKey="adaptation"
+      />
     </div>
   );
 }

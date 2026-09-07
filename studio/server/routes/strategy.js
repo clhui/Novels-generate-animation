@@ -23,7 +23,7 @@ router.get('/:projectId', requireProject, (req, res) => {
 // 全量 AI 生成 7 模块
 router.post('/:projectId/generate', requireProject, async (req, res) => {
   try {
-    res.json(await strategyService.generateStrategy(req.params.projectId));
+    res.json(await strategyService.generateStrategy(req.params.projectId, req.body || {}));
   } catch (e) {
     res.status(500).json({ error: e.message || '生成改编战略失败' });
   }
@@ -32,7 +32,7 @@ router.post('/:projectId/generate', requireProject, async (req, res) => {
 // 单模块重生成
 router.post('/:projectId/modules/:moduleKey/regenerate', requireProject, async (req, res) => {
   try {
-    res.json(await strategyService.regenerateModule(req.params.projectId, req.params.moduleKey));
+    res.json(await strategyService.regenerateModule(req.params.projectId, req.params.moduleKey, req.body || {}));
   } catch (e) {
     res.status(500).json({ error: e.message || '重生成模块失败' });
   }
@@ -41,6 +41,11 @@ router.post('/:projectId/modules/:moduleKey/regenerate', requireProject, async (
 // 决策日志查询
 router.get('/:projectId/decisions', requireProject, (req, res) => {
   res.json(strategyService.listDecisions(req.params.projectId, req.query || {}));
+});
+
+// 下游产物过期检测（改编稿/拆分/资产提示词/分镜 是否早于战略最后修订时间）
+router.get('/:projectId/downstream-staleness', requireProject, (req, res) => {
+  res.json(strategyService.downstreamStaleness(req.params.projectId));
 });
 
 // 决策拍板（采纳/修改/拒绝）

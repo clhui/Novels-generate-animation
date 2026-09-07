@@ -65,42 +65,93 @@ IMPORTANT: Not every shot needs a camera move or a focus technique. Keep most sh
 - State camera motion as type + amplitude + speed; state focus explicitly (shallow depth of field / rack focus / deep focus).
 - Match the move to the emotion: slow + small = tension/intimacy; fast + large = energy/surprise.`;
 
-/**
- * 按分镜行内容拼装用户提示：给 LLM 分镜列表 + 可用参考资产，要求返回 JSON 数组 [{index, h3_prompt}]。
- * @param {{title:string, content?:string}} episode
- * @param {Array<{title:string, description?:string, dialogue?:string, camera?:string, duration?:number, character_name?:string, scene_name?:string, costume_name?:string}>} shots
- * @param {Array<{type:string, name:string, prompt?:string, appearance_prompt?:string, scene_overview_prompt?:string, costume_prompt?:string}>} assets
- */
-function buildH3UserPrompt(episode, shots, assets = []) {
-  const descOf = (a) => {
-    if (a.type === 'character') {
-      const app = a.appearance_prompt || a.prompt || '';
-      const per = a.personality_prompt ? `性格：${a.personality_prompt}` : '';
-      const role = a.description ? `身份：${a.description}` : '';
-      return [role, app, per].filter(Boolean).join('；');
-    }
-    if (a.type === 'scene') return a.scene_overview_prompt || a.prompt || '';
-    if (a.type === 'costume') return a.costume_prompt || a.prompt || '';
-    return a.prompt || '';
-  };
-  const assetLines = assets.length > 0
-    ? assets.map((a, i) => `${i + 1}. ${a.type} "${a.name}"${descOf(a) ? '：' + descOf(a) : ''}`).join('\n')
-    : '（无）';
-  const shotLines = shots.map((s, i) =>
-    `  ${i + 1}. 标题:${s.title || ''} | 内容:${s.description || ''}${s.dialogue ? ' | 对白:' + s.dialogue : ''}${s.camera ? ' | 镜头:' + s.camera : ''}${s.mood ? ' | 情绪:' + s.mood : ''}${s.emotion_change ? ' | 情绪变化:' + s.emotion_change : ''}${s.expression ? ' | 表情:' + s.expression : ''}${s.ref_prev_end ? ' | 参考上一镜结束帧' : ''}${s.ref_next_start ? ' | 参考下一镜起始帧' : ''} | 时长:${s.duration || 5}s${s.character_name ? ' | 角色:' + s.character_name : ''}${s.scene_name ? ' | 场景:' + s.scene_name : ''}${s.costume_name ? ' | 服装:' + s.costume_name : ''}`
-  ).join('\n');
+/** 剧情注入上限（生成与确认弹窗预览共用同一常量，保证「展示 = 实际注入」） */
+const H3_EPISODE_MAX = 1500;
 
-  return `剧集：${episode.title || ''}${episode.content ? `\n剧情：${String(episode.content).slice(0, 1500)}` : ''}
-
-可用参考资产（在 subject_definitions 里为每个被参考的对象定义 <Subject N>/<Picture N>；对角色，必须写明**身份 + 性格 + 长相**——这是谁、什么性子、长什么样，跨镜的表演/气度靠它保持一致）：
-${assetLines}
-
-分镜列表（为每一个分镜生成一个独立的 Ref2VA 提示词）：
-${shotLines}
-
-请为上面每个分镜各写一个 Ref2VA 提示词，返回 JSON 数组（与分镜一一对应、顺序一致）：
-[{"index": 0, "h3_prompt": "..."}]
-要求：h3_prompt 严格用六段式（subject_definitions/summary/retention_analysis/detailed_description/overall_soundscape/non_diegetic_music），全英文（对白/画面文字保留原文），参考标签跨段一致。每个分镜的「情绪」与「情绪变化」是镜头语言依据：在 detailed_description 里选的运镜 / 焦点手法要匹配该镜情绪（压抑紧张→慢+小/浅景深，爆发决绝→快+大/甩摇等），见上面的 Camera Language & Focus 选法。若分镜标了「参考上一镜结束帧」，在 detailed_description 明确本镜从上一镜结束帧接续（构图/主体/光照延续）；若标了「参考下一镜起始帧」，明确本镜在下一镜起始帧落点（本镜末帧衔接下一镜首帧）。`;
+/** 资产档案一行描述：角色=身份+长相+性格，场景=场景概览，服装=服装描述 */
+function descOfAsset(a) {
+  if (a.type === 'character') {
+    const app = a.appearance_prompt || a.prompt || '';
+    const per = a.personality_prompt ? `性格：${a.personality_prompt}` : '';
+    const role = a.description ? `身份：${a.description}` : '';
+    return [role, app, per].filter(Boolean).join('；');
+  }
+  if (a.type === 'scene') return a.scene_overview_prompt || a.prompt || '';
+  if (a.type === 'costume') return a.costume_prompt || a.prompt || '';
+  return a.prompt || '';
 }
 
-module.exports = { H3_REF2VA_SYSTEM, CAMERA_LANGUAGE, buildH3UserPrompt };
+/** 参考资产清单段（生成与确认弹窗预览共用）。a._note 有值时追加括注（单镜模式标注媒体角色）。 */
+function assetSectionText(assets = []) {
+  const lines = assets.length > 0
+    ? assets.map((a, i) => `${i + 1}. ${a.type} "${a.name}"${descOfAsset(a) ? '：' + descOfAsset(a) : ''}${a._note ? `（${a._note}）` : ''}`).join('\n')
+    : '（无）';
+  return `在 subject_definitions 里为每个被参考的对象定义 <Subject N>/<Picture N>；对角色，必须写明**身份 + 性格 + 长相**——这是谁、什么性子、长什么样，跨镜的表演/气度靠它保持一致：
+${lines}`;
+}
+
+/**
+ * 单个分镜的脚本细节行——把镜头脚本的全部字段拼进提示词
+ * （标题/内容/对白/运镜/情绪/情绪变化/表情/连续性参考/时长/画面提示词/绑定角色·场景·服装）。
+ * character_name/scene_name/costume_name 由调用方按绑定 id 解析成名字后传入（scenes 表只存 id）。
+ * 生成（buildH3UserPrompt）与确认弹窗预览（promptPreview case 'h3'）共用同一拼装。
+ */
+function shotScriptLine(s, i) {
+  const parts = [
+    `标题:${s.title || ''}`,
+    `内容:${s.description || ''}`,
+    s.dialogue ? `对白:${s.dialogue}` : '',
+    s.camera ? `镜头:${s.camera}` : '',
+    s.mood ? `情绪:${s.mood}` : '',
+    s.emotion_change ? `情绪变化:${s.emotion_change}` : '',
+    s.expression ? `表情:${s.expression}` : '',
+    s.ref_prev_end ? '参考上一镜结束帧' : '',
+    s.ref_next_start ? '参考下一镜起始帧' : '',
+    `时长:${s.duration || 5}s`,
+    s.prompt ? `画面提示词:${s.prompt}` : '',
+    s.character_name ? `角色:${s.character_name}` : '',
+    s.scene_name ? `场景:${s.scene_name}` : '',
+    s.costume_name ? `服装:${s.costume_name}` : '',
+  ].filter(Boolean);
+  return `  ${i + 1}. ${parts.join(' | ')}`;
+}
+
+/**
+ * H3 用户提示的组成块（剧集与剧情 / 可用参考资产 / 分镜脚本）——
+ * 生成（buildH3UserPrompt）与确认弹窗分块预览（promptPreview case 'h3'）共用，
+ * 保证「弹窗展示的分块 = 实际注入的文本」。
+ * @returns {Array<{key, title, text}>}
+ */
+function buildH3PromptBlocks(episode, shots = [], assets = []) {
+  return [
+    {
+      key: 'episode',
+      title: '剧集与剧情',
+      text: `剧集：${episode?.title || ''}${episode?.content ? `\n剧情：${String(episode.content).slice(0, H3_EPISODE_MAX)}` : ''}`,
+    },
+    { key: 'assets', title: '可用参考资产', text: assetSectionText(assets) },
+    {
+      key: 'shots',
+      title: shots.length === 1 ? '本镜脚本细节' : '分镜列表（为每一个分镜生成一个独立的 Ref2VA 提示词）',
+      text: shots.length === 0 ? '（无）' : shots.map((s, i) => shotScriptLine(s, i)).join('\n'),
+    },
+  ];
+}
+
+/** 输出要求段（用户提示尾部；确认弹窗预览也展示，保持组成完整） */
+const H3_OUTPUT_INSTRUCTION = `请为上面每个分镜各写一个 Ref2VA 提示词，返回 JSON 数组（与分镜一一对应、顺序一致）：
+[{"index": 0, "h3_prompt": "..."}]
+要求：h3_prompt 严格用六段式（subject_definitions/summary/retention_analysis/detailed_description/overall_soundscape/non_diegetic_music），全英文（对白/画面文字保留原文），参考标签跨段一致。每个分镜的「情绪」与「情绪变化」是镜头语言依据：在 detailed_description 里选的运镜 / 焦点手法要匹配该镜情绪（压抑紧张→慢+小/浅景深，爆发决绝→快+大/甩摇等），见上面的 Camera Language & Focus 选法。若分镜标了「参考上一镜结束帧」，在 detailed_description 明确本镜从上一镜结束帧接续（构图/主体/光照延续）；若标了「参考下一镜起始帧」，明确本镜在下一镜起始帧落点（本镜末帧衔接下一镜首帧）。`;
+
+/**
+ * 按分镜行内容拼装用户提示：给 LLM 剧集剧情 + 可用参考资产 + 全部脚本细节，要求返回 JSON 数组 [{index, h3_prompt}]。
+ * @param {{title:string, content?:string}} episode
+ * @param {Array<{title:string, description?:string, dialogue?:string, camera?:string, duration?:number, prompt?:string, mood?:string, emotion_change?:string, expression?:string, ref_prev_end?:string, ref_next_start?:string, character_name?:string, scene_name?:string, costume_name?:string}>} shots
+ * @param {Array<{type:string, name:string, prompt?:string, appearance_prompt?:string, scene_overview_prompt?:string, costume_prompt?:string, _note?:string}>} assets
+ */
+function buildH3UserPrompt(episode, shots, assets = []) {
+  const blocks = buildH3PromptBlocks(episode, shots, assets);
+  return `${blocks.map((b) => `${b.title}：\n${b.text}`).join('\n\n')}\n\n${H3_OUTPUT_INSTRUCTION}`;
+}
+
+module.exports = { H3_REF2VA_SYSTEM, CAMERA_LANGUAGE, H3_EPISODE_MAX, buildH3UserPrompt, buildH3PromptBlocks, assetSectionText, H3_OUTPUT_INSTRUCTION };

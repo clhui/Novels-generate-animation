@@ -3,16 +3,19 @@ import { useParams } from 'react-router-dom';
 import {
   Card, Collapse, Tag, Typography, Space, Button, Image, Spin, Empty,
   Descriptions, message, Tooltip, Badge, Divider, Modal, Form, Input, Select,
-  Dropdown, Popconfirm, ColorPicker, Row, Col, Alert, Checkbox,
+  Dropdown, Popconfirm, ColorPicker, Row, Col, Alert, Checkbox, Switch,
 } from 'antd';
 import {
   ReloadOutlined, ThunderboltOutlined, ThunderboltFilled, VideoCameraOutlined,
   ClockCircleOutlined, CameraOutlined, SoundOutlined,
   VideoCameraAddOutlined, EditOutlined, DeleteOutlined, TagOutlined,
-  UserOutlined, HomeOutlined, SkinOutlined,
+  UserOutlined, HomeOutlined, SkinOutlined, SyncOutlined,
 } from '@ant-design/icons';
-import { projectApi, pipelineApi, videoApi, cameraPosApi, assetApi, sceneAssetsApi } from '../services/studioApi';
+import { projectApi, pipelineApi, videoApi, cameraPosApi, assetApi, sceneAssetsApi, apiConfigApi, strategyApi } from '../services/studioApi';
 import useWebSocket from '../hooks/useWebSocket';
+import GenerationParamsModal from '../components/GenerationParamsModal';
+import AnalysisParamsModal from '../components/AnalysisParamsModal';
+import PromptConfig from '../components/PromptConfig';
 
 const { Text, Paragraph } = Typography;
 
@@ -31,8 +34,12 @@ export default function EpisodesPage({ mode, embedded = false }) {
   const [loading, setLoading] = useState(true);
   const [splitting, setSplitting] = useState(false);
   const [storyboarding, setStoryboarding] = useState(false);
+  const [storyboardingEp, setStoryboardingEp] = useState(null); // 单集「生成本集分镜」按钮 loading 态（episodeId）
   const [h3Loading, setH3Loading] = useState(false);
   const [h3VideoLoading, setH3VideoLoading] = useState(null);
+  const [h3RegenLoading, setH3RegenLoading] = useState(null);
+  const [h3ModalOpen, setH3ModalOpen] = useState(false);
+  const [h3ModalScene, setH3ModalScene] = useState(null);
   const [posModalOpen, setPosModalOpen] = useState(false);
   const [editingPos, setEditingPos] = useState(null); // null=新增, obj=编辑
   const [posForm] = Form.useForm();
@@ -40,6 +47,13 @@ export default function EpisodesPage({ mode, embedded = false }) {
   const [editingScene, setEditingScene] = useState(null);
   const [bindForm] = Form.useForm();
   const { connected, messages, latestFor } = useWebSocket(['pipeline-progress']);
+
+  // 改编战略重生成后，下游剧集/分镜可能基于旧版战略（接口失败静默忽略）
+  const [staleness, setStaleness] = useState(null);
+  useEffect(() => {
+    if (!id) return;
+    strategyApi.staleness(id).then(setStaleness).catch(() => {});
+  }, [id]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -70,10 +84,83 @@ export default function EpisodesPage({ mode, embedded = false }) {
     const latest = latestFor(id, 'pipeline-progress');
     if (!latest) return;
     if (latest.step === 'episodes' && latest.progress >= 100) { setSplitting(false); load(); }
-    if (latest.step === 'storyboard' && latest.progress >= 100) { setStoryboarding(false); load(); }
+    if (latest.step === 'storyboard' && latest.progress >= 100) { setStoryboarding(false); setStoryboardingEp(null); load(); }
     if (latest.step === 'generation' && latest.progress >= 100) { setH3VideoLoading(null); load(); }
-    if (latest.error) message.error(latest.message);
+    if (latest.error) { message.error(latest.message); setStoryboardingEp(null); }
   }, [messages, id, latestFor, load]);
+
+  // ── 文生文确认弹窗（拆分剧集 / 生成分镜 / H3 提示词共用） ──
+  const [textModal, setTextModal] = useState(null); // { title, okText, action(params, saveAsDefault) }
+  const [textConfigs, setTextConfigs] = useState([]);
+  const [textEffective, setTextEffective] = useState([]);
+
+  // 剪辑原则注入开关（项目设置）：开启后生成分镜会注入镜头衔接/时长/剪辑点原则（注入块见确认弹窗）
+  // settings 是 SQLite TEXT 列，API 可能返回 JSON 字符串，统一归一为对象再读
+  const projectSettings = (() => {
+    const s = project?.settings;
+    if (!s) return {};
+    if (typeof s === 'string') { try { return JSON.parse(s) || {}; } catch { return {}; } }
+    return s;
+  })();
+  const editingPrinciplesOn = !!projectSettings.use_editing_principles;
+  const toggleEditingPrinciples = async (v) => {
+    setProject((prev) => {
+      if (!prev) return prev;
+      let s = prev.settings || {};
+      if (typeof s === 'string') { try { s = JSON.parse(s) || {}; } catch { s = {}; } }
+      return { ...prev, settings: { ...s, use_editing_principles: v } };
+    });
+    try { await projectApi.updateSettings(id, { use_editing_principles: v }); }
+    catch (e) { message.error(e.message || '保存失败'); load(); }
+  };
+
+  const openTextModal = async (cfg) => {
+    try {
+      const [list, eff] = await Promise.all([apiConfigApi.list(), apiConfigApi.effective()]);
+      setTextConfigs(list || []);
+      setTextEffective(eff || []);
+    } catch (e) {
+      message.warning(e.message || '读取配置失败');
+    }
+    setTextModal(cfg);
+  };
+
+  const runEpisodesSplit = async (p, saveAsDefault) => {
+    setSplitting(true);
+    try { await pipelineApi.runStep(id, 'episodes', { params: { configId: p.configId, temperature: p.temperature, contentOverride: p.contentOverride }, saveAsDefault }); message.info('剧集拆分已开始'); }
+    catch (e) { message.error(e.message); setSplitting(false); return false; }
+    return undefined;
+  };
+
+  const runStoryboardGen = async (p, saveAsDefault) => {
+    setStoryboarding(true);
+    try { await pipelineApi.runStep(id, 'storyboard', { params: { configId: p.configId, temperature: p.temperature }, saveAsDefault }); message.info('分镜生成已开始'); }
+    catch (e) { message.error(e.message); setStoryboarding(false); return false; }
+    return undefined;
+  };
+
+  // 单集「生成本集分镜」：只对该集生成/重生成分镜，不动其他集
+  const runEpisodeStoryboard = async (episodeId, p, saveAsDefault) => {
+    setStoryboardingEp(episodeId);
+    try { await pipelineApi.storyboardEpisode(id, episodeId, { configId: p.configId, temperature: p.temperature }); message.info('本集分镜生成已开始'); }
+    catch (e) { message.error(e.message); setStoryboardingEp(null); return false; }
+    return undefined;
+  };
+
+  const runH3All = async (p) => {
+    setH3Loading(true);
+    try { await pipelineApi.generateH3(id, { configId: p.configId, temperature: p.temperature }); message.info('已开始生成分镜 H3 提示词'); }
+    catch (e) { message.error(e.message); setH3Loading(false); return false; }
+    return undefined;
+  };
+
+  const regenSceneH3 = async (sceneId, p) => {
+    setH3RegenLoading(sceneId);
+    try { await pipelineApi.regenerateSceneH3(sceneId, { configId: p.configId, temperature: p.temperature }); message.info('该镜 H3 提示词已重生成'); load(); }
+    catch (e) { message.error(e.message); return false; }
+    finally { setH3RegenLoading(null); }
+    return undefined;
+  };
 
   // ── 机位管理 ────────────────────────────────────────────
   const openPosModal = (pos = null) => {
@@ -237,24 +324,38 @@ export default function EpisodesPage({ mode, embedded = false }) {
         </Space>}
         extra={<Space>
           <Button icon={<ReloadOutlined />} onClick={load}>刷新</Button>
-          <Button type={isEpisodesMode ? 'primary' : 'default'} icon={<ThunderboltOutlined />} loading={splitting} onClick={async () => {
-            setSplitting(true);
-            try { await pipelineApi.runStep(id, 'episodes'); message.info('剧集拆分已开始'); } catch (e) { message.error(e.message); setSplitting(false); }
-          }}>拆分剧集</Button>
+          <PromptConfig projectId={id} hideModel stepKeys={['episodes', 'storyboard', 'h3']} />
+          <Tooltip title="开启后，生成分镜时会注入「剪辑原则」（镜头衔接五原则 / 时长判断 / 剪辑点选择），让相邻镜头可直接剪辑、时长落在人眼可读区间">
+            <Space size={4} style={{ cursor: 'pointer' }}>
+              <Text style={{ fontSize: 12 }}>剪辑原则</Text>
+              <Switch size="small" checked={editingPrinciplesOn} onChange={toggleEditingPrinciples} />
+            </Space>
+          </Tooltip>
+          <Button type={isEpisodesMode ? 'primary' : 'default'} icon={<ThunderboltOutlined />} loading={splitting} onClick={() => openTextModal({ title: '拆分剧集确认', okText: '开始拆分', promptKey: 'episodes', action: runEpisodesSplit })}>拆分剧集</Button>
           {!isEpisodesMode && (
-            <Button type={isStoryboardMode ? 'primary' : 'primary ghost'} icon={<VideoCameraOutlined />} loading={storyboarding} onClick={async () => {
-              setStoryboarding(true);
-              try { await pipelineApi.runStep(id, 'storyboard'); message.info('分镜生成已开始'); } catch (e) { message.error(e.message); setStoryboarding(false); }
-            }}>生成分镜</Button>
+            <Button type={isStoryboardMode ? 'primary' : 'primary ghost'} icon={<VideoCameraOutlined />} loading={storyboarding} onClick={() => openTextModal({ title: '生成分镜确认', okText: '开始生成', promptKey: 'storyboard', hideContent: true, action: runStoryboardGen })}>生成分镜</Button>
           )}
           {!isEpisodesMode && (
-            <Button icon={<ThunderboltFilled />} loading={h3Loading} onClick={async () => {
-              setH3Loading(true);
-              try { await pipelineApi.generateH3(id); message.info('已开始生成分镜 H3 提示词'); } catch (e) { message.error(e.message); setH3Loading(false); }
-            }}>生成H3提示词</Button>
+            <Button icon={<ThunderboltFilled />} loading={h3Loading} onClick={() => openTextModal({ title: 'H3 提示词生成确认', okText: '开始生成', promptKey: 'h3', hideContent: true, action: runH3All })}>生成H3提示词</Button>
           )}
         </Space>}
       >
+        {staleness?.episodes?.stale && (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 12 }}
+            message={`改编战略已更新（修订 v${staleness.revision}），当前剧集拆分基于旧版战略，建议重新拆分`}
+          />
+        )}
+        {staleness?.storyboards?.stale && (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 12 }}
+            message={`改编战略已更新（修订 v${staleness.revision}），当前分镜基于旧版战略，建议重新生成分镜`}
+          />
+        )}
         {isStoryboardMode && (
           <Alert
             type="info"
@@ -297,10 +398,7 @@ export default function EpisodesPage({ mode, embedded = false }) {
             image={Empty.PRESENTED_IMAGE_SIMPLE}
             description={<span>还没有剧集，点击「拆分剧集」将小说拆分为动画剧集</span>}
           >
-            <Button type="primary" icon={<ThunderboltOutlined />} loading={splitting} onClick={async () => {
-              setSplitting(true);
-              try { await pipelineApi.runStep(id, 'episodes'); message.info('剧集拆分已开始'); } catch (e) { message.error(e.message); setSplitting(false); }
-            }}>拆分剧集</Button>
+            <Button type="primary" icon={<ThunderboltOutlined />} loading={splitting} onClick={() => openTextModal({ title: '拆分剧集确认', okText: '开始拆分', promptKey: 'episodes', action: runEpisodesSplit })}>拆分剧集</Button>
           </Empty>
         ) : (
           <Collapse
@@ -337,9 +435,21 @@ export default function EpisodesPage({ mode, embedded = false }) {
                         </Typography.Paragraph>
                       </details>
                     )}
-                    {epScenes.length === 0 ? (
-                      <Typography.Text type="secondary">本集暂无分镜，可点击「生成分镜」</Typography.Text>
-                    ) : (
+                    {/* 每集独立的「生成本集分镜」按钮：只生成/重生成该集，不动其他集 */}
+                    <Space style={{ marginBottom: 8 }}>
+                      <Button
+                        size="small" type="primary" ghost
+                        icon={<VideoCameraOutlined />}
+                        loading={storyboardingEp === ep.id}
+                        onClick={() => openTextModal({ title: '生成本集分镜确认', okText: '开始生成', promptKey: 'storyboard', hideContent: true, episodeId: ep.id, action: (p, s) => runEpisodeStoryboard(ep.id, p, s) })}
+                      >
+                        {epScenes.length === 0 ? '生成本集分镜' : '重新生成本集分镜'}
+                      </Button>
+                      <Text type="secondary" style={{ fontSize: 12 }}>
+                        {epScenes.length ? `已生成 ${epScenes.length} 个分镜` : '本集暂无分镜'}
+                      </Text>
+                    </Space>
+                    {epScenes.length === 0 ? null : (
                       <div>
                         <Divider style={{ margin: '8px 0' }} />
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
@@ -392,15 +502,34 @@ export default function EpisodesPage({ mode, embedded = false }) {
                                     <Tooltip title="绑定角色/场景/服装资产 + 表情（生成时合成进提示词）">
                                       <Button size="small" type="text" icon={<UserOutlined />} style={{ padding: 0, height: 20 }} onClick={() => openBindModal(s)} />
                                     </Tooltip>
+                                    {/* 单镜重生成 H3 提示词（对齐媒体编号） */}
+                                    <Tooltip title="基于当前镜头脚本重生成该镜 H3 提示词（对齐参考媒体编号）">
+                                      <Button
+                                        size="small" type="text" icon={<SyncOutlined />} loading={h3RegenLoading === s.id}
+                                        style={{ padding: 0, height: 20 }}
+                                        onClick={() => openTextModal({ title: 'H3 提示词生成确认', okText: '开始生成', promptKey: 'h3', hideContent: true, sceneId: s.id, action: (p) => regenSceneH3(s.id, p) })}
+                                      />
+                                    </Tooltip>
                                     {/* H3 参考生视频 */}
                                     <Tooltip title={s.h3_prompt ? '用 H3 提示词 + 参考图生成分镜视频' : '先生成 H3 提示词'}>
                                       <Button
                                         size="small" type="text" icon={<ThunderboltFilled />} loading={h3VideoLoading === s.id}
                                         style={{ padding: 0, height: 20 }}
-                                        onClick={async () => {
-                                          if (!s.h3_prompt) { message.warning('该分镜还没有 H3 提示词，请先点顶部「生成H3提示词」'); return; }
-                                          setH3VideoLoading(s.id);
-                                          try { await pipelineApi.generateSceneH3Video(s.id); message.info('H3 视频生成已开始（需数分钟）'); } catch (e) { message.error(e.message); setH3VideoLoading(null); }
+                                        onClick={() => {
+                                          if (!s.h3_prompt) {
+                                            Modal.confirm({
+                                              title: '该分镜还没有 H3 提示词',
+                                              content: '视频生成依赖分镜的 H3 提示词。是否先为本集生成 H3 提示词？（生成后分镜列表会自动刷新）',
+                                              okText: '先生成 H3 提示词',
+                                              cancelText: '取消',
+                                              onOk: () => { openTextModal({ title: 'H3 提示词生成确认', okText: '开始生成', promptKey: 'h3', hideContent: true, action: runH3All }); },
+                                            });
+                                            return;
+                                          }
+                                          // 清掉上一次可能残留的 loading（WS 完成消息丢失会导致按钮卡在 loading、点击被吞）
+                                          setH3VideoLoading(null);
+                                          setH3ModalScene(s);
+                                          setH3ModalOpen(true);
                                         }}
                                       />
                                     </Tooltip>
@@ -550,6 +679,49 @@ export default function EpisodesPage({ mode, embedded = false }) {
           </Form.Item>
         </Form>
       </Modal>
+
+      {/* H3 单发生成参数弹窗（ref2va workbench 参数 + 预设） */}
+      <GenerationParamsModal
+        mode="h3"
+        open={h3ModalOpen}
+        scene={h3ModalScene}
+        projectId={id}
+        onClose={() => { setH3ModalOpen(false); setH3ModalScene(null); setH3VideoLoading(null); }}
+        onConfirm={async (params) => {
+          const sc = h3ModalScene;
+          setH3ModalOpen(false);
+          if (!sc) return;
+          setH3VideoLoading(sc.id);
+          try {
+            await pipelineApi.generateSceneH3Video(sc.id, params);
+            message.info('H3 视频生成已开始（需数分钟）');
+          } catch (e) {
+            message.error(e.message);
+            setH3VideoLoading(null);
+          }
+        }}
+      />
+
+      {/* 文生文确认弹窗（拆分剧集 / 生成分镜 / H3 提示词共用）；执行期间保持打开，失败留在弹窗 */}
+      <AnalysisParamsModal
+        open={!!textModal}
+        onClose={() => setTextModal(null)}
+        onConfirm={async (params, saveAsDefault) => {
+          const m = textModal;
+          if (!m) return undefined;
+          return m?.action?.(params, saveAsDefault);
+        }}
+        configs={textConfigs}
+        effective={textEffective}
+        contentPreview={textModal?.hideContent ? '' : ((project?.adapted_script || '').trim() || project?.content || '')}
+        hideContent={textModal?.hideContent}
+        title={textModal?.title}
+        okText={textModal?.okText}
+        projectId={id}
+        promptKey={textModal?.promptKey}
+        episodeId={textModal?.episodeId}
+        sceneId={textModal?.sceneId}
+      />
     </div>
   );
 }

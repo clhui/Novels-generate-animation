@@ -6,11 +6,18 @@
 const { Router } = require('express');
 const { v4: uuidv4 } = require('uuid');
 const { db } = require('../db');
+const { canonicalKey } = require('../services/paramRegistry');
 
 const router = Router();
 
 function parseJson(str, fallback) {
   try { return JSON.parse(str); } catch { return fallback; }
+}
+
+// parameters 键归一为 snake_case 规范键（camelCase 别名命中即转，未知键原样保留）；入参可为对象或 JSON 字符串
+function canonParams(v) {
+  const raw = typeof v === 'string' ? parseJson(v, {}) : (v && typeof v === 'object' ? v : {});
+  return Object.fromEntries(Object.entries(raw).map(([k, val]) => [canonicalKey(k), val]));
 }
 
 function normalize(p) {
@@ -22,7 +29,7 @@ function normalize(p) {
     workflowName: p.workflow_name || '',
     scenarioType: p.scenario_type || '',   // 预设关联工作流的能力场景（text2image/ref2va/...）
     description: p.description,
-    parameters: parseJson(p.parameters, {}),
+    parameters: canonParams(p.parameters),
     loraConfig: parseJson(p.lora_config, {}),
     controlNetConfig: parseJson(p.control_net_config, {}),
     nodeMapping: parseJson(p.node_mapping, {}),
@@ -90,7 +97,7 @@ router.post('/', (req, res) => {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     id, name, workflowId, description || '',
-    JSON.stringify(parameters || {}), JSON.stringify(loraConfig || {}),
+    JSON.stringify(canonParams(parameters)), JSON.stringify(loraConfig || {}),
     JSON.stringify(controlNetConfig || {}), JSON.stringify(nodeMapping || {}),
     JSON.stringify(Array.isArray(tags) ? tags : [])
   );
@@ -109,7 +116,7 @@ router.put('/:id', (req, res) => {
   if (name !== undefined) { sets.push('name = ?'); vals.push(name); }
   if (workflowId !== undefined) { sets.push('workflow_id = ?'); vals.push(workflowId); }
   if (description !== undefined) { sets.push('description = ?'); vals.push(description); }
-  if (parameters !== undefined) { sets.push('parameters = ?'); vals.push(JSON.stringify(parameters)); }
+  if (parameters !== undefined) { sets.push('parameters = ?'); vals.push(JSON.stringify(canonParams(parameters))); }
   if (loraConfig !== undefined) { sets.push('lora_config = ?'); vals.push(JSON.stringify(loraConfig)); }
   if (controlNetConfig !== undefined) { sets.push('control_net_config = ?'); vals.push(JSON.stringify(controlNetConfig)); }
   if (nodeMapping !== undefined) { sets.push('node_mapping = ?'); vals.push(JSON.stringify(nodeMapping)); }

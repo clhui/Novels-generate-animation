@@ -13,6 +13,7 @@ const { db } = require('../db');
 const ai = require('./aiClient');
 const projectService = require('./projectService');
 const genLog = require('./generationLogService');
+const { BASE_PROMPTS } = require('./systemPrompts');
 
 // ============ 7 模块定义（唯一事实源） ============
 
@@ -57,7 +58,8 @@ const MEDIUM_TYPES = ['movie', 'short', 'series12', 'series24', 'series52'];
 const AUDIENCES = ['children', 'teen', 'adult', 'all'];
 const TERMINAL = ['approved', 'modified', 'rejected'];
 
-const SYSTEM = '你是一位资深的动画改编企划师。基于小说的 AI 分析，输出一份结构化的改编战略企划书。必须返回严格的 JSON，不要输出任何其他文字。';
+// 系统提示词：项目覆盖优先（「改编战略」步骤页「系统提示词」按钮），无覆盖用默认
+const systemOf = (project) => projectService.getPrompts(project.id).strategy || projectService.PROMPT_DEFAULTS.strategy;
 
 // ============ 内部工具 ============
 
@@ -97,7 +99,14 @@ function emptyScaffold() {
   return {
     version: 0, status: 'draft', mediumType: '', targetAudience: '', notes: '',
     modules, generatedAt: '', generatedBy: {},
+    // 修订追踪：revision 每次重生成（全量/单模块）+1；revisedAt 供下游产物 staleness 对比（与 generation_logs.created_at 同格式的本地时间）
+    revision: 0, revisedAt: '', revisions: [],
   };
+}
+
+/** 本地时间 'YYYY-MM-DD HH:mm:ss'（与 generation_logs.created_at 同格式，便于字典序比较） */
+function nowLocal() {
+  return new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 19).replace('T', ' ');
 }
 
 // ============ 读取 ============
@@ -133,12 +142,37 @@ function listDecisions(projectId, { moduleKey, status } = {}) {
   const rows = db.prepare(
     `SELECT * FROM strategy_decisions WHERE ${where.join(' AND ')} ORDER BY created_at ASC`
   ).all(...params);
-  return rows.map((r) => ({ ...r, alternative_options: parseJson(r.alternative_options, []) }));
+  // 最新终态（approved/modified）决策索引：module.field → 决策行（后写的覆盖）
+  const resolvedByField = new Map();
+  for (const r of rows) {
+    if ((r.status === 'approved' || r.status === 'modified') && r.field) {
+      resolvedByField.set(`${r.module_key}.${r.field}`, r);
+    }
+  }
+  return rows.map((r) => {
+    // 新建议与已拍板值不同 → 冲突标记（前端高亮；拍板该建议即覆盖，已有机制）
+    const resolved = r.status === 'suggested' && r.field ? resolvedByField.get(`${r.module_key}.${r.field}`) : null;
+    const resolvedValue = resolved ? String(resolved.user_decision || resolved.ai_suggestion || '') : '';
+    const conflictWithResolved = !!(resolved && resolvedValue && String(r.ai_suggestion || '') !== resolvedValue);
+    return { ...r, alternative_options: parseJson(r.alternative_options, []), conflictWithResolved };
+  });
 }
 
 function parseJson(str, fallback) {
   if (!str) return fallback;
   try { return JSON.parse(str); } catch { return fallback; }
+}
+
+/**
+ * 已拍板（终态）决策的延续性约束文本：重生成时注入 prompt，要求 AI 默认延续这些值
+ * （「重生成 = 迭代而非重抽」）。首次生成时无终态决策，返回空串。
+ */
+function resolvedConstraints(projectId) {
+  const terminal = listDecisions(projectId, {}).filter((d) => (d.status === 'approved' || d.status === 'modified') && d.field);
+  if (!terminal.length) return '';
+  return terminal
+    .map((d) => `- ${d.module_key}.${d.field}: ${String(d.user_decision || d.ai_suggestion || '').slice(0, 120)}`)
+    .join('\n');
 }
 
 /**
@@ -258,6 +292,50 @@ function reapplyAllFinalized(projectId, modules) {
   }
 }
 
+/** 全量重生成后同步顶层镜像：capacity 的 mediumType/targetAudience 有终态决策时以终态值为准（而非 AI 新输出） */
+function syncCapacityMirrors(projectId, strategy) {
+  const rows = db.prepare(
+    `SELECT field, user_decision, ai_suggestion FROM strategy_decisions
+     WHERE project_id = ? AND module_key = 'capacity' AND field IN ('mediumType','targetAudience')
+       AND status IN ('approved','modified') ORDER BY created_at DESC`
+  ).all(projectId);
+  for (const f of ['mediumType', 'targetAudience']) {
+    const d = rows.find((r) => r.field === f);
+    if (d) strategy[f] = d.user_decision || d.ai_suggestion || strategy[f];
+  }
+}
+
+/** 修订记录：revision+1、revisedAt、revisions 追加（保留最近 20 条） */
+function bumpRevision(strategy, { scope, moduleKey, version }) {
+  strategy.revision = (strategy.revision || 0) + 1;
+  strategy.revisedAt = nowLocal();
+  strategy.revisions = [
+    ...(Array.isArray(strategy.revisions) ? strategy.revisions : []).slice(-19),
+    { revision: strategy.revision, version, scope, moduleKey: moduleKey || null, at: strategy.revisedAt },
+  ];
+}
+
+/** 下游产物过期检测：产物最后生成时间早于战略最后修订时间 → stale（时间均取 generation_logs） */
+function downstreamStaleness(projectId) {
+  const strategy = getStrategy(projectId);
+  const revisedAt = strategy?.revisedAt || '';
+  const item = (type) => {
+    const r = db.prepare(
+      'SELECT MAX(created_at) AS at FROM generation_logs WHERE project_id = ? AND content_type = ?'
+    ).get(projectId, type);
+    const at = r?.at || null;
+    return { at, stale: !!(at && revisedAt && String(at) < String(revisedAt)) };
+  };
+  return {
+    revisedAt,
+    revision: strategy?.revision || 0,
+    adaptation: item('adaptation'),
+    episodes: item('episodes'),
+    assetPrompts: item('prompt'),
+    storyboards: item('storyboard'),
+  };
+}
+
 // ============ AI 生成 ============
 
 const MODULE_SCHEMA_HINT = `
@@ -294,10 +372,14 @@ function analysisContext(project) {
   ].join('\n');
 }
 
-/** 组装 prompt。forModuleKey 有值时仅生成单模块（注入其余 6 模块现状保一致） */
-function buildPrompt(project, forModuleKey) {
-  const content = (projectService.workingTextOf(project) || '').slice(0, 12000);
+/** 组装 prompt。forModuleKey 有值时仅生成单模块（注入其余 6 模块现状保一致）。
+ *  contentOverride 非空时替代默认文本源（workingTextOf：改编稿优先），与确认弹窗「待分析文本」一致。 */
+function buildPrompt(project, forModuleKey, contentOverride) {
+  const content = String((contentOverride && String(contentOverride).trim()) || projectService.workingTextOf(project) || '').slice(0, 12000);
   const base = `\n\n## 小说分析\n${analysisContext(project)}\n\n## 小说内容（前 ${content.length} 字）\n${content}`;
+  // 重生成场景：已拍板决策作为延续性约束注入（重生成 = 迭代而非重抽）；首次生成为空串自动省略
+  const resolved = resolvedConstraints(project.id);
+  const resolvedBlock = resolved ? `\n\n## 已拍板决策（必须延续，除非用户在下方要求改变）\n${resolved}\n` : '';
 
   if (forModuleKey) {
     const mod = MODULES.find((m) => m.key === forModuleKey);
@@ -306,8 +388,8 @@ function buildPrompt(project, forModuleKey) {
       return `## ${m.title}（当前）\n${JSON.stringify(data).slice(0, 500)}`;
     }).join('\n');
     return {
-      system: SYSTEM,
-      user: `${base}
+      system: systemOf(project),
+      user: `${base}${resolvedBlock}
 
 ## 任务
 仅输出「${mod.title}」这一个模块的改编战略，返回 JSON：
@@ -320,8 +402,8 @@ ${DECISION_POINT_CONTRACT}`,
   }
 
   return {
-    system: SYSTEM,
-    user: `${base}
+    system: systemOf(project),
+    user: `${base}${resolvedBlock}
 
 ## 任务
 输出完整改编战略企划书，返回 JSON：
@@ -365,18 +447,34 @@ function normalizeModules(aiModules) {
   return { modules, decisionPoints };
 }
 
+/** 模块是否真的含 AI 内容（区别于默认全空骨架）——默认值全为 0/空串/空数组，故差量即可判断 */
+function moduleHasContent(m, key) {
+  if ((m.summary || '').trim()) return true;
+  const def = MODULE_DATA_DEFAULTS[key] || {};
+  if (Object.keys(m.data || {}).length > Object.keys(def).length) return true; // AI 新增了字段
+  return Object.keys(def).some((k) => JSON.stringify(m.data?.[k]) !== JSON.stringify(def[k])); // 某默认字段被改写
+}
+
 /** 全量生成：一次 AI 出 7 模块，version+1，重建 suggested 决策，落 genLog */
-async function generateStrategy(projectId) {
+async function generateStrategy(projectId, opts = {}) {
   const project = projectService.getById(projectId);
   if (!project) throw new Error('项目不存在');
   if (!project.analysis_data || typeof project.analysis_data !== 'object' || !project.analysis_data.structure) {
     throw new Error('请先完成 AI 分析，再生成改编战略');
   }
 
-  const prompt = buildPrompt(project, null);
-  const resp = await ai.chatWithInfoAuto({ system: prompt.system, user: prompt.user, temperature: 0.6 });
+  const prompt = buildPrompt(project, null, opts.contentOverride);
+  const resp = await ai.chatWithInfoAuto(
+    { system: prompt.system, user: prompt.user, temperature: opts.temperature != null ? Number(opts.temperature) : 0.7, maxTokens: 16000 },
+    opts.configId ? { configId: opts.configId } : undefined
+  );
   const parsed = ai.extractJson(resp.text, {});
   const { modules, decisionPoints } = normalizeModules(parsed.modules || parsed);
+
+  // AI 整段 JSON 失效时会得到全默认骨架；此时提交会覆盖成空白新版，必须失败重试（而非静默）
+  if (!MODULES.some((m) => moduleHasContent(modules[m.key], m.key))) {
+    throw new Error('AI 输出异常（未解析到有效的模块内容），请重试');
+  }
 
   const prev = getStrategy(projectId) || emptyScaffold();
   const nextVersion = (prev.version || 0) + 1;
@@ -394,13 +492,17 @@ async function generateStrategy(projectId) {
     ...emptyScaffold(),
     ...prev,
     version: nextVersion,
-    status: prev.status || 'draft',
+    // 已定稿后重生成 → 修订中（定稿语义失效，待重新拍板后再定稿）
+    status: prev.status === 'finalized' ? 'revising' : (prev.status || 'draft'),
     mediumType, targetAudience,
     notes: prev.notes || '',
     modules,
     generatedAt: new Date().toISOString(),
     generatedBy: resp.configInfo || {},
   };
+  // 有终态决策的 capacity 字段以拍板值为准（而非 AI 新输出），保证顶层镜像与 data 一致
+  syncCapacityMirrors(projectId, strategy);
+  bumpRevision(strategy, { scope: 'all', version: nextVersion });
   projectService.update(projectId, { strategy_data: strategy });
 
   try {
@@ -414,7 +516,7 @@ async function generateStrategy(projectId) {
 }
 
 /** 单模块重生成：以其余模块现状为上下文，保留该模块历史终态决策，替换 suggested 决策 */
-async function regenerateModule(projectId, moduleKey) {
+async function regenerateModule(projectId, moduleKey, opts = {}) {
   const mod = MODULES.find((m) => m.key === moduleKey);
   if (!mod) throw new Error(`未知模块: ${moduleKey}`);
   const project = projectService.getById(projectId);
@@ -422,8 +524,11 @@ async function regenerateModule(projectId, moduleKey) {
   const strategy = getStrategy(projectId);
   if (!strategy?.generatedAt) throw new Error('尚未生成改编战略，请先「生成改编战略」');
 
-  const prompt = buildPrompt(project, moduleKey);
-  const resp = await ai.chatWithInfoAuto({ system: prompt.system, user: prompt.user, temperature: 0.6 });
+  const prompt = buildPrompt(project, moduleKey, opts.contentOverride);
+  const resp = await ai.chatWithInfoAuto(
+    { system: prompt.system, user: prompt.user, temperature: opts.temperature != null ? Number(opts.temperature) : 0.7, maxTokens: 16000 },
+    opts.configId ? { configId: opts.configId } : undefined
+  );
   const parsed = ai.extractJson(resp.text, {});
   const modRaw = parsed.modules?.[moduleKey] || parsed[moduleKey] || {};
   const data = deepMerge(clone(MODULE_DATA_DEFAULTS[moduleKey]), isObj(modRaw.data) ? modRaw.data : {});
@@ -452,6 +557,9 @@ async function regenerateModule(projectId, moduleKey) {
   };
   strategy.generatedAt = new Date().toISOString();
   strategy.generatedBy = resp.configInfo || strategy.generatedBy || {};
+  // 已定稿后重生成模块 → 修订中
+  if (strategy.status === 'finalized') strategy.status = 'revising';
+  bumpRevision(strategy, { scope: 'module', moduleKey, version: strategy.version || 1 });
   projectService.update(projectId, { strategy_data: strategy });
 
   try {
@@ -581,5 +689,8 @@ module.exports = {
   listDecisions,
   updateMeta,
   adaptationInjectionOf,
+  analysisContext,
   exportSummary,
+  resolvedConstraints,
+  downstreamStaleness,
 };

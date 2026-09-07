@@ -8,6 +8,33 @@ body {
 .scene-image { border-radius: 8px; object-fit: cover; }
 .prompt-text { white-space: pre-wrap; word-break: break-word; }
 
+/* markdown 渲染通用排版（AnalysisResult/StrategyPage 等 all 复用 .md-body） */
+.md-body { line-height: 1.6; word-break: break-word; font-size: 13px; }
+.md-body h1, .md-body h2, .md-body h3, .md-body h4 {
+  margin: 16px 0 8px; line-height: 1.35; font-weight: 600;
+}
+.md-body h1 { font-size: 20px; } .md-body h2 { font-size: 17px; } .md-body h3 { font-size: 15px; }
+.md-body p { margin: 8px 0; }
+.md-body ul, .md-body ol { padding-left: 20px; margin: 8px 0; }
+.md-body li { margin: 2px 0; }
+.md-body a { color: #1677ff; }
+.md-body strong { font-weight: 600; }
+.md-body blockquote {
+  margin: 8px 0; padding: 4px 12px; border-left: 3px solid #d9d9d9;
+  color: #666; background: #fafafa;
+}
+.md-body pre {
+  margin: 8px 0; padding: 10px 12px; background: #f5f5f5;
+  border-radius: 6px; overflow: auto; font-size: 12px;
+}
+.md-body code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
+.md-body :not(pre) > code { padding: 1px 4px; background: #f0f0f0; border-radius: 4px; }
+.md-body table { border-collapse: collapse; margin: 8px 0; }
+.md-body th, .md-body td { border: 1px solid #e8e8e8; padding: 4px 8px; font-size: 12px; }
+.md-body img { max-width: 100%; border-radius: 6px; }
+.md-body hr { border: none; border-top: 1px solid #eee; margin: 12px 0; }
+
+
 /* 流水线卡片 */
 .step-card { transition: all .2s; cursor: pointer; }
 .step-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,.12); }

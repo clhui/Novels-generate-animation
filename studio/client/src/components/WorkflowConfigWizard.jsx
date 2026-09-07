@@ -8,89 +8,7 @@ import {
   CloudDownloadOutlined, ApiOutlined,
 } from '@ant-design/icons';
 import { workflowApi, settingsApi, scenarioRulesApi } from '../services/studioApi';
-
-// ============ 场景参数规则（对齐旧版 scenarioParamRules） ============
-const SCENARIO_RULES = {
-  text2image: {
-    name: '文生图',
-    required: ['prompt', 'negative_prompt'],
-    optional: ['style', 'width', 'height', 'sampler', 'checkpoint_loader', 'seed'],
-  },
-  image2image: {
-    name: '图生图',
-    required: ['prompt', 'negative_prompt', 'image_input'],
-    optional: ['strength', 'sampler', 'checkpoint_loader', 'seed'],
-  },
-  text2video: {
-    name: '文生视频',
-    required: ['prompt', 'negative_prompt'],
-    optional: ['duration', 'fps', 'resolution', 'sampler', 'seed'],
-  },
-  image2video: {
-    name: '图生视频',
-    required: ['prompt', 'negative_prompt', 'image_input'],
-    optional: ['duration', 'fps', 'resolution', 'strength', 'image_input_2', 'image_input_3', 'reference_video', 'reference_video_2', 'reference_video_3', 'audio', 'audio_2', 'audio_3', 'sampler', 'seed'],
-  },
-  text2voice: {
-    name: '文生语音',
-    required: ['text'],
-    optional: ['voice', 'speed', 'language', 'seed'],
-  },
-  text2music: {
-    name: '文生音乐',
-    required: ['prompt'],
-    optional: ['duration', 'genre', 'mood', 'seed'],
-  },
-  text2sound: {
-    name: '文生音效',
-    required: ['prompt'],
-    optional: ['duration', 'intensity', 'genre', 'seed'],
-  },
-  lip2video: {
-    name: '对口型',
-    required: ['image', 'audio'],
-    optional: ['prompt', 'duration', 'strength', 'fps', 'inference_steps', 'seed'],
-  },
-  ref2va: {
-    name: '参考生视频',
-    required: ['prompt', 'negative_prompt', 'resolution', 'image_input', 'image_input_2'],
-    optional: ['duration', 'steps', 'image_input_3', 'reference_video', 'reference_video_2', 'reference_video_3', 'audio', 'audio_2', 'audio_3', 'seed'],
-  },
-};
-
-const PARAM_LABELS = {
-  prompt: '正向提示词',
-  negative_prompt: '反向提示词',
-  text: '文本内容',
-  image_input: '输入图像',
-  image_input_2: '输入图像2',
-  image_input_3: '输入图像3',
-  reference_video: '参考视频',
-  reference_video_2: '参考视频2',
-  reference_video_3: '参考视频3',
-  audio_2: '音频2',
-  audio_3: '音频3',
-  sampler: '采样器',
-  checkpoint_loader: '模型加载器',
-  strength: '强度',
-  duration: '时长（秒）',
-  fps: '帧率',
-  resolution: '分辨率',
-  style: '图片风格',
-  width: '图片宽度',
-  height: '图片高度',
-  voice: '语音',
-  speed: '语速',
-  language: '语言',
-  genre: '音乐类型',
-  mood: '情绪',
-  intensity: '强度',
-  image: '图像',
-  audio: '音频',
-  inference_steps: '推理步数',
-  steps: '采样步数',
-  seed: '随机种子',
-};
+import { useParamRegistry } from '../context/ParamRegistryContext';
 
 /**
  * 分步配置向导（对齐旧版 workflow-manager）
@@ -98,6 +16,9 @@ const PARAM_LABELS = {
  * Step 2: 选择场景类型（决定必填参数）
  * Step 3: 参数映射（每个逻辑参数 → 选择节点 + 字段，从 ComfyUI /object_info 读字段）
  * Step 4: 验证保存
+ *
+ * 场景参数规则（required/optional + 中文标签）唯一来源：/api/scenario-rules（后端由参数注册表派生 + 定制层覆盖）。
+ * 本地不再维护 SCENARIO_RULES/PARAM_LABELS；注册表加载失败时用 registry 派生的回退值兜底。
  */
 export default function WorkflowConfigWizard({ open, onClose, onSaved, initialTemplate }) {
   const [step, setStep] = useState(0);
@@ -116,21 +37,49 @@ export default function WorkflowConfigWizard({ open, onClose, onSaved, initialTe
   const [saving, setSaving] = useState(false);
   const [userTemplates, setUserTemplates] = useState([]);
   const [userTemplatesLoading, setUserTemplatesLoading] = useState(false);
-  const [rules, setRules] = useState(SCENARIO_RULES);
-  const [labels, setLabels] = useState(PARAM_LABELS);
+  const [rules, setRules] = useState({});
+  const [labels, setLabels] = useState({});
+  const [covMissing, setCovMissing] = useState(null); // 服务端体检结果：工作流缺必填参数注入目标
+  // 注册表派生的回退规则（scenarioRulesApi 失败/未返回时兜底，避免向导 Step 2 空白）
+  const { capabilities } = useParamRegistry();
+  const registryRules = useMemo(() => {
+    const r = {};
+    (capabilities || []).forEach((c) => {
+      if (c.required || c.optional) r[c.key] = { name: c.label || c.key, required: c.required || [], optional: c.optional || [] };
+    });
+    return r;
+  }, [capabilities]);
+  const registryLabels = useMemo(() => {
+    const l = {};
+    (capabilities || []).forEach((c) => (c.params || []).forEach((p) => { l[p.key] = p.label; }));
+    return l;
+  }, [capabilities]);
   const fileRef = useRef(null);
 
-  // 从后端加载场景规则（可配置的必填/可选参数 + 标签）
+  // 从后端加载场景规则（可配置的必填/可选参数 + 标签）；失败/空时回退注册表派生值
   useEffect(() => {
     if (open) {
       scenarioRulesApi.get().then((r) => {
         if (r.success) {
-          if (r.rules) setRules(r.rules);
-          if (r.labels) setLabels(r.labels);
+          if (r.rules && Object.keys(r.rules).length) setRules(r.rules);
+          else setRules(registryRules);
+          if (r.labels && Object.keys(r.labels).length) setLabels(r.labels);
+          else setLabels(registryLabels);
         }
-      }).catch(() => {});
+      }).catch(() => {
+        setRules(registryRules);
+        setLabels(registryLabels);
+      });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // 注册表晚于组件加载时，若规则仍为空则回退填充（避免 Step 2 空白）
+  useEffect(() => {
+    setRules((prev) => (Object.keys(prev).length === 0 && Object.keys(registryRules).length > 0 ? registryRules : prev));
+    setLabels((prev) => (Object.keys(prev).length === 0 && Object.keys(registryLabels).length > 0 ? registryLabels : prev));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [registryRules, registryLabels]);
 
   useEffect(() => {
     if (open) {
@@ -142,6 +91,7 @@ export default function WorkflowConfigWizard({ open, onClose, onSaved, initialTe
       setScenarioType('');
       setMapping({});
       setNodeFields({});
+      setCovMissing(null);
       settingsApi.get('comfyui_endpoint').then((r) => { if (r.value) setComfyuiEndpoint(r.value); }).catch(() => {});
       // 指定了初始模板则自动加载
       if (initialTemplate) {
@@ -311,6 +261,16 @@ export default function WorkflowConfigWizard({ open, onClose, onSaved, initialTe
     if (!wfName.trim()) { message.warning('请输入工作流名称'); return; }
     setSaving(true);
     try {
+      // 服务端同款体检预检：参数映射齐但工作流本身缺注入目标（如无 LoadImage）也提前拦下
+      try {
+        const cov = await workflowApi.coverage({ workflow_json: rawWorkflow, node_mapping: mapping, cap: scenarioType });
+        if (cov?.missing?.length) {
+          setCovMissing(cov);
+          message.error('工作流缺少必填参数的注入目标，无法保存');
+          return;
+        }
+        setCovMissing(null);
+      } catch { /* 预检失败不拦保存，服务端保存时仍会强制体检 */ }
       const payload = {
         name: wfName.trim(),
         scenario_type: scenarioType,
@@ -514,6 +474,21 @@ export default function WorkflowConfigWizard({ open, onClose, onSaved, initialTe
             message={missingRequired.length === 0 ? '✅ 配置完整' : `⚠️ 缺少必填参数: ${missingRequired.map((p) => labels[p] || p).join(', ')}`}
             style={{ marginBottom: 16 }}
           />
+          {covMissing && (
+            <Alert
+              type="error"
+              showIcon
+              message="工作流缺少必填参数的注入目标（保存会被拒绝）"
+              description={(
+                <div>
+                  {covMissing.required.filter((r) => !r.ok).map((r) => (
+                    <div key={r.key} style={{ fontSize: 12 }}>{r.label}（{r.key}）：工作流内无可注入节点/占位符，请在参数映射中手动指定目标字段</div>
+                  ))}
+                </div>
+              )}
+              style={{ marginBottom: 16 }}
+            />
+          )}
           <Card size="small">
             <Space direction="vertical" size={4} style={{ width: '100%' }}>
               <Typography.Text><strong>工作流:</strong> {wfName || fileName || '(未命名)'}</Typography.Text>

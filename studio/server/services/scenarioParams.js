@@ -3,7 +3,7 @@
  *
  * 消费 WorkflowConfigWizard 保存的 workflows.node_mapping
  * （参数名 → {nodeId, fieldName, classType, paramLabel}），把生成请求的运行时参数
- * （prompt / negativePrompt / resolution / duration / steps / seed + 媒体资产）注入工作流对应节点。
+ * （prompt / negativePrompt / width / height / duration / steps / seed + 媒体资产）注入工作流对应节点。
  *
  * 参数注入优先级（Studio 审计结论）：
  *   ① node_mapping 精确映射（用户在向导显式指定，最高优先）
@@ -37,7 +37,7 @@ function alignFrameCount(seconds) {
 
 /**
  * 标量参数值转换：按映射目标字段类型输出正确数值
- * - resolution '1280*720' → width/height 字段拆数值；size/resolution 字段保留字符串
+ * - resolution（存量 node_mapping 遗留键）'1280*720' → width/height 字段拆数值；size/resolution 字段保留字符串
  * - duration（秒）→ length 字段转帧数；seconds/audio_duration/duration 保留秒
  * - steps/seed/cfg → 数值
  * - prompt/negativePrompt/其他 → 透传
@@ -45,14 +45,20 @@ function alignFrameCount(seconds) {
 function scalarValue(paramName, value, fieldName) {
   if (value === undefined || value === null || value === '') return null;
   if (paramName === 'resolution') {
-    const m = String(value).match(/(\d+)\s*[x*×]\s*(\d+)/i);
-    if (m) {
-      if (/^(width|w)$/i.test(fieldName)) return +m[1];
-      if (/^(height|h)$/i.test(fieldName)) return +m[2];
+    // WxH 或档位串（720P/1K）统一派生像素；两种尺寸范式（宽高 / 比例+兆像素）共用
+    const d = require('./comfyuiClient').deriveResolutionFields(value);
+    if (d) {
+      if (/^(width|w)$/i.test(fieldName)) return d.width;
+      if (/^(height|h)$/i.test(fieldName)) return d.height;
       if (/^(size|resolution)$/i.test(fieldName)) return String(value);
+      // ResolutionSelector 类节点：分辨率推导宽高比档位 / 兆像素（MP×1024²，见 comfy_extras/nodes_resolution.py）
+      if (/^(megapixels|mp)$/i.test(fieldName)) return d.megapixels;
+      if (/^aspect_ratio$/i.test(fieldName)) return d.aspect_ratio;
+      return String(value);
     }
-    // megapixels/aspect_ratio 等 ResolutionSelector 档位字段不接受像素字符串，
-    // 跳过注入（返回 null）让启发式 applyRef2vaParams 继续往 H3 节点注入 width/height。
+    // 解析不出像素：megapixels 跳过；横屏视频档默认 16:9
+    if (/^(megapixels|mp)$/i.test(fieldName)) return null;
+    if (/^aspect_ratio$/i.test(fieldName)) return '16:9 (Widescreen)';
     if (/^(megapixels|aspect_ratio|resolution_selector)$/i.test(fieldName)) return null;
     return String(value);
   }
@@ -92,10 +98,18 @@ function applyScenarioMapping(promptObj, mapping, { params = {}, staged = {}, pl
       const list = staged[media.role] || [];
       const item = list[media.i];
       const ph = placeholders[media.role === 'images' ? 'image' : media.role === 'videos' ? 'video' : 'audio'];
-      node.inputs[m.fieldName] = item ? `${item.subfolder}/${item.name}` : (ph || '');
+      if (!item && !ph) {
+        // 无输入且无占位：保留工作流保存的默认值（如「透明图.png」空槽占位）。
+        // 写空串会让 LoadImage 打开 input 目录本身 → Errno 13 Permission denied。
+        touched.add(m.nodeId); // 映射声明过的槽位不让启发式（injectImgRefs 等）重复填充
+        applied.push({ param: paramName, nodeId: m.nodeId, fieldName: m.fieldName, value: 'preserved', kind: 'media-skip' });
+        continue;
+      }
+      node.inputs[m.fieldName] = item ? `${item.subfolder}/${item.name}` : ph;
       touched.add(m.nodeId);
       applied.push({ param: paramName, nodeId: m.nodeId, fieldName: m.fieldName, value: node.inputs[m.fieldName], kind: 'media' });
     } else {
+      // params 已由 buildInjectableParams 规范化（存量 resolution 会先派生成 width/height），按参数名直查即可
       const val = scalarValue(paramName, params[paramName], m.fieldName);
       if (val === null) continue;
       node.inputs[m.fieldName] = val;

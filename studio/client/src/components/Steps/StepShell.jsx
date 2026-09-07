@@ -1,10 +1,10 @@
-import { Space, Typography, Tag, Button, Progress, message } from 'antd';
+import { Space, Typography, Tag, Button, Progress, Alert, Popconfirm, message } from 'antd';
 import {
-  LeftOutlined, RightOutlined, CheckCircleOutlined, PlayCircleOutlined, LoadingOutlined,
+  LeftOutlined, RightOutlined, CheckCircleOutlined, PlayCircleOutlined, LoadingOutlined, StopOutlined,
 } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
-import { pipelineApi, apiConfigApi } from '../../services/studioApi';
+import { pipelineApi, apiConfigApi, taskApi } from '../../services/studioApi';
 import { useProjectStore } from '../../stores/projectStore';
 import { STEPS } from './stepConfig';
 import GenerationParamsModal from '../GenerationParamsModal';
@@ -22,12 +22,13 @@ export default function StepShell({ stepKey, children }) {
   const navigate = useNavigate();
   const idx = STEPS.findIndex((s) => s.key === stepKey);
   const step = STEPS[idx];
-  const { currentProject, stepStatus, running } = useProjectStore();
+  const { currentProject, stepStatus, running, lastStepError } = useProjectStore();
 
   const projectId = currentProject?.id;
   const status = stepStatus.find((s) => s.key === stepKey);
   const isDone = status?.status === 'done';
   const runInfo = running?.stepKey === stepKey ? running : null;
+  const stepError = !runInfo && lastStepError?.stepKey === stepKey ? lastStepError : null;
 
   const prev = idx > 0 ? STEPS[idx - 1] : null;
   const next = idx < STEPS.length - 1 ? STEPS[idx + 1] : null;
@@ -43,6 +44,32 @@ export default function StepShell({ stepKey, children }) {
       message.error(e.message || '启动步骤失败');
     }
   };
+
+  // 手动结束占用中的任务：服务端只改状态位（慢在途的执行器随后自行终止，状态守卫防复活），
+  // 本地立即解锁按钮。任务丢失 taskId（幽灵锁）时直接清本地状态。
+  const onCancelTask = async () => {
+    const taskId = running?.taskId;
+    try {
+      if (taskId) await taskApi.cancel(taskId);
+      useProjectStore.setState({ running: null });
+      if (projectId) useProjectStore.getState().refreshPipeline(projectId);
+      message.success('任务已结束，按钮已解锁');
+    } catch (e) {
+      message.error(e.message || '结束任务失败');
+    }
+  };
+
+  const stopBtn = (small) => (
+    <Popconfirm
+      title="强制结束该任务？"
+      description="仅结束任务锁定，已发出的外部请求可能仍在后台等待超时。"
+      okText="结束"
+      cancelText="取消"
+      onConfirm={onCancelTask}
+    >
+      <Button size={small ? 'small' : 'middle'} danger icon={<StopOutlined />}>强制结束</Button>
+    </Popconfirm>
+  );
 
   if (!step) return null;
 
@@ -75,16 +102,44 @@ export default function StepShell({ stepKey, children }) {
         </Space>
       </div>
 
+      {/* 上次失败原因（running 已被清空，靠 lastStepError 留存展示；下一次执行开始后自动消失） */}
+      {stepError && (
+        <Alert
+          type="error"
+          showIcon
+          closable
+          style={{ marginBottom: 16 }}
+          message={`${step.title}失败`}
+          description={stepError.message}
+        />
+      )}
+
+      {/* 其他步骤执行中的占用提示：busy 锁会禁用本页所有启动按钮，必须让用户看见是谁在占用，
+          否则按钮灰掉找不到原因（running 的 stepKey 不在本页时进度条也不显示，锁就成了「幽灵锁」） */}
+      {running && !runInfo && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={`「${STEPS.find((s) => s.key === running.stepKey)?.title || running.stepKey || '其他任务'}」正在执行，本页启动按钮暂时不可用`}
+          description={running.message || undefined}
+          action={stopBtn(false)}
+        />
+      )}
+
       {/* 运行中进度条（全局可见，跨页面持续） */}
       {runInfo && (
-        <div style={{ marginBottom: 16, padding: '8px 16px', background: runInfo.error ? '#fff2f0' : '#f9f0ff', borderRadius: 8 }}>
-          <Progress
-            percent={runInfo.progress || 0}
-            size="small"
-            status={runInfo.error ? 'exception' : undefined}
-            style={{ marginBottom: runInfo.message ? 4 : 0 }}
-          />
-          {runInfo.message && <Text type="secondary" style={{ fontSize: 12 }}>{runInfo.message}</Text>}
+        <div style={{ marginBottom: 16, padding: '8px 16px', background: runInfo.error ? '#fff2f0' : '#f9f0ff', borderRadius: 8, display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <Progress
+              percent={runInfo.progress || 0}
+              size="small"
+              status={runInfo.error ? 'exception' : undefined}
+              style={{ marginBottom: runInfo.message ? 4 : 0 }}
+            />
+            {runInfo.message && <Text type="secondary" style={{ fontSize: 12 }}>{runInfo.message}</Text>}
+          </div>
+          {stopBtn(true)}
         </div>
       )}
 
@@ -106,9 +161,10 @@ export default function StepShell({ stepKey, children }) {
 
 /**
  * 面板可用的统一执行按钮（含 loading 联动 store.running；extraParams 透传给 runStep 请求体）。
- * showParams 可选 'generation'（生成参数弹窗）/ 'analysis'（AI 分析确认弹窗），确认后才开始执行。
+ * showParams 可选 'generation'（生成参数弹窗）/ 'analysis' | 'text'（文生文确认弹窗，确认后才开始执行）。
+ * title/okText 透传给文生文弹窗定制文案。
  */
-export function StepRunButton({ stepKey, ctaLabel, extraParams, showParams, defaultSeed, contentPreview }) {
+export function StepRunButton({ stepKey, ctaLabel, extraParams, showParams, defaultSeed, contentPreview, title, okText }) {
   const running = useProjectStore((s) => s.running);
   const { currentProject } = useProjectStore();
   const [paramsOpen, setParamsOpen] = useState(false);
@@ -121,7 +177,7 @@ export function StepRunButton({ stepKey, ctaLabel, extraParams, showParams, defa
   // 打开弹窗前加载相关配置作为初始值
   const openParams = async () => {
     try {
-      if (showParams === 'analysis') {
+      if (showParams === 'analysis' || showParams === 'text') {
         const [list, eff] = await Promise.all([apiConfigApi.list(), apiConfigApi.effective()]);
         setAllConfigs(list || []);
         setEffective(eff || []);
@@ -148,10 +204,16 @@ export function StepRunButton({ stepKey, ctaLabel, extraParams, showParams, defa
         params,
         saveAsDefault,
       });
+      // 步骤是异步任务：立刻点亮「执行中」（后续 WS 进度事件接管，见 projectStore.applyWsEvent）
+      useProjectStore.setState({
+        running: { stepKey, step: stepKey, progress: 0, message: res.message || '已开始…', taskId: res.taskId },
+      });
       message.info(res.message || '步骤已开始');
     } catch (e) {
       message.error(e.message || '启动步骤失败');
+      return false; // 确认弹窗约定：false = 失败，保持打开
     }
+    return undefined;
   };
 
   return (
@@ -166,17 +228,20 @@ export function StepRunButton({ stepKey, ctaLabel, extraParams, showParams, defa
       >
         {ctaLabel}
       </Button>
-      {showParams === 'analysis' && (
+      {(showParams === 'analysis' || showParams === 'text') && (
         <AnalysisParamsModal
           open={paramsOpen}
           onClose={() => setParamsOpen(false)}
-          onConfirm={(params, saveAsDefault) => {
-            setParamsOpen(false);
-            doRun(params, saveAsDefault);
-          }}
+          onConfirm={(params, saveAsDefault) => doRun(params, saveAsDefault)}
           configs={allConfigs}
           effective={effective}
-          contentPreview={contentPreview || ''}
+          contentPreview={contentPreview || (stepKey === 'adaptation'
+            ? (currentProject?.content || '') // 改编稿步骤的文本源是小说原文
+            : ((currentProject?.adapted_script || '').trim() || currentProject?.content || ''))} // 其余步骤后端用 workingTextOf：改编稿优先
+          title={title}
+          okText={okText}
+          projectId={currentProject?.id}
+          promptKey={stepKey}
         />
       )}
       {showParams === 'generation' && (

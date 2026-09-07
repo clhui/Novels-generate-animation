@@ -7,11 +7,33 @@ const { Router } = require('express');
 const { v4: uuidv4 } = require('uuid');
 const { db } = require('../db');
 const { seedBuiltinWorkflows, normalizeWorkflow, countNodes } = require('../services/seedBuiltin');
+const { injectionCoverage } = require('../services/workflowCoverage');
 
 const router = Router();
 
 function parseJson(str, fallback) {
   try { return JSON.parse(str); } catch { return fallback; }
+}
+
+/**
+ * 缺必填参数注入目标 → 400 阻断保存（强制体检：不要跑起来才发现参数进不了工作流）。
+ * cov 为 null（非 workflow_scenario 能力）或解析失败时放行，不拦正常保存。
+ */
+function blockOnMissingCoverage(res, wf, mapping, capKey) {
+  if (!capKey) return true;
+  try {
+    const cov = injectionCoverage(wf, mapping, capKey);
+    if (!cov || cov.missing.length === 0) return true;
+    const items = cov.required.filter((r) => !r.ok).map((r) => `${r.label}（${r.key}）`);
+    res.status(400).json({
+      error: `工作流缺少以下必填参数的注入目标：${items.join('、')}。请补全参数映射，或改用含相应节点/占位符的工作流。`,
+      missing: cov.missing,
+      coverage: cov,
+    });
+    return false;
+  } catch {
+    return true;
+  }
 }
 
 /** 归一化工作流 JSON 为节点 map，并自动注入 [TEXT_PROMPT]/[NEGATIVE_PROMPT] 占位符 */
@@ -324,6 +346,32 @@ function inferScenario(wf) {
   return 'text2image';
 }
 
+// 体检：能力必填参数在工作流里是否有注入目标（向导保存前预检 / 生成弹窗、调试页联动）
+router.post('/coverage', (req, res) => {
+  const { workflow_json, node_mapping, cap } = req.body || {};
+  if (!cap) return res.status(400).json({ error: 'cap 不能为空' });
+  try {
+    const cov = injectionCoverage(workflow_json || {}, node_mapping || {}, cap);
+    if (!cov) return res.json({ success: true, supported: false, required: [], optional: [], missing: [] });
+    res.json({ success: true, ...cov });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+// 按已保存工作流体检
+router.get('/:id/coverage', (req, res) => {
+  const cap = req.query.cap;
+  if (!cap) return res.status(400).json({ error: 'cap 不能为空' });
+  try {
+    const cov = require('../services/workflowCoverage').coverageForWorkflow(req.params.id, cap);
+    if (!cov) return res.json({ success: true, supported: false, required: [], optional: [], missing: [] });
+    res.json({ success: true, ...cov });
+  } catch (e) {
+    res.status(e.message === '工作流不存在' ? 404 : 400).json({ error: e.message });
+  }
+});
+
 // 工作流详情（含完整 JSON）
 router.get('/:id', (req, res) => {
   const wf = db.prepare('SELECT * FROM workflows WHERE id = ?').get(req.params.id);
@@ -366,6 +414,8 @@ router.post('/', async (req, res) => {
     ? node_mapping
     : autoMapping;
 
+  if (!blockOnMissingCoverage(res, wf, mapping, scenario_type || 'text2image')) return;
+
   db.prepare(`
     INSERT INTO workflows (id, name, scenario_type, workflow_json, node_mapping, node_count, mapped_params, description, source, tags, enabled)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'custom', ?, ?)
@@ -399,7 +449,10 @@ router.put('/:id', async (req, res) => {
     return res.json(db.prepare('SELECT * FROM workflows WHERE id = ?').get(req.params.id));
   }
 
-  // 自定义：全字段可改
+  // 自定义：全字段可改（pending* 记录本次实际变更，供保存前体检取最终态）
+  let pendingWf = null;
+  let pendingAutoMapping = null;
+  let pendingMapping = null;
   if (name !== undefined) { sets.push('name = ?'); vals.push(name); }
   if (scenario_type !== undefined) { sets.push('scenario_type = ?'); vals.push(scenario_type); }
   if (description !== undefined) { sets.push('description = ?'); vals.push(description); }
@@ -407,6 +460,8 @@ router.put('/:id', async (req, res) => {
   if (workflow_json !== undefined) {
     try {
       const norm = await normalizeWithPlaceholders(workflow_json);
+      pendingWf = norm.wf;
+      pendingAutoMapping = norm.nodeMapping;
       sets.push('workflow_json = ?'); vals.push(JSON.stringify(norm.wf));
       sets.push('node_count = ?'); vals.push(norm.nodeCount);
       if (node_mapping === undefined && Object.keys(norm.nodeMapping).length) {
@@ -418,10 +473,22 @@ router.put('/:id', async (req, res) => {
     }
   }
   if (node_mapping !== undefined && typeof node_mapping === 'object') {
+    pendingMapping = node_mapping;
     sets.push('node_mapping = ?'); vals.push(JSON.stringify(node_mapping));
     sets.push('mapped_params = ?'); vals.push(JSON.stringify(Object.keys(node_mapping)));
   }
   if (sets.length === 0) return res.json(existing);
+
+  // 保存前体检：最终态（新 JSON/新映射/沿用存量）必须有全部必填参数的注入目标
+  if (pendingWf || pendingMapping) {
+    const wfForCov = pendingWf || parseJson(existing.workflow_json, {});
+    let mapForCov;
+    if (pendingMapping) mapForCov = pendingMapping;
+    else if (pendingWf && pendingAutoMapping && Object.keys(pendingAutoMapping).length) mapForCov = pendingAutoMapping;
+    else mapForCov = parseJson(existing.node_mapping, {});
+    if (!blockOnMissingCoverage(res, wfForCov, mapForCov, scenario_type !== undefined ? scenario_type : existing.scenario_type)) return;
+  }
+
   sets.push('updated_at = datetime(\'now\',\'localtime\')');
   vals.push(req.params.id);
   db.prepare(`UPDATE workflows SET ${sets.join(', ')} WHERE id = ?`).run(...vals);

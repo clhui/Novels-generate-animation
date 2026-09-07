@@ -1,7 +1,7 @@
 /**
- * 场景类型统一枚举（单一事实源）。
- * 工作流管理 / 工作流向导 / 配置向导 等所有「场景类型」下拉/分组都应从这里读，
- * 避免各自手写一版导致某处缺项（如曾缺 image2image 图生图）。
+ * 场景类型静态枚举 —— 已降级为「回退」源（fallback）。
+ * 运行时唯一事实源是后端参数注册表（context/ParamRegistryContext），
+ * 此文件仅在注册表 fetch 失败时兜底（避免非 hook 引用断裂）。勿再在此增改场景。
  */
 export const SCENARIO_OPTIONS = [
   { value: 'text2image', label: '文生图' },

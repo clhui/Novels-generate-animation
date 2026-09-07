@@ -1209,6 +1209,7 @@ async function textToSong(config, prompt, params = {}) {
       workflowSource,
       overrides,
       onProgress: params.onProgress,
+      pollTimeout: 25 * 60 * 1000, // ACE-Step 60s@50步可 15 分钟+，放宽到 25 分钟
       beforeSubmit: (promptObj) => {
         const { applied, touched } = applyWorkflowParams(promptObj, { workflowSource, capKey: 'text2song', params: canonical, placeholders: PLACEHOLDER_FILES });
         mappingApplied = applied;

@@ -4,13 +4,13 @@
  * 数据来源唯一：server/services/paramRegistry.js（settings 定制层覆盖合并）。
  */
 const { Router } = require('express');
-const { getRegistry } = require('../services/paramRegistry');
+const { getRegistry, OUTPUT_TYPES, MOCK_PROMPTS } = require('../services/paramRegistry');
 
 const router = Router();
 
 router.get('/', (req, res) => {
   try {
-    res.json({ success: true, version: 1, ...getRegistry() });
+    res.json({ success: true, version: 1, outputTypes: OUTPUT_TYPES, mockPrompts: MOCK_PROMPTS, ...getRegistry() });
   } catch (e) {
     res.status(500).json({ success: false, error: e.message });
   }

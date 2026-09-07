@@ -15,7 +15,7 @@ const DEFAULT_SEED = 42;
 /**
  * 构建节点覆盖
  * @param {object} extra extra_config 解析后的对象（可含 overrides / ckpt_name / steps / cfg_scale）
- * @param {object} params 调用方运行时参数（可含 seed / steps / cfg / resolution / onProgress 等）
+ * @param {object} params 调用方运行时参数（可含 seed / steps / cfg / width / height / onProgress 等）
  * @returns {object} { '<nodeId>': { '<field>': value } }
  */
 function buildOverrides(extra = {}, params = {}) {
@@ -31,8 +31,9 @@ function buildOverrides(extra = {}, params = {}) {
     overrides['8'] = {
       steps: Number(extra.steps ?? 24),
       cfg: Number(extra.cfg_scale ?? 6.5),
-      seed: params.seed != null ? params.seed : DEFAULT_SEED,
     };
+    // F9：seed 留空 = 保留工作流保存值（确定性出图），仅显式传入才覆盖
+    if (params.seed != null) overrides['8'].seed = Number(params.seed);
   } else {
     // 有自定义 overrides：调用方传 seed 则覆盖所有含 seed 的节点
     if (params.seed != null) {
@@ -40,10 +41,10 @@ function buildOverrides(extra = {}, params = {}) {
         if (patch && typeof patch === 'object' && 'seed' in patch) patch.seed = params.seed;
       }
     } else {
-      // 未传 seed：用固定默认（可复现），避免提交 -1/负值给 ComfyUI（会报错）
+      // 留空不注入（保持工作流值，F9）；仅sanitize 用户显式写的负值（ComfyUI 会报错）
       for (const patch of Object.values(overrides)) {
-        if (patch && typeof patch === 'object' && 'seed' in patch && (patch.seed == null || patch.seed < 0)) {
-          patch.seed = DEFAULT_SEED;
+        if (patch && typeof patch === 'object' && 'seed' in patch && patch.seed != null && patch.seed < 0) {
+          delete patch.seed;
         }
       }
     }
@@ -61,27 +62,25 @@ function buildOverrides(extra = {}, params = {}) {
     }
   }
 
-  // 运行时分辨率（'WxH' / 'W*H'）：更新已有 width/height 节点，否则追加到默认 EmptyLatentImage '2'
-  // 兼容两种字段名：后端 generation 用 resolution，调试面板用 size（Agnes 也用 size）
-  const res = params.resolution != null && params.resolution !== ''
-    ? params.resolution
-    : (params.size != null && params.size !== '' ? params.size : null);
-  if (res != null && res !== '') {
-    const m = /^(\d+)\s*[x*]\s*(\d+)$/.exec(String(res).trim());
-    if (m) {
-      const width = Number(m[1]);
-      const height = Number(m[2]);
-      let target = null;
-      for (const [nodeId, patch] of Object.entries(overrides)) {
-        if (patch && typeof patch === 'object' && ('width' in patch || 'height' in patch)) {
-          target = patch;
-          break;
-        }
+  // 运行时尺寸（width/height 数值对为注册表范式；存量 resolution/size 'WxH'/'W*H' 字符串兜底）：
+  // 更新已有 width/height 节点，否则追加到默认 EmptyLatentImage '2'
+  let w = params.width != null && params.width !== '' ? Number(params.width) : null;
+  let h = params.height != null && params.height !== '' ? Number(params.height) : null;
+  if ((!w || !h) && (params.resolution != null || params.size != null)) {
+    const m = /^(\d+)\s*[x*×]\s*(\d+)$/.exec(String(params.resolution || params.size || '').trim());
+    if (m) { w = w || Number(m[1]); h = h || Number(m[2]); }
+  }
+  if (w && h) {
+    let target = null;
+    for (const [nodeId, patch] of Object.entries(overrides)) {
+      if (patch && typeof patch === 'object' && ('width' in patch || 'height' in patch)) {
+        target = patch;
+        break;
       }
-      if (!target) target = overrides['2'] = overrides['2'] && typeof overrides['2'] === 'object' ? overrides['2'] : {};
-      target.width = width;
-      target.height = height;
     }
+    if (!target) target = overrides['2'] = overrides['2'] && typeof overrides['2'] === 'object' ? overrides['2'] : {};
+    target.width = w;
+    target.height = h;
   }
 
   return overrides;

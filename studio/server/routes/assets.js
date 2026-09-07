@@ -10,7 +10,8 @@ const { db } = require('../db');
 const router = Router();
 
 /**
- * 弹窗勾选「设为默认」：把所选配置设为对应能力默认；text2image 时把 resolution/steps/cfg 写回默认配置 extra_config。
+ * 弹窗勾选「设为默认」：把所选配置设为对应能力默认；text2image 时把 width/height/steps/cfg、
+ * text2voice 时把 voice 写回默认配置 extra_config。
  */
 function applySaveAsDefault({ configId, apiType, params = {} } = {}) {
   if (!configId) return;
@@ -18,19 +19,22 @@ function applySaveAsDefault({ configId, apiType, params = {} } = {}) {
     .run(apiType, configId);
   db.prepare('UPDATE api_configs SET is_default = 1, enabled = 1, updated_at = datetime(\'now\',\'localtime\') WHERE id = ?')
     .run(configId);
+  const defaults = {};
   if (apiType === 'text2image') {
-    const defaults = {};
-    if (params.resolution) defaults.resolution = String(params.resolution);
+    if (params.width != null) defaults.width = Number(params.width);
+    if (params.height != null) defaults.height = Number(params.height);
     if (params.steps != null) defaults.steps = Number(params.steps);
-    if (params.cfg != null) defaults.cfg_scale = Number(params.cfg);
-    if (Object.keys(defaults).length > 0) {
-      const cfg = db.prepare('SELECT * FROM api_configs WHERE id = ?').get(configId);
-      let extra = {};
-      try { extra = JSON.parse(cfg.extra_config || '{}'); } catch {}
-      extra = { ...extra, ...defaults };
-      db.prepare('UPDATE api_configs SET extra_config = ?, updated_at = datetime(\'now\',\'localtime\') WHERE id = ?')
-        .run(JSON.stringify(extra), configId);
-    }
+    if (params.cfg != null) defaults.cfg_scale = Number(params.cfg); // 与 buildOverrides 的 extra.cfg_scale 读取约定一致
+  } else if (apiType === 'text2voice' && params.voice) {
+    defaults.voice = String(params.voice);
+  }
+  if (Object.keys(defaults).length > 0) {
+    const cfg = db.prepare('SELECT * FROM api_configs WHERE id = ?').get(configId);
+    let extra = {};
+    try { extra = JSON.parse(cfg.extra_config || '{}'); } catch {}
+    extra = { ...extra, ...defaults };
+    db.prepare('UPDATE api_configs SET extra_config = ?, updated_at = datetime(\'now\',\'localtime\') WHERE id = ?')
+      .run(JSON.stringify(extra), configId);
   }
 }
 
@@ -138,7 +142,7 @@ router.post('/:id/generate-voice', async (req, res) => {
       promptOverride: req.body?.promptOverride,
       onProgress: push,
     });
-    if (req.body?.saveAsDefault) applySaveAsDefault({ configId: req.body.configId, apiType: 'text2voice' });
+    if (req.body?.saveAsDefault) applySaveAsDefault({ configId: req.body.configId, apiType: 'text2voice', params: { ...(req.body?.params || {}), ...(req.body?.customParams || {}) } });
     taskService.complete(task.id);
     push(100, '配音完成');
   } catch (e) {
@@ -168,9 +172,37 @@ router.post('/:id/generate-music', async (req, res) => {
       promptOverride: req.body?.promptOverride,
       onProgress: push,
     });
-    if (req.body?.saveAsDefault) applySaveAsDefault({ configId: req.body.configId, apiType: 'text2music' });
+    if (req.body?.saveAsDefault) applySaveAsDefault({ configId: req.body.configId, apiType: 'text2music', params: { ...(req.body?.params || {}), ...(req.body?.customParams || {}) } });
     taskService.complete(task.id);
     push(100, '音乐完成');
+  } catch (e) {
+    taskService.fail(task.id, { error: e.message });
+    push(0, e.message);
+  }
+});
+
+// 角色/场景资产生成视频（images2video：多张参考图 → 视频）
+router.post('/:id/generate-video', async (req, res) => {
+  const asset = assetService.getById(req.params.id);
+  if (!asset) return res.status(404).json({ error: '资产不存在' });
+
+  const task = taskService.create({ projectId: asset.project_id, taskType: 'video', targetType: 'asset', targetId: asset.id });
+  res.json({ success: true, message: '视频生成任务已开始', assetId: asset.id, taskId: task.id });
+
+  const push = (progress, message) => {
+    taskService.update(task.id, { progress, message });
+    broadcast({ type: 'asset-progress', assetId: asset.id, projectId: asset.project_id, taskId: task.id, progress, message });
+  };
+
+  try {
+    await assetService.generateVideo(asset.id, {
+      configId: req.body?.configId,
+      params: { ...(req.body?.params || {}), ...(req.body?.customParams || {}) },
+      promptOverride: req.body?.promptOverride,
+      onProgress: push,
+    });
+    taskService.complete(task.id);
+    push(100, '视频生成完成');
   } catch (e) {
     taskService.fail(task.id, { error: e.message });
     push(0, e.message);
@@ -188,7 +220,7 @@ router.post('/:id/auto-prompt', async (req, res) => {
     broadcast({ type: 'asset-progress', assetId: asset.id, projectId: asset.project_id, taskId: task.id, progress, message });
   };
   try {
-    const result = await assetService.autoPrompt(asset.id, { onProgress: push });
+    const result = await assetService.autoPrompt(asset.id, { onProgress: push, ...(req.body?.params || {}) });
     taskService.complete(task.id);
     push(100, `提示词已优化（${(result.updated || []).length} 字段）`);
   } catch (e) {
@@ -206,7 +238,7 @@ router.post('/project/:projectId/auto-prompts', async (req, res) => {
     broadcast({ type: 'asset-progress', projectId: req.params.projectId, taskId: task.id, progress, message });
   };
   try {
-    const done = await assetService.autoPromptProject(req.params.projectId, { onProgress: push });
+    const done = await assetService.autoPromptProject(req.params.projectId, { onProgress: push, ...(req.body?.params || {}) });
     taskService.complete(task.id);
     push(100, `已优化 ${done} 个资产的提示词`);
   } catch (e) {
@@ -267,7 +299,7 @@ router.post('/:id/generate-voice-samples', async (req, res) => {
       promptOverride: req.body?.promptOverride,
       onProgress: push,
     });
-    if (req.body?.saveAsDefault) applySaveAsDefault({ configId: req.body.configId, apiType: 'text2voice' });
+    if (req.body?.saveAsDefault) applySaveAsDefault({ configId: req.body.configId, apiType: 'text2voice', params: { ...(req.body?.params || {}), ...(req.body?.customParams || {}) } });
     taskService.complete(task.id);
     push(100, `语音样例生成完成（${result.okCount}/${result.total}）`);
   } catch (e) {

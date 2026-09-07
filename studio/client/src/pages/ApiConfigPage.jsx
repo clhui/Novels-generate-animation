@@ -1,7 +1,7 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import {
-  Card, Table, Button, Space, Tag, Typography, Modal, Form, Input, Select,
-  message, Popconfirm, Switch, Alert, Tooltip, Row, Col, Image, Divider, Empty, InputNumber,
+  Card, Table, Button, Space, Tag, Typography, Modal, Form, Input, Select, InputNumber, Collapse,
+  message, Popconfirm, Switch, Alert, Tooltip, Row, Col, Image, Divider, Empty, Progress,
 } from 'antd';
 import {
   PlusOutlined, DeleteOutlined, EditOutlined, ThunderboltOutlined,
@@ -12,9 +12,10 @@ import { apiConfigApi, workflowApi, presetApi, comfyuiApi, projectApi, settingsA
 import { useWebSocket } from '../hooks/useWebSocket';
 import WorkflowWizard from '../components/WorkflowWizard';
 import DebugParamForm from '../components/DebugParamForm';
-import { useParamRegistry } from '../context/ParamRegistryContext';
-import MediaAssetPicker from '../components/MediaAssetPicker';
 import MultiImageInput from '../components/MultiImageInput';
+import ResolutionHint from '../components/ResolutionHint';
+import ResolutionSelectField from '../components/ResolutionSelectField';
+import { useParamRegistry } from '../context/ParamRegistryContext';
 
 const { Text } = Typography;
 
@@ -24,10 +25,122 @@ const PROVIDERS = [
   { value: 'alibaba', label: '阿里云（通义/DashScope）' },
   { value: 'anthropic', label: 'Anthropic Claude' },
   { value: 'comfyui', label: 'ComfyUI 本地' },
+  { value: 'agnes', label: 'Agnes' },
 ];
 
+// 各供应商的默认 API Endpoint：用于 Endpoint 场占位提示 + 一键填充（留空则后端按供应商兜底默认地址）
+const PROVIDER_ENDPOINTS = {
+  openai: 'https://api.openai.com/v1',
+  deepseek: 'https://api.deepseek.com/v1',
+  anthropic: 'https://api.anthropic.com/v1',
+  alibaba: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+  agnes: 'https://apihub.agnes-ai.com/v1',
+  comfyui: 'http://127.0.0.1:8191',
+};
+
 // 支持 OpenAI 兼容 /models 模型列表的供应商（含历史中文 model_type：阿里云/通义等）
-const MODELS_PROVIDERS = ['openai', 'deepseek', 'alibaba', '阿里云', '通义', 'dashscope'];
+const MODELS_PROVIDERS = ['openai', 'deepseek', 'alibaba', '阿里云', '通义', 'dashscope', 'agnes', 'anthropic'];
+
+// 以预览文件扩展名为准判定媒体类型（兜底：上游 mediaType 曾把 .mp4 误标成 image，导致按图片渲染破图）
+const extMediaTypeOf = (url) => {
+  const ext = String(url || '').split('?')[0].match(/\.([a-z0-9]+)$/i)?.[1] || '';
+  if (/^(mp4|webm|mov|mkv|avi|m4v)$/i.test(ext)) return 'video';
+  if (/^(mp3|wav|ogg|m4a|flac|aac|aiff)$/i.test(ext)) return 'audio';
+  if (/^(png|jpe?g|webp|gif|bmp)$/i.test(ext)) return 'image';
+  return '';
+};
+const previewMediaType = (r) => extMediaTypeOf(r?.previewUrl) || r?.mediaType;
+
+// 从 /uploads/xxx 或 http(s) URL 里取文件名（用于占位符点名实际选中的资源）
+const filenameOf = (u) => String(u || '').split('?')[0].split('/').pop() || String(u);
+
+// 统计当前调试表单里已选的参考资源数（media_ref 槽位值可能是数组或单值），供「提示词插入已选资源占位符」用
+function countSelectedMedia(vals, params) {
+  let image = 0, video = 0, audio = 0;
+  for (const p of params || []) {
+    if (p.type !== 'media_ref') continue;
+    const v = vals?.[p.key];
+    const n = Array.isArray(v) ? v.length : (v ? 1 : 0);
+    const m = p.media || 'image';
+    if (m === 'video') video += n;
+    else if (m === 'audio') audio += n;
+    else image += n;
+  }
+  return { image, video, audio, total: image + video + audio };
+}
+
+// ComfyUI 工作流体检缓存（模块级，按 `workflowId:cap` 去重：同一配置反复开调试不重复拉）
+const coverageCache = new Map();
+
+// 过滤版调试参数控件：与 components/DebugParamForm.jsx 的 ParamControl 同构（Form.Item 的 value/onChange
+// 必须转发给真实控件，否则输入不落 store）。该组件文件不便改动，此处镜像实现。
+function ParamControlInline({ p, projectId, value, onChange }) {
+  if (p.type === 'textarea') return <Input.TextArea rows={3} value={value} onChange={onChange} />;
+  if (p.type === 'number') return <InputNumber min={p.min} max={p.max} step={p.step} style={{ width: '100%' }} value={value} onChange={onChange} />;
+  if (p.type === 'enum') return <Select allowClear options={(p.enum_values || []).map((v) => ({ value: v, label: v }))} value={value} onChange={onChange} />;
+  if (p.type === 'media_ref') return <MultiImageInput projectId={projectId} mediaType={p.media || 'image'} maxCount={p.maxCount || 3} value={value} onChange={onChange} />;
+  return <Input placeholder={p.placeholder} value={value} onChange={onChange} />;
+}
+
+/**
+ * 过滤版调试参数表单：与 DebugParamForm 同构，但仅渲染 visibleKeys 命中的参数
+ *（厂商 API 按 consumed_params / ComfyUI 按有注入目标(ok=true) 的参数预过滤）。
+ * visibleKeys 为 null 时等价 DebugParamForm（渲染全部 debug 参数）。
+ */
+function FilteredParamFields({ capKey, visibleKeys, projectId, projects = [], promptKey, promptInsert }) {
+  const { paramsOf } = useParamRegistry();
+  const all = paramsOf(capKey).filter((p) => (p.scope || []).includes('debug'));
+  const params = visibleKeys ? all.filter((p) => visibleKeys.has(p.key)) : all;
+  const hasMedia = params.some((p) => p.type === 'media_ref');
+  const hasReqMedia = params.some((p) => p.type === 'media_ref' && p.required);
+  const basic = params.filter((p) => p.group !== 'advanced');
+  const advanced = params.filter((p) => p.group === 'advanced');
+
+  const renderItem = (p) => {
+    // 宽度/高度合并为一个「分辨率」固定选项下拉（宽度项承载，高度项跳过）
+    if (p.key === 'height') return null;
+    if (p.key === 'width' && params.some((x) => x.key === 'height')) {
+      return (
+        <Form.Item key="resolution" label="分辨率" style={{ marginBottom: 8 }}>
+          <ResolutionSelectField />
+        </Form.Item>
+      );
+    }
+    // 提示词字段：允许尾部挂「插入已选资源占位符」按钮（无媒体时 promptInsert 为 null，不影响原 extra）
+    const extra = p.key === promptKey && promptInsert ? <>{p.vendor_note}{promptInsert}</> : (p.vendor_note || undefined);
+    return (
+      <Form.Item
+        key={p.key}
+        name={p.key}
+        label={p.label}
+        rules={p.required ? [{ required: true, message: `请填写${p.label}` }] : undefined}
+        extra={extra}
+      >
+        <ParamControlInline p={p} projectId={projectId} />
+      </Form.Item>
+    );
+  };
+
+  return (
+    <>
+      {hasMedia && (
+        <Form.Item
+          name="projectId"
+          label="项目"
+          rules={hasReqMedia ? [{ required: true, message: '请选择项目' }] : undefined}
+          extra={hasReqMedia ? '参考图片/视频/音频均从该项目资产库选择' : '从资产库选图时需要（可选）'}
+        >
+          <Select allowClear showSearch optionFilterProp="label" placeholder="选择项目…"
+            options={(projects || []).map((p) => ({ value: p.id, label: p.title }))} />
+        </Form.Item>
+      )}
+      {basic.map(renderItem)}
+      {advanced.length > 0 && (
+        <Collapse ghost size="small" items={[{ key: 'adv', label: `高级参数 (${advanced.length})`, children: <>{advanced.map(renderItem)}</> }]} />
+      )}
+    </>
+  );
+}
 
 export default function ApiConfigPage() {
   const [configs, setConfigs] = useState([]);
@@ -40,8 +153,8 @@ export default function ApiConfigPage() {
   const [workflows, setWorkflows] = useState([]);
   const [presets, setPresets] = useState([]);
   const [projects, setProjects] = useState([]);
-  // 能力清单来自参数注册表（唯一事实源）：labelOf / byKey / paramsOf / capabilities
-  const { labelOf, byKey, paramsOf, capabilities } = useParamRegistry();
+  // 能力清单来自参数注册表（唯一事实源）：labelOf / byKey / paramsOf / capabilities / registry(含 mockPrompts)
+  const { labelOf, byKey, paramsOf, capabilities, registry } = useParamRegistry();
   const capabilityOptions = capabilities.map((c) => ({ value: c.key, label: `${c.key} · ${c.label}` }));
   const [form] = Form.useForm();
   // ── 列表筛选 ──
@@ -59,6 +172,9 @@ export default function ApiConfigPage() {
   const [debugForm] = Form.useForm();
   const [debugLoading, setDebugLoading] = useState(false);
   const [debugResult, setDebugResult] = useState(null); // {success, elapsedMs, provider, mediaType, mediaUrls, previewUrl, text, logs, raw, error}
+  const [debugElapsed, setDebugElapsed] = useState(0);  // 请求进行中的秒数（计时器）
+  const [showAllParams, setShowAllParams] = useState(false); // 「显示全部参数」开关（默认关=按消费/注入目标过滤）
+  const [debugCoverage, setDebugCoverage] = useState(undefined); // ComfyUI 工作流体检：undefined=未加载/不适用, null=非 workflow_scenario(不过滤), object=体检结果
   // ── ComfyUI 运行时控制（队列/中断/显存） ──
   const [comfyQueue, setComfyQueue] = useState(null);      // {running, pending, runningCount, pendingCount}
   const [comfyCtlLoading, setComfyCtlLoading] = useState(false);
@@ -70,6 +186,8 @@ export default function ApiConfigPage() {
   const apiType = Form.useWatch('api_type', form) || '';
   // 调试表单当前选中的项目（ref2va 参考资源选择器按项目加载资产）
   const debugProjectId = Form.useWatch('projectId', debugForm) || '';
+  const debugWidth = Form.useWatch('width', debugForm);
+  const debugHeight = Form.useWatch('height', debugForm);
 
   const comfyWs = useWebSocket(['comfyui-status', 'comfyui-progress', 'comfyui-executing']);
   const comfyConnected = comfyWs.connected;
@@ -89,6 +207,20 @@ export default function ApiConfigPage() {
   useEffect(() => {
     if (lastComfyEvent?.type?.startsWith('comfyui')) loadComfyQueue();
   }, [lastComfyEvent, loadComfyQueue]);
+
+  // 当前执行节点的实时进度（comfyui-progress：{value, max, node}，value/max 是节点内步进，如 KSampler 第 17/24 步）。
+  // 取消息里最近一条 comfyui-progress；max<=1（单步/执行结束）视为无进度，不展示。
+  const lastComfyProgress = useMemo(() => {
+    for (let i = comfyWs.messages.length - 1; i >= 0; i--) {
+      if (comfyWs.messages[i]?.type === 'comfyui-progress' && comfyWs.messages[i].max > 1) {
+        return comfyWs.messages[i];
+      }
+    }
+    return null;
+  }, [comfyWs.messages]);
+  const comfyProgressPct = lastComfyProgress
+    ? Math.round((lastComfyProgress.value / lastComfyProgress.max) * 100)
+    : 0;
 
   // 加载工作流列表（供列表列 + ComfyUI 配置选择器用）
   useEffect(() => {
@@ -196,6 +328,38 @@ export default function ApiConfigPage() {
   };
 
   useEffect(() => { load(); }, []);
+
+  // 打开调试配置时拉取 ComfyUI 工作流体检（仅 comfyui 且有 workflow_source；模块级缓存按 workflowId:cap 去重）。
+  // 端点返回 supported:false（非 workflow_scenario 能力）→ null（不做参数过滤）；异常 → undefined（同上）。
+  useEffect(() => {
+    setDebugCoverage(undefined);
+    setShowAllParams(false);
+    if (!debugCfg) return;
+    if ((debugCfg.model_type || '').toLowerCase() !== 'comfyui') return;
+    let ws = '';
+    try { ws = JSON.parse(debugCfg.extra_config || '{}').workflow_source || ''; } catch {}
+    if (!ws) return;
+    const cacheKey = `${ws}:${debugCfg.api_type}`;
+    if (coverageCache.has(cacheKey)) { setDebugCoverage(coverageCache.get(cacheKey)); return; }
+    let alive = true;
+    workflowApi.workflowCoverage(ws, debugCfg.api_type)
+      .then((res) => {
+        const cov = res?.supported === false ? null : res;
+        coverageCache.set(cacheKey, cov);
+        if (alive) setDebugCoverage(cov);
+      })
+      .catch(() => { if (alive) setDebugCoverage(undefined); });
+    return () => { alive = false; };
+  }, [debugCfg]);
+
+  // 耗时计时器：请求进行中每秒刷新，结束/出错时清除（debugLoading 置 false 触发 cleanup）
+  useEffect(() => {
+    if (!debugLoading) return;
+    setDebugElapsed(0);
+    const t0 = Date.now();
+    const timer = setInterval(() => setDebugElapsed(Math.floor((Date.now() - t0) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, [debugLoading]);
 
   const openEdit = (cfg) => {
     setEditing(cfg);
@@ -365,15 +529,51 @@ export default function ApiConfigPage() {
     paramsOf(cfg.api_type)
       .filter((p) => (p.scope || []).includes('debug'))
       .forEach((p) => {
+        // F12/F9：steps/cfg/seed 不预填注册表默认（24/6.5 对 turbo 是错误基线；seed 留空=工作流值）
+        if (['steps', 'cfg', 'seed'].includes(p.key)) return;
         if (p.default !== undefined && p.default !== null && p.default !== '') defaults[p.key] = p.default;
       });
-    // 分辨率优先用配置里已保存的值（如 Agnes 的 1K），避免硬编码默认被供应商拒绝
+    // 宽高优先用配置里已保存的值（如 Agnes 的 1K），避免硬编码默认被供应商拒绝；
+    // 存量 extra_config 里的 size/resolution（'W*H' / '1K' / '720P' 档位）换算成宽高数值对
     if (cfg.api_type === 'text2image' || cfg.api_type === 'image2image') {
       try {
         const ex = JSON.parse(cfg.extra_config || '{}');
-        if (ex.size) defaults.resolution = ex.size;
-        else if (ex.resolution) defaults.resolution = ex.resolution;
+        const legacy = ex.size || ex.resolution;
+        if (legacy) {
+          const m = String(legacy).match(/^(\d+)\s*[*x×]\s*(\d+)$/i);
+          if (m) {
+            if (defaults.width == null) defaults.width = Number(m[1]);
+            if (defaults.height == null) defaults.height = Number(m[2]);
+          } else {
+            const TIER = { '1K': [1024, 1024], '2K': [2048, 2048], '4K': [4096, 4096], '480P': [832, 480], '720P': [1280, 720], '1080P': [1920, 1088] };
+            const t = TIER[String(legacy).toUpperCase()];
+            if (t) {
+              if (defaults.width == null) defaults.width = t[0];
+              if (defaults.height == null) defaults.height = t[1];
+            }
+          }
+        }
       } catch {}
+    }
+    // mock 预填：注册表示例提示词（mockPrompts，与后端 debug 空参兜底同一源）填文本类参数——
+    // 仅当当前值为空时生效（不覆盖用户输入）；extra_config 里已保存的值优先于 mock。
+    // text2text 取 user、text2voice 取 text、其余能力取 prompt（按参数表文本键判定）
+    const mockPrompts = registry?.mockPrompts || {};
+    const mock = cfg.api_type ? mockPrompts[cfg.api_type] : '';
+    if (mock) {
+      // 文本类参数预填：对象形态（如 text2song 的 {prompt, lyrics}）逐个填，字符串形态填首个文本键。
+      const fill = (key) => {
+        if (key && !defaults[key] && !debugForm.getFieldValue(key)) {
+          let saved = '';
+          try { saved = JSON.parse(cfg.extra_config || '{}')[key] || ''; } catch {}
+          defaults[key] = saved || (typeof mock === 'object' ? mock[key] : mock);
+        }
+      };
+      if (typeof mock === 'object') {
+        for (const key of Object.keys(mock)) fill(key);
+      } else {
+        fill(['prompt', 'user', 'text'].find((k) => paramsOf(cfg.api_type).some((p) => p.key === k)));
+      }
     }
     debugForm.setFieldsValue(defaults);
   };
@@ -381,7 +581,10 @@ export default function ApiConfigPage() {
   // 执行调试调用
   const runDebug = async () => {
     if (!debugCfg) return;
-    const values = debugForm.getFieldsValue();
+    // getFieldsValue(true)：取整个 store（含 Collapse 未挂载的高级参数）；
+    // 无参版只返回已挂载注册字段，曾出现用户输入丢失。
+    const values = debugForm.getFieldsValue(true);
+    const registered = debugForm.getFieldsValue();
     // 后端负责参数规范键清洗 + ref2va/image2video 槽位聚合；前端只传槽位字段（剔除 projectId 前端辅助字段）
     const { projectId, ...params } = values;
     setDebugLoading(true);
@@ -395,6 +598,7 @@ export default function ApiConfigPage() {
         secret_key: debugCfg.secret_key,
         extra_config: debugCfg.extra_config,
         params,
+        diag: { promptInStore: values.prompt ?? null, promptInRegistered: registered.prompt ?? null },
       });
       setDebugResult(res);
       if (res.success) message.success(`调试成功（${(res.elapsedMs / 1000).toFixed(1)}s）`);
@@ -407,6 +611,48 @@ export default function ApiConfigPage() {
     }
   };
 
+  // 当前调试能力的文本类参数键（prompt / user / text——决定占位符插入目标）与 debug 范围参数表
+  const debugParams = debugCfg ? paramsOf(debugCfg.api_type).filter((p) => (p.scope || []).includes('debug')) : [];
+  const debugPromptKey = debugCfg ? ['prompt', 'user', 'text'].find((k) => debugParams.some((p) => p.key === k)) : null;
+  const hasDebugMedia = debugParams.some((p) => p.type === 'media_ref');
+  // 插入一段「已附参考资源」占位符到提示词末尾，逐资源点名（槽位序号 + 文件名），
+  // 让模型知道具体挂了哪些参考资源、第几张是哪个文件；资源本体仍走 imageAssetIds 等单独注入。
+  const insertPromptPlaceholder = () => {
+    if (!debugPromptKey) return;
+    const vals = debugForm.getFieldsValue(true);
+    const segs = [];
+    for (const p of debugParams) {
+      if (p.type !== 'media_ref') continue;
+      const items = Array.isArray(vals[p.key]) ? vals[p.key].filter(Boolean) : [];
+      if (!items.length) continue;
+      const label = p.label || (p.media === 'video' ? '视频' : p.media === 'audio' ? '音频' : '图片');
+      // 单字段多张（图生图/图生视频 image_input）：追加序号标识第几张；多字段槽位 label 已带序号（输入图像2 等）
+      const names = items.map((u, i) => `${items.length > 1 ? `${label}${i + 1}` : label} ${filenameOf(u)}`).join('，');
+      segs.push(names);
+    }
+    if (!segs.length) return;
+    const snippet = `【已附参考资源：${segs.join('，')}】`;
+    const cur = String(vals[debugPromptKey] || '').trim();
+    debugForm.setFieldValue(debugPromptKey, cur ? `${cur}\n${snippet}` : snippet);
+  };
+  // 提示词下方「插入已选资源占位符」按钮：随已选媒体数实时显隐（shouldUpdate 订阅表单变化）
+  const promptInsert = hasDebugMedia && debugPromptKey ? (
+    <Form.Item noStyle shouldUpdate>
+      {() => {
+        const counts = countSelectedMedia(debugForm.getFieldsValue(true), debugParams);
+        if (!counts.total) return null;
+        return (
+          <div style={{ marginTop: 4 }}>
+            <Button size="small" type="link" style={{ padding: 0, height: 'auto' }}
+              icon={<PlusOutlined />} onClick={insertPromptPlaceholder}>
+              插入已选资源占位符（{counts.total}）
+            </Button>
+          </div>
+        );
+      }}
+    </Form.Item>
+  ) : null;
+
   const columns = [
     { title: '名称', dataIndex: 'name', render: (n, r) => (
       <Space>
@@ -416,7 +662,7 @@ export default function ApiConfigPage() {
         {r.is_default === 1 && <Tag color="purple">默认</Tag>}
       </Space>
     )},
-    { title: '能力', dataIndex: 'api_type', width: 140, render: (t) => <Tag color="blue">{CAPABILITIES[t] || t}</Tag> },
+    { title: '能力', dataIndex: 'api_type', width: 140, render: (t) => <Tag color="blue">{labelOf(t)}</Tag> },
     { title: '供应商', dataIndex: 'model_type', width: 130, render: (t) => {
       const p = PROVIDERS.find((x) => x.value === t);
       return p ? p.label : t;
@@ -429,10 +675,18 @@ export default function ApiConfigPage() {
     { title: 'Key', dataIndex: 'api_key', width: 90, render: (k) => k ? <Tag>已配置</Tag> : <Tag color="orange">未配置</Tag> },
     { title: '测试/调试', key: 'test', width: 160, render: (_, r) => {
       const result = testResults[r.id];
+      // F11：仅 ComfyUI（连通）/ text2text（探针）有真实测试项；其余能力不再给「连通」错觉
+      const testable = (r.model_type || '').toLowerCase() === 'comfyui' || r.api_type === 'text2text';
       return (
         <Space direction="vertical" size={2}>
           <Space size={4}>
-            <Button size="small" icon={<ThunderboltOutlined />} loading={testing[r.id]} onClick={() => onTest(r)}>连通</Button>
+            {testable ? (
+              <Button size="small" icon={<ThunderboltOutlined />} loading={testing[r.id]} onClick={() => onTest(r)}>连通</Button>
+            ) : (
+              <Tooltip title="该能力无连通测试项，点「调试」发起真实调用验证">
+                <Button size="small" disabled icon={<ThunderboltOutlined />}>连通</Button>
+              </Tooltip>
+            )}
             <Button size="small" type="primary" ghost icon={<ExperimentOutlined />} onClick={() => openDebug(r)}>调试</Button>
           </Space>
           {result && (
@@ -468,6 +722,23 @@ export default function ApiConfigPage() {
   });
   const hasFilter = !!(filterApiType || filterProvider || filterState || filterName);
 
+  // ── 调试参数分叉：厂商 API 按 consumed_params 过滤 / ComfyUI 按工作流体检的注入目标过滤 ──
+  const isComfyDebug = !!debugCfg && (debugCfg.model_type || '').toLowerCase() === 'comfyui';
+  const coverageMissing = debugCoverage && debugCoverage.missing?.length > 0
+    ? (debugCoverage.required || []).filter((r) => !r.ok)
+    : [];
+  let debugFilterKeys = null; // null = 不过滤（未知供应商 / 非 workflow_scenario 能力 / 默认模板工作流）
+  if (isComfyDebug) {
+    if (debugCoverage) {
+      debugFilterKeys = new Set([...(debugCoverage.required || []), ...(debugCoverage.optional || [])]
+        .filter((r) => r.ok).map((r) => r.key));
+    }
+  } else if (Array.isArray(debugCfg?.consumed_params) && debugCfg.consumed_params.length) {
+    debugFilterKeys = new Set(debugCfg.consumed_params);
+  }
+  const debugFilterActive = !!debugFilterKeys && !showAllParams;
+  const coverageBlocked = coverageMissing.length > 0;
+
   return (
     <div>
       <Alert
@@ -487,7 +758,7 @@ export default function ApiConfigPage() {
         <Space wrap style={{ marginBottom: 12 }}>
           <Select allowClear showSearch optionFilterProp="label" placeholder="能力" style={{ width: 160 }}
             value={filterApiType || undefined} onChange={setFilterApiType}
-            options={Object.entries(CAPABILITIES).map(([v, l]) => ({ value: v, label: `${v} · ${l}` }))} />
+            options={capabilityOptions} />
           <Select allowClear showSearch optionFilterProp="label" placeholder="供应商" style={{ width: 150 }}
             value={filterProvider || undefined} onChange={setFilterProvider} options={providerOptions} />
           <Select allowClear placeholder="状态" style={{ width: 110 }}
@@ -506,17 +777,21 @@ export default function ApiConfigPage() {
             <Input placeholder="例如：阿里通义千问" />
           </Form.Item>
           <Form.Item name="api_type" label="AI 能力" rules={[{ required: true }]}>
-            <Select options={Object.entries(CAPABILITIES).map(([v, l]) => ({ value: v, label: `${v} · ${l}` }))} />
+            <Select options={capabilityOptions} />
           </Form.Item>
           <Form.Item name="model_type" label="供应商">
             <Select options={PROVIDERS} allowClear placeholder="选择供应商" />
           </Form.Item>
           <Form.Item name="endpoint" label="API Endpoint" tooltip="留空则使用供应商默认地址">
             <Input
-              placeholder="https://api.xxx.com/v1"
+              placeholder={PROVIDER_ENDPOINTS[modelType] || 'https://api.xxx.com/v1'}
               suffix={modelType === 'comfyui' ? (
                 <Tooltip title="填入全局 ComfyUI 地址（comfyui_endpoint 设置）">
                   <Button type="text" size="small" style={{ fontSize: 12, color: '#722ed1', padding: 0 }} onClick={fillComfyEndpoint}>填充</Button>
+                </Tooltip>
+              ) : PROVIDER_ENDPOINTS[modelType] ? (
+                <Tooltip title={`填入默认地址 ${PROVIDER_ENDPOINTS[modelType]}`}>
+                  <Button type="text" size="small" style={{ fontSize: 12, color: '#722ed1', padding: 0 }} onClick={() => form.setFieldValue('endpoint', PROVIDER_ENDPOINTS[modelType])}>填充默认</Button>
                 </Tooltip>
               ) : undefined}
             />
@@ -630,7 +905,7 @@ export default function ApiConfigPage() {
               style={{ marginBottom: 12 }}
               message={
                 <Space wrap>
-                  <Tag>{CAPABILITIES[debugCfg.api_type] || debugCfg.api_type}</Tag>
+                  <Tag>{labelOf(debugCfg.api_type)}</Tag>
                   <Tag color="blue">{debugCfg.model_type}</Tag>
                   <Text type="secondary" style={{ fontSize: 12 }}>{debugCfg.endpoint}</Text>
                   {debugCfg.api_key ? <Tag color="green">已配置 Key</Tag> : <Tag color="orange">未配置 Key</Tag>}
@@ -695,6 +970,18 @@ export default function ApiConfigPage() {
                     }}>释放显存</Button>
                   <Button size="small" icon={<ReloadOutlined />} onClick={loadComfyQueue}>刷新队列</Button>
                 </Space>
+                {/* 当前执行节点实时进度：value/max 步进（如 KSampler 17/24），max<=1 视为无进度不展示 */}
+                {lastComfyProgress && (
+                  <div style={{ marginTop: 10, maxWidth: 520 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
+                      <Text type="secondary" style={{ fontSize: 12 }}>{lastComfyProgress.node || 'ComfyUI 生成中'}</Text>
+                      <Text type="secondary" style={{ fontSize: 12 }}>
+                        {comfyProgressPct}% ({lastComfyProgress.value}/{lastComfyProgress.max})
+                      </Text>
+                    </div>
+                    <Progress percent={comfyProgressPct} size="small" status="active" showInfo={false} />
+                  </div>
+                )}
               </Card>
             )}
 
@@ -702,196 +989,83 @@ export default function ApiConfigPage() {
               {/* 左：输入参数 */}
               <Col span={11}>
                 <Card size="small" title="调用参数" style={{ boxShadow: 'none' }}>
+                  {/* 工作流体检：缺必填注入目标 → 红色阻断；常驻折叠面板列出每项注入目标 */}
+                  {isComfyDebug && debugCoverage && (
+                    <>
+                      {coverageBlocked && (
+                        <Alert
+                          type="error"
+                          showIcon
+                          style={{ marginBottom: 12 }}
+                          message="工作流缺少必填参数的注入目标"
+                          description={`以下参数在工作流中找不到注入目标，建议换工作流或补全映射：${coverageMissing.map((r) => `${r.label}（${r.key}）`).join('、')}`}
+                        />
+                      )}
+                      <Collapse
+                        ghost
+                        size="small"
+                        style={{ marginBottom: 12 }}
+                        items={[{
+                          key: 'inject',
+                          label: <Text style={{ fontSize: 12 }}>注入映射（必填 {debugCoverage.required?.length || 0} · 选填 {debugCoverage.optional?.length || 0}）</Text>,
+                          children: (
+                            <div style={{ fontSize: 12, maxHeight: 200, overflow: 'auto' }}>
+                              {[...(debugCoverage.required || []), ...(debugCoverage.optional || [])].map((r) => (
+                                <div key={r.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '2px 0', color: r.ok ? 'rgba(0,0,0,0.85)' : '#ff4d4f' }}>
+                                  <span>{r.label}</span>
+                                  <span>{r.ok ? `→ ${r.target}` : '✗ 无注入目标'}</span>
+                                </div>
+                              ))}
+                            </div>
+                          ),
+                        }]}
+                      />
+                    </>
+                  )}
+                  <ResolutionHint style={debugCfg.resolution_style} width={debugWidth} height={debugHeight} />
+                  {/* 「显示全部参数」开关：默认关 = 只显示会被消费/可注入的参数；无过滤依据时隐藏 */}
+                  {debugFilterKeys && (
+                    <div style={{ marginBottom: 8 }}>
+                      <Space size={6} wrap>
+                        <Switch size="small" checked={showAllParams} onChange={setShowAllParams} />
+                        <Text type="secondary" style={{ fontSize: 12 }}>
+                          {showAllParams
+                            ? '显示全部参数'
+                            : isComfyDebug
+                              ? `已按注入目标过滤（${debugFilterKeys.size} 项可注入）`
+                              : `已按该配置消费参数过滤（${debugFilterKeys.size} 项）`}
+                        </Text>
+                      </Space>
+                    </div>
+                  )}
                   <Form form={debugForm} layout="vertical" size="small">
-                    {debugCfg.api_type === 'text2text' && (
-                      <>
-                        <Form.Item name="system" label="System">
-                          <Input.TextArea rows={2} />
-                        </Form.Item>
-                        <Form.Item name="user" label="User" rules={[{ required: true, message: '请输入内容' }]}>
-                          <Input.TextArea rows={3} />
-                        </Form.Item>
-                        <Form.Item name="temperature" label="Temperature">
-                          <Input type="number" step="0.1" min="0" max="2" />
-                        </Form.Item>
-                        <Form.Item name="projectId" label="项目（从资产库选图时需要，可选）">
-                          <Select
-                            allowClear
-                            placeholder="选择项目…"
-                            showSearch
-                            optionFilterProp="label"
-                            options={(projects || []).map((p) => ({ value: p.id, label: p.title }))}
-                          />
-                        </Form.Item>
-                        <Form.Item name="images" label="参考图片（可上传 / 填 URL / 选资产库）"
-                          extra="支持视觉模型（DeepSeek deepseek-v4-flash-vision-exp / 阿里 qwen3-vl-flash 等）">
-                          <MultiImageInput projectId={debugProjectId} maxCount={3} />
-                        </Form.Item>
-                      </>
-                    )}
-                    {(debugCfg.api_type === 'text2image' || debugCfg.api_type === 'image2image') && (
-                      <>
-                        <Form.Item name="prompt" label="Prompt（提示词）" rules={[{ required: true, message: '请输入提示词' }]}>
-                          <Input.TextArea rows={3} placeholder="英文效果最佳，例如：a cat, photorealistic, 8k" />
-                        </Form.Item>
-                        {debugCfg.api_type === 'text2image' && (
-                          <Form.Item name="negativePrompt" label="Negative Prompt（可选）">
-                            <Input.TextArea rows={2} placeholder="不希望出现的内容，如 blurry, low quality" />
-                          </Form.Item>
-                        )}
-                        <Form.Item name="size" label="分辨率">
-                          <Select options={[
-                            { value: '1024*1024', label: '1024×1024（方形）' },
-                            { value: '1K', label: '1K' },
-                            { value: '2K', label: '2K' },
-                            { value: '512*512', label: '512×512' },
-                          ]} />
-                        </Form.Item>
-                        <Form.Item name="megapixels" label="Megapixels（可选，0.1~2.0，1.0 = 100万像素）" tooltip="工作流 megapixels 字段（ImageScaleToTotalPixels / ResolutionSelector），留空用默认">
-                          <InputNumber min={0.1} max={2.0} step={0.1} precision={2} style={{ width: '100%' }} placeholder="0.1 - 2.0" />
-                        </Form.Item>
-                        <Form.Item name="seed" label="Seed（可选，留空随机）">
-                          <Input type="number" placeholder="固定 seed 可复现" />
-                        </Form.Item>
-                        {debugCfg.api_type === 'image2image' && (
-                          <Form.Item
-                            name="refImages"
-                            label="参考图（可上传 / 填 URL / 选资产库）"
-                            rules={[{ required: true, message: '请至少提供一张参考图' }]}
-                          >
-                            <MultiImageInput projectId={debugProjectId} mediaType="image" maxCount={3} />
-                          </Form.Item>
-                        )}
-                      </>
-                    )}
-                    {(debugCfg.api_type === 'text2video' || debugCfg.api_type === 'image2video') && (
-                      <>
-                        <Form.Item name="prompt" label="Prompt（视频描述）" rules={[{ required: true, message: '请输入视频描述' }]}>
-                          <Input.TextArea rows={3} placeholder="描述画面运动与镜头，如：海浪缓缓拍向沙滩，电影级运镜" />
-                        </Form.Item>
-                        <Form.Item name="duration" label="时长（秒）">
-                          <Input type="number" min="4" max="12" />
-                        </Form.Item>
-                        <Form.Item name="resolution" label="分辨率">
-                          <Select options={[
-                            { value: '720P', label: '720P' },
-                            { value: '1280*720', label: '1280×720' },
-                            { value: '1080P', label: '1080P' },
-                          ]} />
-                        </Form.Item>
-                        <Form.Item name="megapixels" label="Megapixels（可选，0.1~2.0，1.0 = 100万像素）" tooltip="H3 视频工作流的 megapixels（ResolutionSelector），留空用工作流默认">
-                          <InputNumber min={0.1} max={2.0} step={0.1} precision={2} style={{ width: '100%' }} placeholder="0.1 - 2.0" />
-                        </Form.Item>
-                        {debugCfg.api_type === 'image2video' && (
-                          <Form.Item
-                            name="refImages"
-                            label="参考图（可上传 / 填 URL / 选资产库）"
-                            rules={[{ required: true, message: '请至少提供一张参考图' }]}
-                          >
-                            <MultiImageInput projectId={debugProjectId} mediaType="image" maxCount={3} />
-                          </Form.Item>
-                        )}
-                      </>
-                    )}
-                    {debugCfg.api_type === 'text2voice' && (
-                      <>
-                        <Form.Item name="text" label="配音文本" rules={[{ required: true, message: '请输入配音文本' }]}>
-                          <Input.TextArea rows={3} />
-                        </Form.Item>
-                        <Form.Item name="voice" label="音色（可选）">
-                          <Input placeholder="如 Cherry, alloy，留空用配置默认" />
-                        </Form.Item>
-                      </>
-                    )}
-                    {debugCfg.api_type === 'text2music' && (
-                      <>
-                        <Form.Item name="prompt" label="音乐描述" rules={[{ required: true, message: '请输入音乐描述' }]}>
-                          <Input.TextArea rows={3} placeholder="描述风格/情绪/配器，如：upbeat lo-fi hip hop, soft piano, 90 bpm" />
-                        </Form.Item>
-                        <Form.Item name="duration" label="时长（秒）" extra="AceStep 音乐工作流支持 5~90 秒">
-                          <Input type="number" min={5} max={90} />
-                        </Form.Item>
-                        <Form.Item name="seed" label="Seed（可选，留空随机）">
-                          <Input type="number" placeholder="固定 seed 可复现" />
-                        </Form.Item>
-                      </>
-                    )}
-                    {debugCfg.api_type === 'ref2va' && (
-                      <>
-                        <Form.Item name="projectId" label="项目" rules={[{ required: true, message: '请选择项目' }]}
-                          extra="参考图片/视频/音频均从该项目资产库选择">
-                          <Select
-                            placeholder="选择项目…"
-                            showSearch
-                            optionFilterProp="label"
-                            options={(projects || []).map((p) => ({ value: p.id, label: p.title }))}
-                          />
-                        </Form.Item>
-                        <Form.Item name="prompt" label="正向提示词" rules={[{ required: true, message: '请输入正向提示词' }]}>
-                          <Input.TextArea rows={3} placeholder="描述画面运动与镜头，如：角色在花田中奔跑，电影级运镜" />
-                        </Form.Item>
-                        <Form.Item name="negativePrompt" label="反向提示词（可选）">
-                          <Input.TextArea rows={2} placeholder="不希望出现的内容，如 blurry, low quality" />
-                        </Form.Item>
-                        <Form.Item name="resolution" label="分辨率" rules={[{ required: true, message: '请选择分辨率' }]}>
-                          <Select options={[
-                            { value: '720P', label: '720P' },
-                            { value: '1280*720', label: '1280×720' },
-                            { value: '1080P', label: '1080P' },
-                          ]} />
-                        </Form.Item>
-                        <Form.Item name="duration" label="时长（秒，可选）">
-                          <Input type="number" min={2} max={15} placeholder="如 5" />
-                        </Form.Item>
-                        <Form.Item name="steps" label="采样步数（可选）">
-                          <Input type="number" min={1} max={60} placeholder="如 20" />
-                        </Form.Item>
-                        <Form.Item name="megapixels" label="Megapixels（可选，0.1~2.0，1.0 = 100万像素）" tooltip="H3 ResolutionSelector 的 megapixels，留空用工作流默认">
-                          <InputNumber min={0.1} max={2.0} step={0.1} precision={2} style={{ width: '100%' }} placeholder="0.1 - 2.0" />
-                        </Form.Item>
-                        <Form.Item name="image_input" label="输入图像 1（必填）" rules={[{ required: true, message: '请至少提供一张输入图像' }]}>
-                          <MultiImageInput projectId={debugProjectId} mediaType="image" maxCount={3} />
-                        </Form.Item>
-                        <Form.Item name="image_input_2" label="输入图像 2（可选）">
-                          <MultiImageInput projectId={debugProjectId} mediaType="image" maxCount={3} />
-                        </Form.Item>
-                        <Form.Item name="image_input_3" label="输入图像 3（可选）">
-                          <MultiImageInput projectId={debugProjectId} mediaType="image" maxCount={3} />
-                        </Form.Item>
-                        <Form.Item name="reference_video" label="参考视频 1（可选）">
-                          <MultiImageInput projectId={debugProjectId} mediaType="video" maxCount={3} />
-                        </Form.Item>
-                        <Form.Item name="reference_video_2" label="参考视频 2（可选）">
-                          <MultiImageInput projectId={debugProjectId} mediaType="video" maxCount={3} />
-                        </Form.Item>
-                        <Form.Item name="reference_video_3" label="参考视频 3（可选）">
-                          <MultiImageInput projectId={debugProjectId} mediaType="video" maxCount={3} />
-                        </Form.Item>
-                        <Form.Item name="audio" label="音频 1（可选）">
-                          <MultiImageInput projectId={debugProjectId} mediaType="audio" maxCount={3} />
-                        </Form.Item>
-                        <Form.Item name="audio_2" label="音频 2（可选）">
-                          <MultiImageInput projectId={debugProjectId} mediaType="audio" maxCount={3} />
-                        </Form.Item>
-                        <Form.Item name="audio_3" label="音频 3（可选）">
-                          <MultiImageInput projectId={debugProjectId} mediaType="audio" maxCount={3} />
-                        </Form.Item>
-                      </>
-                    )}
-                    {!['text2text', 'text2image', 'image2image', 'text2video', 'image2video', 'text2voice', 'text2music', 'ref2va'].includes(debugCfg.api_type) && (
+                    {byKey(debugCfg.api_type)?.debuggable ? (
+                      debugFilterActive ? (
+                        <FilteredParamFields capKey={debugCfg.api_type} visibleKeys={debugFilterKeys} projectId={debugProjectId} projects={projects} promptKey={debugPromptKey} promptInsert={promptInsert} />
+                      ) : (
+                        <DebugParamForm capKey={debugCfg.api_type} projectId={debugProjectId} projects={projects} promptKey={debugPromptKey} promptInsert={promptInsert} />
+                      )
+                    ) : (
                       <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="该能力暂不支持调试" />
                     )}
                   </Form>
-                  <Button
-                    type="primary"
-                    block
-                    icon={<ExperimentOutlined />}
-                    loading={debugLoading}
-                    onClick={runDebug}
-                    disabled={!['text2text', 'text2image', 'image2image', 'text2video', 'image2video', 'text2voice', 'text2music', 'ref2va'].includes(debugCfg.api_type)}
-                  >
-                    {debugLoading ? '调用中…（视频约 5-10 分钟，图片约 1 分钟，请耐心等待）' : '调用调试'}
-                  </Button>
+                  <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
+                    <Button
+                      type="primary"
+                      icon={<ExperimentOutlined />}
+                      loading={debugLoading}
+                      onClick={runDebug}
+                      disabled={!byKey(debugCfg.api_type)?.debuggable || coverageBlocked}
+                      style={{ flex: 1 }}
+                    >
+                      {debugLoading
+                        ? '调用中…（视频约 5-10 分钟，图片约 1 分钟，请耐心等待）'
+                        : coverageBlocked ? '缺少注入目标，无法调用' : '调用调试'}
+                    </Button>
+                    {debugLoading && (
+                      <Tag icon={<FieldTimeOutlined />} color="processing" style={{ margin: 0 }}>已耗时 {debugElapsed}s</Tag>
+                    )}
+                  </div>
                 </Card>
               </Col>
 
@@ -908,18 +1082,18 @@ export default function ApiConfigPage() {
                         <Tag color="green">成功</Tag>
                         {debugResult.provider && <Tag color="blue">{debugResult.provider}</Tag>}
                         <Tag icon={<FieldTimeOutlined />}>{(debugResult.elapsedMs / 1000).toFixed(1)}s</Tag>
-                        <Tag>{debugResult.mediaType}</Tag>
+                        <Tag>{previewMediaType(debugResult) || debugResult.mediaType}</Tag>
                       </Space>
-                      {debugResult.mediaType === 'image' && debugResult.previewUrl && (
+                      {previewMediaType(debugResult) === 'image' && debugResult.previewUrl && (
                         <Image src={debugResult.previewUrl} width={200} style={{ borderRadius: 8 }} />
                       )}
-                      {debugResult.mediaType === 'video' && debugResult.previewUrl && (
+                      {previewMediaType(debugResult) === 'video' && debugResult.previewUrl && (
                         <video src={debugResult.previewUrl} controls style={{ maxWidth: '100%', maxHeight: 200, borderRadius: 8 }} />
                       )}
-                      {debugResult.mediaType === 'audio' && debugResult.previewUrl && (
+                      {previewMediaType(debugResult) === 'audio' && debugResult.previewUrl && (
                         <audio src={debugResult.previewUrl} controls style={{ width: '100%', marginBottom: 8 }} />
                       )}
-                      {debugResult.mediaType === 'text' && debugResult.text && (
+                      {previewMediaType(debugResult) === 'text' && debugResult.text && (
                         <div style={{ background: '#f5f5f5', padding: 12, borderRadius: 8, fontSize: 13 }}>
                           <Text>{debugResult.text}</Text>
                         </div>
@@ -932,6 +1106,14 @@ export default function ApiConfigPage() {
                         </div>
                       )}
                     </div>
+                  )}
+                  {debugResult && debugResult.ignored?.length > 0 && (
+                    <Alert type="warning" showIcon style={{ marginTop: 12 }} message="部分参数未被该供应商消费"
+                      description={debugResult.ignored.map((x) => `${x.key}（${x.reason === 'vendor_ignore' ? '供应商不支持' : '未消费'}）`).join('、')} />
+                  )}
+                  {debugResult && debugResult.mappingApplied?.length > 0 && (
+                    <Alert type="success" showIcon style={{ marginTop: 12 }} message={`node_mapping 精确注入 ${debugResult.mappingApplied.length} 项`}
+                      description={debugResult.mappingApplied.map((a) => `${a.param} → #${a.nodeId}.${a.fieldName}`).join('、')} />
                   )}
                   {debugResult && (debugResult.logs?.length > 0 || debugResult.raw?.length > 0) && (
                     <>

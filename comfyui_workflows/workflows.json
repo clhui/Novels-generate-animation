@@ -36,6 +36,40 @@
     "updatedAt": "2025-01-01T00:00:00.000Z"
   },
   {
+    "id": "rtx3060_12g_text2image_optimized",
+    "name": "RTX 3060 12G 显存优化文生图",
+    "category": "text2image",
+    "description": "针对 RTX 3060 12GB + 48GB 内存的 SDXL 文生图工作流，包含 Deep Shrink、HyperTile、ToMeSD、分块 VAE 解码等显存优化与加速节点。",
+    "filename": "rtx3060_12g_text2image_optimized.json",
+    "createdAt": "2026-08-15T00:00:00.000Z",
+    "updatedAt": "2026-08-15T00:00:00.000Z",
+    "tags": [
+      "rtx3060",
+      "12g",
+      "vram-optimized",
+      "sdxl",
+      "acceleration"
+    ],
+    "requirements": [
+      "较新的 ComfyUI 内置节点",
+      "SDXL 模型"
+    ],
+    "supportedNodeIds": [
+      "3",
+      "5",
+      "6",
+      "7",
+      "9"
+    ],
+    "nodeDescriptions": {
+      "3": "正向提示词",
+      "5": "显存优化 - Deep Shrink 降低 UNet 峰值显存",
+      "6": "显存/加速 - HyperTile 分块注意力",
+      "7": "加速 - ToMeSD Token 合并",
+      "9": "显存优化 - 分块 VAE 解码"
+    }
+  },
+  {
     "id": "voice_generation_default",
     "name": "通用 TTS 语音生成",
     "category": "text2voice",
@@ -79,9 +113,17 @@
     "filename": "text2image_lora.json",
     "createdAt": "2025-10-26T00:00:00.000Z",
     "updatedAt": "2025-10-26T00:00:00.000Z",
-    "tags": ["lora", "advanced", "fine-tuning"],
-    "requirements": ["LoRA模型文件"],
-    "supportedNodeIds": ["8"],
+    "tags": [
+      "lora",
+      "advanced",
+      "fine-tuning"
+    ],
+    "requirements": [
+      "LoRA模型文件"
+    ],
+    "supportedNodeIds": [
+      "8"
+    ],
     "nodeDescriptions": {
       "8": "LoRA加载器 - 加载并应用LoRA模型"
     }
@@ -94,9 +136,20 @@
     "filename": "text2image_controlnet.json",
     "createdAt": "2025-10-26T00:00:00.000Z",
     "updatedAt": "2025-10-26T00:00:00.000Z",
-    "tags": ["controlnet", "advanced", "conditional-generation"],
-    "requirements": ["ControlNet模型", "参考图像"],
-    "supportedNodeIds": ["8", "9", "11"],
+    "tags": [
+      "controlnet",
+      "advanced",
+      "conditional-generation"
+    ],
+    "requirements": [
+      "ControlNet模型",
+      "参考图像"
+    ],
+    "supportedNodeIds": [
+      "8",
+      "9",
+      "11"
+    ],
     "nodeDescriptions": {
       "8": "ControlNet加载器 - 加载ControlNet模型",
       "9": "ControlNet应用 - 应用条件约束",
@@ -111,9 +164,20 @@
     "filename": "text2video.json",
     "createdAt": "2025-12-07T00:00:00.000Z",
     "updatedAt": "2025-12-07T00:00:00.000Z",
-    "tags": ["video-generation", "svd", "text-to-video"],
-    "requirements": ["SVD_xt.safetensors 模型", "VHS 视频处理扩展"],
-    "supportedNodeIds": ["2", "5", "7"],
+    "tags": [
+      "video-generation",
+      "svd",
+      "text-to-video"
+    ],
+    "requirements": [
+      "SVD_xt.safetensors 模型",
+      "VHS 视频处理扩展"
+    ],
+    "supportedNodeIds": [
+      "2",
+      "5",
+      "7"
+    ],
     "nodeDescriptions": {
       "2": "正向提示词 - 描述要生成的视频内容",
       "5": "KSampler 采样 - 控制生成参数（步数、CFG、采样器等）",
@@ -128,9 +192,22 @@
     "filename": "image2video.json",
     "createdAt": "2025-12-07T00:00:00.000Z",
     "updatedAt": "2025-12-07T00:00:00.000Z",
-    "tags": ["video-generation", "svd", "image-to-video"],
-    "requirements": ["SVD_xt.safetensors 模型", "VHS 视频处理扩展", "参考图像"],
-    "supportedNodeIds": ["2", "4", "7", "9"],
+    "tags": [
+      "video-generation",
+      "svd",
+      "image-to-video"
+    ],
+    "requirements": [
+      "SVD_xt.safetensors 模型",
+      "VHS 视频处理扩展",
+      "参考图像"
+    ],
+    "supportedNodeIds": [
+      "2",
+      "4",
+      "7",
+      "9"
+    ],
     "nodeDescriptions": {
       "2": "运动提示词 - 描述要添加的动作（可选）",
       "4": "参考图像 - 加载要转换的静态图像",
@@ -146,14 +223,45 @@
     "filename": "lip2video.json",
     "createdAt": "2025-12-21T00:00:00.000Z",
     "updatedAt": "2025-12-21T00:00:00.000Z",
-    "tags": ["lip-sync", "audio-driven", "video-generation"],
-    "requirements": ["对口型模型", "人物图像", "音频文件"],
-    "supportedNodeIds": ["2", "4", "6", "8"],
+    "tags": [
+      "lip-sync",
+      "audio-driven",
+      "video-generation"
+    ],
+    "requirements": [
+      "对口型模型",
+      "人物图像",
+      "音频文件"
+    ],
+    "supportedNodeIds": [
+      "2",
+      "4",
+      "6",
+      "8"
+    ],
     "nodeDescriptions": {
       "2": "提示词 - 描述视频风格和效果",
       "4": "人物图像 - 加载人物照片",
       "6": "音频输入 - 加载语音文件",
       "8": "对口型生成 - 合成嘴型同步视频"
     }
+  },
+  {
+    "id": "voiceclone_indextts25",
+    "name": "IndexTTS2.5 声音克隆（参考语音生语音）",
+    "category": "voiceClone",
+    "description": "IndexTTS 2.5 声音克隆：参考音频 + 台词文本 → 克隆音色的台词语音（中英混/多语言，语速可调）",
+    "filename": "indextts25_voiceclone.json",
+    "createdAt": "2026-09-08T00:00:00.000Z",
+    "updatedAt": "2026-09-08T00:00:00.000Z"
+  },
+  {
+    "id": "text2song_acestep",
+    "name": "ACE-Step 歌曲生成（风格+歌词）",
+    "category": "text2song",
+    "description": "ACE-Step v1：风格标签(tags) + 歌词(lyrics) → 带人声歌曲；时长/步数/CFG/种子可调",
+    "filename": "text2song_acestep.json",
+    "createdAt": "2026-09-08T00:00:00.000Z",
+    "updatedAt": "2026-09-08T00:00:00.000Z"
   }
 ]

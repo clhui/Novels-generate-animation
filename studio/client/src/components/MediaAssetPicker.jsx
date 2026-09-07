@@ -45,14 +45,14 @@ export default function MediaAssetPicker({ projectId, mediaType = 'image', value
   useEffect(() => { load(); }, [load]);
 
   const options = assets.map((a) => ({
-    value: a.id,
+    value: a[valKey],
     label: (
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, maxWidth: 360 }}>
         {mediaType === 'image' ? (
           <img
             src={a.thumb_path || a.file_path}
             alt={a.name}
-            style={{ width: 32, height: 32, objectFit: 'cover', borderRadius: 4, background: '#f5f5f5' }}
+            style={{ width: 48, height: 48, objectFit: 'cover', borderRadius: 4, background: '#f5f5f5', flexShrink: 0 }}
             onError={(e) => { e.target.style.visibility = 'hidden'; }}
           />
         ) : (
@@ -75,9 +75,10 @@ export default function MediaAssetPicker({ projectId, mediaType = 'image', value
       onChange={onChange}
       options={options}
       maxCount={maxCount}
-      style={{ width: '100%' }}
+      style={{ width: '100%', minWidth: 220 }}
+      popupMatchSelectWidth={false}
       notFoundContent={loading ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="加载中" /> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`暂无可用${MEDIA_TYPE_LABEL[mediaType]}资产`} />}
-      dropdownRender={(menu) => <div style={{ maxWidth: 380 }}>{menu}</div>}
+      dropdownRender={(menu) => <div style={{ minWidth: 360, maxWidth: 420 }}>{menu}</div>}
     />
   );
 }

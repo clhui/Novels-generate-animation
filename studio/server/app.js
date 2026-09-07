@@ -25,6 +25,16 @@ app.use((req, res, next) => {
   next();
 });
 
+// 请求日志：每个 API 请求落一行（方法 路径 状态 耗时），排障「前端请求到底发没发」用
+app.use((req, res, next) => {
+  if (!req.path.startsWith('/api')) return next();
+  const t0 = Date.now();
+  res.on('finish', () => {
+    console.log(`[HTTP] ${req.method} ${req.originalUrl} -> ${res.statusCode} (${Date.now() - t0}ms)`);
+  });
+  next();
+});
+
 // 静态资源
 app.use('/downloads', express.static(config.downloadDir));
 app.use('/uploads', express.static(config.uploadDir));

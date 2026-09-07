@@ -1,0 +1,160 @@
+{
+  "comment": "RTX 3060 12GB + 48GB RAM optimized SDXL text2image workflow. VRAM: PatchModelAddDownscale, HyperTile, VAEDecodeTiled. Speed: TomePatchModel, dpmpp_2m + karras.",
+  "1": {
+    "inputs": {
+      "ckpt_name": "sd_xl_base_1.0.safetensors"
+    },
+    "class_type": "CheckpointLoaderSimple",
+    "_meta": {
+      "title": "Load Checkpoint - SDXL"
+    }
+  },
+  "2": {
+    "inputs": {
+      "width": 1024,
+      "height": 1024,
+      "batch_size": 1
+    },
+    "class_type": "EmptyLatentImage",
+    "_meta": {
+      "title": "Empty Latent Image - 1024x1024"
+    }
+  },
+  "3": {
+    "inputs": {
+      "text": "[TEXT_PROMPT]",
+      "clip": [
+        "1",
+        1
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "Positive Prompt"
+    }
+  },
+  "4": {
+    "inputs": {
+      "text": "worst quality, low quality, blurry, watermark, text, deformed, extra limbs",
+      "clip": [
+        "1",
+        1
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "Negative Prompt"
+    }
+  },
+  "5": {
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "block_number": 3,
+      "downscale_factor": 2.0,
+      "start_percent": 0.0,
+      "end_percent": 0.35,
+      "downscale_after_skip": true,
+      "downscale_method": "bicubic",
+      "upscale_method": "bicubic"
+    },
+    "class_type": "PatchModelAddDownscale",
+    "_meta": {
+      "title": "VRAM: Deep Shrink"
+    }
+  },
+  "6": {
+    "inputs": {
+      "model": [
+        "5",
+        0
+      ],
+      "tile_size": 256,
+      "swap_size": 2,
+      "max_depth": 0,
+      "scale_depth": false
+    },
+    "class_type": "HyperTile",
+    "_meta": {
+      "title": "VRAM/Speed: HyperTile"
+    }
+  },
+  "7": {
+    "inputs": {
+      "model": [
+        "6",
+        0
+      ],
+      "ratio": 0.25
+    },
+    "class_type": "TomePatchModel",
+    "_meta": {
+      "title": "Speed: ToMeSD"
+    }
+  },
+  "8": {
+    "inputs": {
+      "seed": 0,
+      "steps": 24,
+      "cfg": 6.5,
+      "sampler_name": "dpmpp_2m",
+      "scheduler": "karras",
+      "denoise": 1,
+      "model": [
+        "7",
+        0
+      ],
+      "positive": [
+        "3",
+        0
+      ],
+      "negative": [
+        "4",
+        0
+      ],
+      "latent_image": [
+        "2",
+        0
+      ]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "Fast Sampler"
+    }
+  },
+  "9": {
+    "inputs": {
+      "samples": [
+        "8",
+        0
+      ],
+      "vae": [
+        "1",
+        2
+      ],
+      "tile_size": 512,
+      "overlap": 64,
+      "temporal_size": 64,
+      "temporal_overlap": 8
+    },
+    "class_type": "VAEDecodeTiled",
+    "_meta": {
+      "title": "VRAM: Tiled VAE Decode"
+    }
+  },
+  "10": {
+    "inputs": {
+      "filename_prefix": "rtx3060_12g",
+      "images": [
+        "9",
+        0
+      ]
+    },
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "Save Image"
+    }
+  }
+}

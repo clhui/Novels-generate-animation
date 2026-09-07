@@ -13,26 +13,10 @@ import { workflowApi, presetApi, settingsApi, scenarioRulesApi, apiConfigApi } f
 import WorkflowWizard from '../components/WorkflowWizard';
 import WorkflowConfigWizard from '../components/WorkflowConfigWizard';
 import { SCENARIO_OPTIONS } from '../constants/scenarios';
+import { useParamRegistry } from '../context/ParamRegistryContext';
 
-// 交互式参数映射：常用逻辑参数（含 ref2va 媒体槽位）
-const LOGICAL_PARAMS = [
-  { key: 'prompt', label: '正向提示词', hint: 'CLIPTextEncode' },
-  { key: 'negativePrompt', label: '反向提示词', hint: 'CLIPTextEncode' },
-  { key: 'steps', label: '采样步数', hint: 'KSampler' },
-  { key: 'cfg', label: 'CFG', hint: 'KSampler' },
-  { key: 'seed', label: '种子', hint: 'KSampler' },
-  { key: 'duration', label: '时长(秒)', hint: '时长/length' },
-  { key: 'resolution', label: '分辨率', hint: 'latent/width/height' },
-  { key: 'image_input', label: '输入图像 1', media: 'image' },
-  { key: 'image_input_2', label: '输入图像 2', media: 'image' },
-  { key: 'image_input_3', label: '输入图像 3', media: 'image' },
-  { key: 'reference_video', label: '参考视频 1', media: 'video' },
-  { key: 'reference_video_2', label: '参考视频 2', media: 'video' },
-  { key: 'reference_video_3', label: '参考视频 3', media: 'video' },
-  { key: 'audio', label: '音频 1', media: 'audio' },
-  { key: 'audio_2', label: '音频 2', media: 'audio' },
-  { key: 'audio_3', label: '音频 3', media: 'audio' },
-];
+// 交互式参数映射可注入的标量参数（媒体槽位由注册表 media_ref 参数派生）
+const INJECTABLE_SCALAR_KEYS = ['prompt', 'negative_prompt', 'width', 'height', 'steps', 'cfg', 'seed', 'duration'];
 
 /** 解析工作流 JSON（兼容 API 节点 map 与 UI {nodes:[...]}），返回 [{id, class_type, title, fields}] */
 function parseWorkflowNodes(jsonText) {
@@ -82,6 +66,13 @@ export default function WorkflowManager() {
   const [capModal, setCapModal] = useState(null);  // null | { index, item } 打开编辑；index 省略=新增
   const [capLoading, setCapLoading] = useState(false);
   const [capForm] = Form.useForm();
+
+  // 参数映射编辑器：按当前工作流 scenario_type 从注册表取可注入参数（标量 + 媒体槽位）
+  const { paramsOf } = useParamRegistry();
+  const watchedScenario = Form.useWatch('scenario_type', form) || 'text2image';
+  const logicalParams = paramsOf(watchedScenario)
+    .filter((p) => p.type === 'media_ref' || INJECTABLE_SCALAR_KEYS.includes(p.key))
+    .map((p) => ({ key: p.key, label: p.label, media: p.media }));
 
   // 加载全局 ComfyUI 地址
   useEffect(() => {
@@ -272,11 +263,21 @@ export default function WorkflowManager() {
   };
 
   // ===== 场景规则配置 =====
+  // 规则弹窗里的输出类型草稿（scenarioKey → output_type）；输出类型存 capabilities，与 rules/labels 分开保存
+  const [ruleCapTypes, setRuleCapTypes] = useState({});
+
   const openRuleConfig = async () => {
     try {
       const r = await scenarioRulesApi.get();
       if (r.success) {
         setRuleData({ rules: r.rules, labels: r.labels });
+        try {
+          const list = await apiConfigApi.capabilities();
+          setCaps(list || []);
+          const types = {};
+          for (const c of list || []) { if (c?.key && c.output_type) types[c.key] = c.output_type; }
+          setRuleCapTypes(types);
+        } catch { /* 能力清单拉取失败时弹窗内不显示输出类型行 */ }
         setRuleConfigOpen(true);
       } else {
         message.error(r.error || '加载场景规则失败');
@@ -289,7 +290,14 @@ export default function WorkflowManager() {
   const saveRules = async () => {
     try {
       await scenarioRulesApi.save(ruleData);
-      message.success('场景规则已保存');
+      // 输出类型走 capabilities 存储：只提交有改动的键
+      const changed = (caps || []).filter((c) => ruleCapTypes[c.key] && ruleCapTypes[c.key] !== c.output_type);
+      if (changed.length > 0) {
+        const next = caps.map((c) => (ruleCapTypes[c.key] ? { ...c, output_type: ruleCapTypes[c.key] } : c));
+        const saved = await apiConfigApi.saveCapabilities(next);
+        setCaps(saved || next);
+      }
+      message.success(changed.length > 0 ? `场景规则已保存（含 ${changed.length} 项输出类型）` : '场景规则已保存');
       setRuleConfigOpen(false);
     } catch (e) {
       message.error(e.message || '保存失败');
@@ -300,10 +308,21 @@ export default function WorkflowManager() {
     try {
       const r = await scenarioRulesApi.reset();
       setRuleData({ rules: r.rules, labels: r.labels });
+      try {
+        const list = await apiConfigApi.capabilities();
+        const types = {};
+        for (const c of list || []) { if (c?.key && c.output_type) types[c.key] = c.output_type; }
+        setRuleCapTypes(types);
+      } catch { /* 忽略 */ }
       message.success('已重置为默认');
     } catch (e) {
       message.error(e.message || '重置失败');
     }
+  };
+
+  // 规则弹窗内更新某场景的输出类型草稿
+  const updateRuleOutputType = (scenarioKey, value) => {
+    setRuleCapTypes((prev) => ({ ...prev, [scenarioKey]: value }));
   };
 
   // 更新某个场景的 required/optional（value 为数组）
@@ -412,9 +431,18 @@ export default function WorkflowManager() {
   };
 
   // ===== AI 能力管理 =====
+  // 输出类型选项（与 paramRegistry.OUTPUT_TYPES 一致；决定生成结果按什么媒体预览/下载）
+  const OUTPUT_TYPE_OPTIONS = [
+    { value: 'image', label: '🖼️ 图片' },
+    { value: 'video', label: '🎬 视频' },
+    { value: 'audio', label: '🎵 音频' },
+    { value: 'text', label: '💬 文本' },
+  ];
+  const outputTypeLabel = (t) => ({ image: '图片', video: '视频', audio: '音频', text: '文本' }[t] || t);
+
   const openCapAdd = () => {
     setCapModal({ index: null, item: { key: '', label: '', desc: '', icon: '', order: caps.length + 1 } });
-    capForm.setFieldsValue({ key: '', label: '', desc: '', icon: 'robot', order: caps.length + 1 });
+    capForm.setFieldsValue({ key: '', label: '', desc: '', icon: 'robot', order: caps.length + 1, output_type: 'image' });
   };
 
   const openCapEdit = (index) => {
@@ -460,6 +488,7 @@ export default function WorkflowManager() {
       desc: (v.desc || '').trim(),
       icon: (v.icon || '').trim(),
       order: Number(v.order) || caps.length + 1,
+      output_type: v.output_type || 'image',
     };
     if (!item.key) { message.warning('请填写能力 key'); return; }
     if (capModal?.index === null) {
@@ -472,8 +501,7 @@ export default function WorkflowManager() {
     message.success(capModal?.index === null ? '已新增能力（保存后生效）' : '已更新能力（保存后生效）');
   };
 
-  // 内置能力 key 集合（前端只读提示；后端 DEFAULT_CAPABILITIES 为准）
-  const BUILTIN_CAP_KEYS = ['text2text', 'text2image', 'image2image', 'text2video', 'image2video', 'ref2va', 'text2voice', 'text2music', 'voiceClone', 'text2sound', 'lip2video'];
+  // 内置能力 key 集合：由注册表 builtin 标志区分（后端 registry 为准）
 
   // ===== 从工作流 JSON 提取节点参数 =====
   const extractParamsFromJson = (jsonText) => {
@@ -534,7 +562,7 @@ export default function WorkflowManager() {
     const mm = {};
     for (const [k, v] of Object.entries(map)) {
       if (!v?.nodeId || !v?.fieldName) continue;
-      const p = LOGICAL_PARAMS.find((x) => x.key === k);
+      const p = logicalParams.find((x) => x.key === k);
       mm[k] = { nodeId: v.nodeId, fieldName: v.fieldName, paramLabel: p?.label || k };
     }
     const json = Object.keys(mm).length ? JSON.stringify(mm, null, 2) : '';
@@ -799,13 +827,14 @@ export default function WorkflowManager() {
                 </Space>
                 <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 12 }}>
                   自定义 AI 能力清单（后端 registry：默认 + 用户覆盖合并，按 order 排序）。增删改后点击「保存清单」生效；
+                  输出类型决定生成结果的预览与下载方式（ComfyUI 分支会按工作流实际输出产物下载）；
                   新能力 key 仅作展示，具体生成逻辑需在代码中实现。
                 </Typography.Paragraph>
                 <Spin spinning={capLoading}>
                   <div style={{ maxHeight: 440, overflow: 'auto' }}>
                     {caps.length === 0 && !capLoading && <Empty description="暂无能力，点击「新增能力」添加" />}
                     {caps.map((c, i) => {
-                      const isBuiltin = BUILTIN_CAP_KEYS.includes(c.key);
+                      const isBuiltin = !!c.builtin;
                       return (
                         <Card
                           key={c.key || i}
@@ -818,6 +847,7 @@ export default function WorkflowManager() {
                               {isBuiltin ? <Tag color="purple">内置</Tag> : <Tag color="orange" icon={<WarningOutlined />}>自定义</Tag>}
                               {c.icon && <Tag>icon: {c.icon}</Tag>}
                               <Tag color="blue">order: {c.order ?? i + 1}</Tag>
+                              {c.output_type && <Tag color="geekblue">输出: {outputTypeLabel(c.output_type)}</Tag>}
                               {c.desc && <Typography.Text type="secondary" style={{ fontSize: 12 }}>{c.desc}</Typography.Text>}
                               {!isBuiltin && <Typography.Text type="warning" style={{ fontSize: 11 }}>需代码支持生成逻辑</Typography.Text>}
                             </Space>
@@ -899,12 +929,12 @@ export default function WorkflowManager() {
                 {form.getFieldValue('node_mapping') && <Button size="small" type="link" onClick={() => { setMapping({}); form.setFieldsValue({ node_mapping: '' }); }}>清空</Button>}
               </Space>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 320, overflow: 'auto', paddingRight: 4 }}>
-                {LOGICAL_PARAMS.map((p) => {
+                {logicalParams.map((p) => {
                   const m = mapping[p.key] || {};
                   const node = nodeList.find((n) => n.id === m.nodeId);
                   return (
                     <div key={p.key} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <Tooltip title={p.hint ? `通常位于 ${p.hint}` : '参考媒体槽位'}>
+                      <Tooltip title={p.media ? '媒体槽位（生成时从资产注入）' : '可注入标量参数'}>
                         <span style={{ width: 108, fontSize: 12, flexShrink: 0 }}>{p.label}</span>
                       </Tooltip>
                       <Select
@@ -1013,6 +1043,18 @@ export default function WorkflowManager() {
                             <Typography.Text style={{ width: 90 }}>场景名:</Typography.Text>
                             <Input value={rule?.name || ''} onChange={(e) => updateRuleName(scenarioKey, e.target.value)} style={{ width: 180 }} />
                           </Space>
+                          {caps.some((c) => c.key === scenarioKey) && (
+                            <Space wrap>
+                              <Typography.Text style={{ width: 90 }}>输出类型:</Typography.Text>
+                              <Select
+                                value={ruleCapTypes[scenarioKey] || 'image'}
+                                onChange={(v) => updateRuleOutputType(scenarioKey, v)}
+                                style={{ width: 180 }}
+                                options={OUTPUT_TYPE_OPTIONS}
+                              />
+                              <Typography.Text type="secondary" style={{ fontSize: 12 }}>决定生成结果的预览/下载方式</Typography.Text>
+                            </Space>
+                          )}
                           <Space wrap align="start">
                             <Typography.Text style={{ width: 90, paddingTop: 4 }}>必填参数:</Typography.Text>
                             <Select
@@ -1118,6 +1160,14 @@ export default function WorkflowManager() {
           </Form.Item>
           <Form.Item label="显示名称" name="label" rules={[{ required: true, message: '请填写名称' }]}>
             <Input placeholder="参考生视频" />
+          </Form.Item>
+          <Form.Item
+            label="输出类型"
+            name="output_type"
+            rules={[{ required: true, message: '请选择输出类型' }]}
+            extra="该场景生成结果的主产物类型，决定调试/生成的预览与下载方式"
+          >
+            <Select options={OUTPUT_TYPE_OPTIONS} placeholder="选择输出类型" />
           </Form.Item>
           <Form.Item label="描述" name="desc">
             <Input placeholder="能力用途说明" />

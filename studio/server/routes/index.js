@@ -18,6 +18,9 @@ const generationLogRoutes = require('./generation-logs');
 const comfyuiRoutes = require('./comfyui');
 const sceneAssetsRoutes = require('./scene-assets');
 const strategyRoutes = require('./strategy');
+const systemPromptsRoutes = require('./system-prompts');
+const promptPreviewRoutes = require('./promptPreview');
+const voiceReferencesRoutes = require('./voice-references');
 
 const router = Router();
 
@@ -39,5 +42,8 @@ router.use('/generation-logs', generationLogRoutes);
 router.use('/comfyui', comfyuiRoutes);
 router.use('/scene-assets', sceneAssetsRoutes);
 router.use('/strategy', strategyRoutes);
+router.use('/system-prompts', systemPromptsRoutes);
+router.use('/prompt-preview', promptPreviewRoutes);
+router.use('/voice-references', voiceReferencesRoutes);
 
 module.exports = router;

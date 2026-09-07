@@ -59,6 +59,8 @@ function migrate() {
 
   // projects 补 各步骤自定义系统提示词 JSON 列
   addCol('projects', 'prompts', "TEXT DEFAULT '{}'");
+  // projects 补 项目设置 JSON 列（如 use_editing_principles 分镜剪辑原则注入开关）
+  addCol('projects', 'settings', "TEXT DEFAULT '{}'");
   // generation_logs 补 ComfyUI 底模 / 工作流可读名
   addCol('generation_logs', 'ckpt_name', "TEXT DEFAULT ''");
   addCol('generation_logs', 'workflow_name', "TEXT DEFAULT ''");
@@ -145,6 +147,55 @@ function migrate() {
     )
   `); } catch (_) {}
   try { db.exec(`CREATE INDEX IF NOT EXISTS idx_acont_history_asset ON asset_content_history(asset_id, version)`); } catch (_) {}
+
+  // 改编稿全文版本快照表：每次 generateAdaptation 落一条全文快照，保留可回滚/可追溯的历史版本。
+  // 与 asset_content_history 同理，覆盖写也保留旧版本。
+  try { db.exec(`
+    CREATE TABLE IF NOT EXISTS adaptation_versions (
+      id          TEXT PRIMARY KEY,
+      project_id  TEXT NOT NULL,
+      version     INTEGER DEFAULT 1,
+      script      TEXT DEFAULT '',        -- 全文快照
+      config_id   TEXT DEFAULT '',
+      config_name TEXT DEFAULT '',
+      model       TEXT DEFAULT '',
+      provider    TEXT DEFAULT '',
+      endpoint    TEXT DEFAULT '',
+      temperature TEXT DEFAULT '',
+      system      TEXT DEFAULT '',
+      content_len INTEGER DEFAULT 0,
+      summary     TEXT DEFAULT '',
+      created_at  TEXT DEFAULT (datetime('now','localtime')),
+      UNIQUE(project_id, version)
+    )
+  `); } catch (_) {}
+  try { db.exec(`CREATE INDEX IF NOT EXISTS idx_adap_versions_project ON adaptation_versions(project_id, version)`); } catch (_) {}
+
+  // 一次性回填：为已有 adaptation genLog 的项目补版本行（幂等，重启不重复）。
+  // 旧 genLog 无全文，script=''，content_len 取 summary 长度。
+  try {
+    const backfill = db.prepare(`
+      SELECT id, project_id, version, provider, model, endpoint,
+             COALESCE(config_name, '') AS config_name,
+             COALESCE(config_id, '') AS config_id,
+             summary, created_at
+      FROM generation_logs
+      WHERE content_type = 'adaptation'
+    `).all();
+    const insert = db.prepare(`
+      INSERT OR IGNORE INTO adaptation_versions
+        (id, project_id, version, script, config_id, config_name, model, provider,
+         endpoint, temperature, system, content_len, summary, created_at)
+      VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, '', '', ?, ?, ?)
+    `);
+    for (const g of backfill) {
+      insert.run(
+        g.id, g.project_id, g.version, g.config_id, g.config_name,
+        g.model, g.provider, g.endpoint,
+        (g.summary || '').length, g.summary || '', g.created_at
+      );
+    }
+  } catch (e) { console.warn('[migrate] adaptation_versions 回填失败:', e.message); }
 }
 
 module.exports = { db, initSchema };

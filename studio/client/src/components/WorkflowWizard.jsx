@@ -6,7 +6,7 @@ import {
 import { ArrowLeftOutlined, ArrowRightOutlined, CheckOutlined } from '@ant-design/icons';
 import { workflowApi, presetApi } from '../services/studioApi';
 import { SCENARIO_OPTIONS } from '../constants/scenarios';
-const SCENARIO_EMOJI = { text2image: '📸', image2image: '🖼️', text2video: '🎬', image2video: '🎥', text2voice: '🎤', text2music: '🎵', text2sound: '🔊', lip2video: '🗣️', ref2va: '🎞️' };
+import { useParamRegistry } from '../context/ParamRegistryContext';
 
 // 从工作流节点推导可调参数（按 class_type）
 function inferParams(workflowJson) {
@@ -76,6 +76,7 @@ export default function WorkflowWizard({ open, onClose, mode = 'config', initial
   const [presetDesc, setPresetDesc] = useState('');
   const [presetTags, setPresetTags] = useState('');
   const [form] = Form.useForm();
+  const { emojiOf, paramsOf } = useParamRegistry();
 
   // ===== 回调定义（先于 useEffect，避免 TDZ）=====
   const selectWorkflow = useCallback(async (wf) => {
@@ -171,10 +172,12 @@ export default function WorkflowWizard({ open, onClose, mode = 'config', initial
     if (cfgScale !== undefined) extraConfig.cfg_scale = cfgScale;
     if (ckptName !== undefined) extraConfig.ckpt_name = ckptName;
 
-    // 预设用的 nodeMapping
+    // 预设用的 nodeMapping：只保留运行时参数键（注册表参数键），fieldName 不在参数键空间的
+    // 条目（ckpt_name/sampler_name 等）靠 overrides 生效，进 mapping 会被运行时按参数键查时落空
+    const paramKeys = new Set(paramsOf(scenarioType).map((p) => p.key));
     const nodeMapping = {};
     for (const p of params) {
-      if (usedParams[p.key]) {
+      if (usedParams[p.key] && p.fieldName && paramKeys.has(p.fieldName)) {
         nodeMapping[p.fieldName] = { nodeId: p.nodeId, fieldName: p.fieldName, paramLabel: p.label };
       }
     }
@@ -268,7 +271,7 @@ export default function WorkflowWizard({ open, onClose, mode = 'config', initial
           <Typography.Paragraph type="secondary">选择要配置的 AI 能力类型</Typography.Paragraph>
           <Radio.Group value={scenarioType} onChange={(e) => onScenarioChange(e.target.value)} style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {SCENARIO_OPTIONS.map((o) => (
-              <Radio.Button key={o.value} value={o.value}>{(SCENARIO_EMOJI[o.value] || '') + ' ' + o.label}</Radio.Button>
+              <Radio.Button key={o.value} value={o.value}>{(emojiOf(o.value) || '') + ' ' + o.label}</Radio.Button>
             ))}
           </Radio.Group>
         </div>

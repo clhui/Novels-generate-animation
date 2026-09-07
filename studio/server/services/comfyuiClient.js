@@ -90,15 +90,74 @@ function loadWorkflow(source) {
 }
 
 /**
+ * 分辨率档位 → 像素表（'720P'/'1080P'/'1K'/'2K' 这类无 WxH 的档位串）
+ */
+const TIER_PIXELS = {
+  '480P': [832, 480],
+  '720P': [1280, 720],
+  '1080P': [1920, 1080],
+  '1K': [1024, 1024],
+  '2K': [2048, 1152],
+};
+
+/** 核心包 comfy_extras/nodes_resolution.py ResolutionSelector 的 aspect_ratio 枚举原串。
+ *  必须精确匹配：ComfyUI 对枚举校验失败的输出节点是「静默忽略」（日志 Output will be ignored），
+ *  任务照样报 success → 后端只见「完成但无产物」。查实时枚举：GET /object_info/ResolutionSelector。 */
+const ASPECT_RATIO_ENUM = [
+  ['1:1 (Square)', 1],
+  ['2:3 (Portrait Photo)', 2 / 3],
+  ['3:2 (Photo)', 3 / 2],
+  ['3:4 (Portrait Standard)', 3 / 4],
+  ['4:3 (Standard)', 4 / 3],
+  ['9:16 (Portrait Widescreen)', 9 / 16],
+  ['16:9 (Widescreen)', 16 / 9],
+  ['21:9 (Ultrawide)', 21 / 9],
+];
+/** 宽高 → 枚举里最近的宽高比原串（log 距离比较，竖屏/横屏对称） */
+function aspectLabel(w, h) {
+  const r = w / h;
+  let best = ASPECT_RATIO_ENUM[0];
+  for (const c of ASPECT_RATIO_ENUM) {
+    if (Math.abs(Math.log(r / c[1])) < Math.abs(Math.log(r / best[1]))) best = c;
+  }
+  return best[0];
+}
+
+/**
+ * 把 resolution（'WxH' / 'W*H' / 档位串）派生成工作流各尺寸范式需要的字段：
+ * { width, height, megapixels, aspect_ratio }。解析失败返回 null。
+ */
+function deriveResolutionFields(resolution) {
+  if (resolution == null || resolution === '') return null;
+  const s = String(resolution).trim();
+  const m = /^(\d+)\s*[x*×]\s*(\d+)$/i.exec(s);
+  const [w, h] = m ? [Number(m[1]), Number(m[2])] : (TIER_PIXELS[s.toUpperCase()] || []);
+  if (!w || !h) return null;
+  return {
+    width: w,
+    height: h,
+    megapixels: +((w * h) / (1024 * 1024)).toFixed(2),
+    aspect_ratio: aspectLabel(w, h),
+  };
+}
+
+/**
+ * 提示词注入通道优先级（同字段后执行者覆盖先执行者，设计文档 §6）：
+ *   1) 占位符 [TEXT_PROMPT]/[NEGATIVE_PROMPT]（本函数）
+ *   2) 连线兜底 injectPromptByWiring（仅无占位符时，本函数）
+ *   3) node_mapping 的 prompt 条目（beforeSubmit → applyScenarioMapping，精确覆盖 1/2）
+ *   4) ref 家族 applyRef2vaPrompt（PrimitiveStringMultiline，H3 无 CLIPTextEncode 时）
+ * 空 prompt 由调用方负责报错（调试路由已改为显式抛错，不再静默兜底）。
  * 替换占位符并应用节点覆盖 + 运行时参数注入
  * 占位符: [TEXT_PROMPT] / [NEGATIVE_PROMPT] / [STEPS]
  * overrides: { '8': { steps: 24, seed: 123, cfg: 6.5 }, '2': { width: 1024 } }
  * runParams: 运行时数值（如 { megapixels: 0.8 }），注入到任何含对应字段的节点（不依赖节点 id）
+ * 尺寸源：width/height 数值对（注册表范式）；存量调用方仍传 resolution（'W*H'/档位串）时先解析成宽高。
  * @param {object} workflow
  * @param {{prompt: string, negativePrompt?: string, overrides?: object, runParams?: object}} opts
  * @returns {object} 深拷贝后的新工作流
  */
-function buildPrompt(workflow, { prompt, negativePrompt, overrides = {}, runParams = {} } = {}) {
+function buildPrompt(workflow, { prompt, negativePrompt, overrides = {}, runParams = {}, width, height, resolution, steps } = {}) {
   const wf = JSON.parse(JSON.stringify(workflow));
   // ComfyUI API 格式不允许顶层 comment 等非节点字段（会被当作节点校验报错）
   delete wf.comment;
@@ -106,7 +165,7 @@ function buildPrompt(workflow, { prompt, negativePrompt, overrides = {}, runPara
   const subs = {
     '[TEXT_PROMPT]': prompt || '',
     '[NEGATIVE_PROMPT]': negativePrompt || '',
-    '[STEPS]': '24',
+    '[STEPS]': String(steps != null && steps !== '' ? steps : 24),
   };
   let promptWired = false;
   for (const node of Object.values(wf)) {
@@ -134,6 +193,36 @@ function buildPrompt(workflow, { prompt, negativePrompt, overrides = {}, runPara
   for (const [nodeId, patch] of Object.entries(overrides || {})) {
     if (wf[nodeId]?.inputs) {
       wf[nodeId].inputs = { ...wf[nodeId].inputs, ...patch };
+    }
+  }
+
+  // 尺寸统一扇出：工作流尺寸节点有两套范式——「宽×高」与「宽高比+兆像素」。
+  // 以 width/height 数值对（注册表范式）为唯一输入源，按节点实际拥有的字段派生注入：
+  // 有 width/height 写像素、有 megapixels 写 MP、有 aspect_ratio 写最近档位（ResolutionSelector 枚举原串）。
+  // 兼容：存量调用方只传 resolution（'W*H'/档位串）时先解析成宽高；显式 runParams 其后注入，优先级更高。
+  let w = width != null && width !== '' ? Number(width) : null;
+  let h = height != null && height !== '' ? Number(height) : null;
+  if ((!w || !h) && resolution) {
+    const d = deriveResolutionFields(resolution);
+    if (d) { w = w || d.width; h = h || d.height; }
+  }
+  if (w && h) {
+    const derived = {
+      width: w,
+      height: h,
+      megapixels: +((w * h) / (1024 * 1024)).toFixed(2),
+      aspect_ratio: aspectLabel(w, h),
+    };
+    for (const node of Object.values(wf)) {
+      if (!node?.inputs) continue;
+      for (const [k, v] of Object.entries(derived)) {
+        if (!(k in node.inputs)) continue;
+        if (k === 'aspect_ratio') {
+          if (typeof node.inputs[k] === 'string') node.inputs[k] = v;
+        } else if (typeof node.inputs[k] === 'number') {
+          node.inputs[k] = v;
+        }
+      }
     }
   }
 
@@ -399,11 +488,11 @@ async function uploadMedia(baseUrl, { filePath, filename, subfolder = '', type =
  * @param {{prompt: string, negativePrompt?: string, workflowSource?: string, overrides?: object, onProgress?: Function}} opts
  * @returns {Promise<{provider: 'comfyui', url: string, images: string[]}>}
  */
-async function generate(baseUrl, { prompt, negativePrompt, workflowSource, overrides, onProgress, runParams, beforeSubmit } = {}) {
+async function generate(baseUrl, { prompt, negativePrompt, workflowSource, overrides, onProgress, runParams, width, height, resolution, steps, beforeSubmit } = {}) {
   if (!baseUrl) throw new Error('未配置 ComfyUI 地址，请先编辑 API 配置');
   onProgress?.(20, '加载工作流...');
   const workflow = loadWorkflow(workflowSource);
-  const promptObj = buildPrompt(workflow, { prompt, negativePrompt, overrides, runParams });
+  const promptObj = buildPrompt(workflow, { prompt, negativePrompt, overrides, runParams, width, height, resolution, steps });
   beforeSubmit?.(promptObj); // 提交前最后一次修改 promptObj（node_mapping 注入等）
 
   onProgress?.(35, '提交任务...');
@@ -432,7 +521,7 @@ async function generate(baseUrl, { prompt, negativePrompt, workflowSource, overr
  * @param {{prompt: string, workflowSource?: string, overrides?: object, onProgress?: Function}} opts
  * @returns {Promise<{provider: 'comfyui', url: string, audio: string[]}>}
  */
-async function generateAudio(baseUrl, { prompt, workflowSource, overrides, onProgress, beforeSubmit } = {}) {
+async function generateAudio(baseUrl, { prompt, workflowSource, overrides, onProgress, beforeSubmit, pollTimeout } = {}) {
   if (!baseUrl) throw new Error('未配置 ComfyUI 地址，请先编辑 API 配置');
   onProgress?.(20, '加载音乐工作流...');
   const workflow = loadWorkflow(workflowSource);
@@ -450,8 +539,11 @@ async function generateAudio(baseUrl, { prompt, workflowSource, overrides, onPro
   const promptId = await submitPrompt(baseUrl, promptObj);
   onProgress?.(50, '任务已提交，等待生成音乐...');
 
+  // ACE-Step 歌曲/音乐模型大、采样久（60s@50步可达 15 分钟+），默认 5 分钟轮询上限不够，交给调用方放宽
   const rec = await pollHistory(baseUrl, promptId, {
-    onPoll: (attempt) => onProgress?.(50 + Math.min(attempt * 3, 40), `采样中...`),
+    interval: 2000,
+    timeout: pollTimeout || 300000,
+    onPoll: (attempt) => onProgress?.(50 + Math.min(attempt * 1.5, 40), `采样中...`),
   });
 
   const audio = extractAudio(rec.outputs);
@@ -471,6 +563,7 @@ module.exports = {
   freeMemory,
   loadWorkflow,
   buildPrompt,
+  deriveResolutionFields,
   submitPrompt,
   pollHistory,
   extractImages,

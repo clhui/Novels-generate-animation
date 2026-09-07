@@ -19,34 +19,35 @@ function create({ projectId = '', taskType = '', targetType = '', targetId = '',
   return { id, projectId, taskType, targetType, targetId, status: 'running', progress: 0, message };
 }
 
-/** 更新进度（写库 + 返回任务信息供路由广播） */
+/** 更新进度（写库 + 返回任务信息供路由广播）。
+ *  只更新 running/pending：用户手动结束后，慢在途的执行器不得再改写状态（防僵尸复活） */
 function update(taskId, { progress, message } = {}) {
   if (!taskId) return null;
   if (progress !== undefined) {
-    db.prepare('UPDATE tasks SET progress = ?, updated_at = datetime(\'now\',\'localtime\') WHERE id = ?').run(Math.max(0, Math.min(100, progress)), taskId);
+    db.prepare("UPDATE tasks SET progress = ?, updated_at = datetime('now','localtime') WHERE id = ? AND status IN ('running','pending')").run(Math.max(0, Math.min(100, progress)), taskId);
   }
   if (message !== undefined) {
-    db.prepare('UPDATE tasks SET message = ?, updated_at = datetime(\'now\',\'localtime\') WHERE id = ?').run(String(message), taskId);
+    db.prepare("UPDATE tasks SET message = ?, updated_at = datetime('now','localtime') WHERE id = ? AND status IN ('running','pending')").run(String(message), taskId);
   }
   return getById(taskId);
 }
 
-/** 标记完成 */
+/** 标记完成（已失败/已取消的任务不再改写） */
 function complete(taskId, { result = '' } = {}) {
   if (!taskId) return null;
   db.prepare(`
     UPDATE tasks SET status = 'done', progress = 100, result = ?, message = '完成',
-      updated_at = datetime('now','localtime') WHERE id = ?
+      updated_at = datetime('now','localtime') WHERE id = ? AND status IN ('running','pending')
   `).run(typeof result === 'string' ? result : JSON.stringify(result), taskId);
   return getById(taskId);
 }
 
-/** 标记失败 */
+/** 标记失败（幂等：只有 running/pending 会被标记，保留最早的失败原因） */
 function fail(taskId, { error = '' } = {}) {
   if (!taskId) return null;
   db.prepare(`
     UPDATE tasks SET status = 'failed', error = ?, message = ?,
-      updated_at = datetime('now','localtime') WHERE id = ?
+      updated_at = datetime('now','localtime') WHERE id = ? AND status IN ('running','pending')
   `).run(String(error).slice(0, 2000), String(error).slice(0, 200), taskId);
   return getById(taskId);
 }

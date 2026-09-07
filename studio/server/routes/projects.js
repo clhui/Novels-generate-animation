@@ -93,11 +93,22 @@ router.get('/:id/prompts', (req, res) => {
   });
 });
 
-// 更新系统提示词覆盖项（key ∈ {analysis, adaptation}；空字符串恢复默认）
+// 更新系统提示词覆盖项（key ∈ PROMPT_DEFAULTS：analysis/adaptation/strategy；空字符串恢复默认）
 router.put('/:id/prompts', (req, res) => {
   const project = projectService.updatePrompts(req.params.id, req.body || {});
   if (!project) return res.status(404).json({ error: '项目不存在' });
   res.json({ defaults: projectService.PROMPT_DEFAULTS, overrides: projectService.getPrompts(req.params.id) });
+});
+
+// 项目设置（浅合并）：如 { use_editing_principles: true } 分镜生成注入剪辑原则开关
+router.put('/:id/settings', (req, res) => {
+  try {
+    const project = projectService.updateSettings(req.params.id, req.body || {});
+    if (!project) return res.status(404).json({ error: '项目不存在' });
+    res.json({ success: true, settings: projectService.getSettings(req.params.id) });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
 });
 
 // 删除项目
@@ -120,6 +131,36 @@ router.post('/:id/analyze', async (req, res) => {
 router.post('/:id/adaptation', async (req, res) => {
   try {
     const project = await projectService.generateAdaptation(req.params.id);
+    res.json(project);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// 改编稿最新版本元信息
+router.get('/:id/adaptation-meta', (req, res) => {
+  try {
+    res.json(projectService.adaptationMeta(req.params.id));
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// 改编稿历史版本列表（最新在前）
+router.get('/:id/adaptation-history', (req, res) => {
+  try {
+    res.json(projectService.adaptationHistory(req.params.id));
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// 恢复历史版本改编稿
+router.post('/:id/adaptation/restore', (req, res) => {
+  try {
+    const { versionId } = req.body || {};
+    if (!versionId) return res.status(400).json({ error: '缺少 versionId' });
+    const project = projectService.restoreAdaptation(req.params.id, versionId);
     res.json(project);
   } catch (e) {
     res.status(500).json({ error: e.message });

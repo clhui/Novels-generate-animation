@@ -13,8 +13,10 @@ const NODE   = 'D:/Program Files/nodejs/node.exe';
 const LARK_RUNJS = 'C:/Users/chen/AppData/Roaming/npm/node_modules/@larksuite/cli/scripts/run.js';
 const CODEX  = 'C:/Program Files/WindowsApps/OpenAI.Codex_26.803.5235.0_x64__2p2nqsd0c76g0/app/resources/codex.exe';
 const STATE_DB = 'C:/Users/chen/.codex/state_5.sqlite';
-// 手机聊天专用会话：所有手机消息都续接这一个会话，让它出现在桌面“最近聊天”里
+// 展示会话：桌面“最近聊天”里显示的就是它（只做显示/置顶，不用于生成）
 const PHONE_THREAD = '019fdf2d-d70d-7232-83c0-14ba4c7b90d3';
+// 引擎会话：机器人实际续接它来生成回复（避免和桌面 App 打开展示会话时抢写锁）
+const ENGINE_THREAD = '019fdfb5-02e6-75d2-94b3-27ed3d383e00';
 const TYPING_EMOJI = 'Typing';
 
 function fmt(ms) {
@@ -80,8 +82,8 @@ async function codexReply(content) {
   ].join('\n');
   try {
     if (existsSync(REPLY_TMP)) { try { writeFileSync(REPLY_TMP, ''); } catch {} }
-    // 续接专用会话，而不是每次新建会话
-    const r = spawnSync(CODEX, ['exec', 'resume', PHONE_THREAD, '--skip-git-repo-check', '-o', REPLY_TMP, prompt], { timeout: 300000, windowsHide: true, encoding: 'utf8' });
+    // 续接引擎会话生成回复（展示会话只负责显示，避免写锁冲突）
+    const r = spawnSync(CODEX, ['exec', 'resume', ENGINE_THREAD, '--skip-git-repo-check', '-o', REPLY_TMP, prompt], { timeout: 300000, windowsHide: true, encoding: 'utf8' });
     if (r.error) throw r.error;
     const txt = existsSync(REPLY_TMP) ? readFileSync(REPLY_TMP, 'utf8').trim() : '';
     promotePhoneThread(txt);
@@ -118,6 +120,40 @@ function takeScreenshot() {
   }
 }
 
+// 上传图片到飞书，返回 image_key；失败返回 null
+async function uploadImage(filePath) {
+  try {
+    const body = '{"image_type":"message"}';
+    const bodyFile = 'data/img-body.json';
+    writeFileSync(bodyFile, body, 'utf8');
+    const r = await lark(['im', 'images', 'create', '--as', 'bot', '--data', '@' + bodyFile.replaceAll('\\', '/'), '--file', 'image=./data/shots/' + filePath.split(/[\\/]/).pop(), '--format', 'json'], 60000);
+    try {
+      const j = JSON.parse(r.out);
+      if (j.ok && j.data && j.data.image_key) return j.data.image_key;
+    } catch {}
+    log('upload-fail ' + r.out.slice(0, 300));
+    return null;
+  } catch (e) {
+    log('upload-fail ' + e.message);
+    return null;
+  }
+}
+
+// 发送图片消息（先上传拿 image_key，再用 markdown 引用）
+async function sendImage(messageId, filePath) {
+  try {
+    const key = await uploadImage(filePath);
+    if (!key) return false;
+    const md = '![截图](' + key + ')';
+    const sent = await lark(['im', '+messages-reply', '--as', 'bot', '--message-id', messageId, '--markdown', md, '--format', 'json'], 60000);
+    if (!/"ok"\s*:\s*true/.test(sent.out)) { log('img-reply-fail ' + sent.out.slice(0, 300)); return false; }
+    return true;
+  } catch (e) {
+    log('img-reply-fail ' + e.message);
+    return false;
+  }
+}
+
 async function handle(ev) {
   const messageId = ev.message_id;
   const content = String(ev.content || '');
@@ -144,8 +180,7 @@ async function handle(ev) {
     if (wantsShot) {
       const shot = takeScreenshot();
       if (shot) {
-        const img = await lark(['im', '+messages-reply', '--as', 'bot', '--message-id', messageId, '--image', shot, '--format', 'json'], 90000);
-        if (!/"ok"\s*:\s*true/.test(img.out)) log('shot-send-fail ' + img.out.slice(0, 300));
+        await sendImage(messageId, shot);
       }
     }
 
