@@ -8,12 +8,14 @@ import {
 import {
   PlusOutlined, DeleteOutlined, ThunderboltOutlined, ReloadOutlined,
   EditOutlined, CheckCircleOutlined, CloseCircleOutlined, AudioOutlined, PictureOutlined,
-  HistoryOutlined, RobotOutlined, RadarChartOutlined, CustomerServiceOutlined, MoreOutlined,
+  HistoryOutlined, RobotOutlined, RadarChartOutlined, CustomerServiceOutlined, MoreOutlined, VideoCameraOutlined,
 } from '@ant-design/icons';
 import { assetApi, projectApi, generationLogApi, apiConfigApi } from '../services/studioApi';
 import useWebSocket from '../hooks/useWebSocket';
 import { openModelSwitcher } from '../components/ModelSwitcher';
 import AssetGenerateModal from '../components/AssetGenerateModal';
+import AnalysisParamsModal from '../components/AnalysisParamsModal';
+import VoiceReferenceSelect from '../components/VoiceReferenceSelect';
 import { genLabel } from '../utils/genLabel';
 
 const TYPE_META = {
@@ -21,7 +23,7 @@ const TYPE_META = {
   scene: { label: '场景', color: 'blue', tab: '场景' },
   prop: { label: '道具', color: 'orange', tab: '道具' },
   costume: { label: '服装', color: 'cyan', tab: '服装' },
-  audio: { label: '音频', color: 'green', tab: '音频' },
+  audio: { label: '音乐', color: 'green', tab: '音乐' },
   frame: { label: '画面', color: 'gold', tab: '画面', auto: true },
   video: { label: '视频', color: 'red', tab: '视频', auto: true },
 };
@@ -63,10 +65,12 @@ export default function AssetCenter({ initialType = 'character', embedded = fals
   const [scriptPreview, setScriptPreview] = useState(''); // 改编稿（extract 弹窗预览）
   const [mergeModal, setMergeModal] = useState(null); // { groups } | null，合并重复确认弹窗
   const [merging, setMerging] = useState(false);
+  const [autoPromptModal, setAutoPromptModal] = useState(null); // { assetId } | { batch: true } | null
   const [contentHistAsset, setContentHistAsset] = useState(null); // 正在查看内容历史的资产
   const [contentHistRows, setContentHistRows] = useState([]);
   const [contentHistLoading, setContentHistLoading] = useState(false);
   const [form] = Form.useForm();
+  const voicePromptValue = Form.useWatch('voice_prompt', form); // 当前声音特征（回显已选参考音色用）
   const { connected, messages, latestFor } = useWebSocket(['asset-progress']);
 
   const load = useCallback(async () => {
@@ -108,6 +112,7 @@ export default function AssetCenter({ initialType = 'character', embedded = fals
   }, [messages, id, latestFor, load]);
 
   const typeAssets = assets.filter((a) => a.type === activeType);
+  const editType = editing?.type || activeType; // 编辑弹窗字段按目标资产自身类型（详情页进入时可能与当前 tab 不同）
 
   const openCreate = () => {
     setEditing(null);
@@ -177,6 +182,7 @@ export default function AssetCenter({ initialType = 'character', embedded = fals
         voice: () => assetApi.generateVoice(assetId, body),
         'voice-samples': () => assetApi.generateVoiceSamples(assetId, body),
         music: () => assetApi.generateMusic(assetId, body),
+        video: () => assetApi.generateVideo(assetId, body),
       }[mode];
       if (fn) await fn();
       setGenModal(null);
@@ -190,11 +196,11 @@ export default function AssetCenter({ initialType = 'character', embedded = fals
     }
   };
 
-  // AI 优化单个资产的提示词描述（直接调用，不弹参数窗）
-  const onAutoPrompt = async (assetId) => {
+  // AI 优化单个资产的提示词描述（先弹文生文确认窗，带出 configId/温度）
+  const onAutoPrompt = async (assetId, params) => {
+    setGeneratingIds((prev) => ({ ...prev, [assetId]: { progress: 5, message: '优化中…' } }));
     try {
-      setGeneratingIds((prev) => ({ ...prev, [assetId]: { progress: 5, message: '优化中…' } }));
-      await assetApi.autoPrompt(assetId);
+      await assetApi.autoPrompt(assetId, { params });
     } catch (e) {
       message.error(e.message || '优化提示词失败');
       setGeneratingIds((prev) => {
@@ -202,14 +208,16 @@ export default function AssetCenter({ initialType = 'character', embedded = fals
         delete next[assetId];
         return next;
       });
+      return false; // 确认弹窗约定：false = 失败，保持打开
     }
+    return undefined;
   };
 
-  // 批量优化项目所有资产的提示词
-  const onAutoPromptBatch = async () => {
+  // 批量优化项目所有资产的提示词（先弹文生文确认窗）
+  const onAutoPromptBatch = async (params) => {
+    setGeneratingIds((prev) => ({ ...prev, __batch__: { progress: 5, message: '批量优化中…' } }));
     try {
-      setGeneratingIds((prev) => ({ ...prev, __batch__: { progress: 5, message: '批量优化中…' } }));
-      await assetApi.autoPromptProject(id);
+      await assetApi.autoPromptProject(id, { params });
     } catch (e) {
       message.error(e.message || '批量优化失败');
       setGeneratingIds((prev) => {
@@ -217,8 +225,33 @@ export default function AssetCenter({ initialType = 'character', embedded = fals
         delete next.__batch__;
         return next;
       });
+      return false;
     }
+    return undefined;
   };
+
+  // 打开 AI 优化提示词确认弹窗（单资产 / 全项目共用；无 assetId = 批量）
+  const openAutoPrompt = async (assetId) => {
+    try {
+      const [list, eff] = await Promise.all([apiConfigApi.list(), apiConfigApi.effective()]);
+      setGenConfigs(list || []);
+      setGenEffective(eff || []);
+    } catch (e) {
+      message.warning(e.message || '读取配置失败');
+    }
+    setAutoPromptModal(assetId ? { assetId } : { batch: true });
+  };
+
+  // 参考音色下拉选中/清除：写入或移除声音特征里的【参考音色】行（保留其余描述）
+  const applyVoiceRef = (ref) => {
+    const cur = String(form.getFieldValue('voice_prompt') || '');
+    const stripped = cur.replace(/^【参考音色】.*$/gm, '').trim();
+    const line = ref ? `【参考音色】${ref.file}｜${ref.intro}` : '';
+    form.setFieldsValue({ voice_prompt: [stripped, line].filter(Boolean).join('\n') });
+  };
+
+  // 当前已选参考音色文件名（从【参考音色】行解析，驱动下拉框回显）
+  const voiceRefFile = (String(voicePromptValue || '').match(/^【参考音色】(.+?)(?:[｜|]|\n|$)/m) || [])[1]?.trim() || undefined;
 
   const onDelete = async (assetId) => {
     try {
@@ -374,19 +407,44 @@ export default function AssetCenter({ initialType = 'character', embedded = fals
             <Tag color="purple" icon={<RobotOutlined />} style={{ margin: 0, fontSize: 10 }}>{genLabel(r.metadata.generatedBy)}</Tag>
           </Tooltip>
         )}
-        {r.file_path && r.type !== 'video' && (
-          <Button size="small" type="link" icon={<HistoryOutlined />} style={{ fontSize: 11, padding: 0, height: 20 }} onClick={() => openAssetHistory(r)}>
-            历史版本
-          </Button>
-        )}
-        {!TYPE_META[r.type]?.auto && (
-          <Button size="small" type="link" icon={<HistoryOutlined />} style={{ fontSize: 11, padding: 0, height: 20, marginLeft: 8 }} onClick={() => openContentHistory(r)}>
-            内容历史
-          </Button>
-        )}
+        {/* 声样徽标：批量生成的语音样例只存 metadata，卡片上不标记会让人以为「没挂上」（详情页里才有播放器） */}
+        {r.type === 'character' && r.metadata?.voiceSamples?.length > 0 && (() => {
+          const vs = r.metadata.voiceSamples;
+          const ok = vs.filter((s) => s.url).length;
+          return (
+            <Tooltip title={vs.map((s) => `${s.label || s.type}：${s.url ? '✓ 已生成' : '✗ 失败'}`).join('　')}>
+              <Tag color="green" icon={<AudioOutlined />} style={{ margin: 0, fontSize: 10 }}>语言音色 {ok}/{vs.length}</Tag>
+            </Tooltip>
+          );
+        })()}
+        {/* 历史/内容历史合并为一行（原来各占一行，名称列被拉得太高） */}
+        {(r.file_path && r.type !== 'video') || !TYPE_META[r.type]?.auto ? (
+          <Space size={12} wrap={false}>
+            {r.file_path && r.type !== 'video' && (
+              <Button size="small" type="link" icon={<HistoryOutlined />} style={{ fontSize: 11, padding: 0, height: 20 }} onClick={() => openAssetHistory(r)}>
+                历史版本
+              </Button>
+            )}
+            {!TYPE_META[r.type]?.auto && (
+              <Button size="small" type="link" icon={<HistoryOutlined />} style={{ fontSize: 11, padding: 0, height: 20 }} onClick={() => openContentHistory(r)}>
+                内容历史
+              </Button>
+            )}
+          </Space>
+        ) : null}
       </Space>
     )},
-    { title: '描述', dataIndex: 'description', width: 240, ellipsis: true, render: (d) => d || '-' },
+    { title: '描述', dataIndex: 'description', width: 240, render: (d) => (d
+      ? (
+        // 保留原文换行（pre-wrap）；超过 3 行折叠，点「展开」就地看全文
+        <Typography.Paragraph
+          style={{ marginBottom: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}
+          ellipsis={{ rows: 3, expandable: true, symbol: '展开' }}
+        >
+          {d}
+        </Typography.Paragraph>
+      )
+      : '-') },
     { title: '状态', dataIndex: 'status', width: 80, render: (s) => {
       const m = STATUS_META[s] || { text: s, color: 'default' };
       return <Tag color={m.color}>{m.text}</Tag>;
@@ -399,12 +457,16 @@ export default function AssetCenter({ initialType = 'character', embedded = fals
       // 次要生成 → 收进「更多」下拉，保证一排放得下
       const more = [];
       if (r.type === 'character') {
+        more.push({ key: 'video', icon: <VideoCameraOutlined />, label: '生成视频', onClick: () => openGenerate(r, 'video') });
         more.push({ key: 'portraits', icon: <PictureOutlined />, label: '批量肖像', onClick: () => openGenerate(r, 'portraits') });
-        more.push({ key: 'vox', icon: <AudioOutlined />, label: '语音样例', onClick: () => openGenerate(r, 'voice-samples') });
+        more.push({ key: 'vox', icon: <AudioOutlined />, label: '语言音色', onClick: () => openGenerate(r, 'voice-samples') });
       }
-      if (r.type === 'scene') more.push({ key: 'angles', icon: <PictureOutlined />, label: '多角度参考', onClick: () => openGenerate(r, 'scene-images') });
+      if (r.type === 'scene') {
+        more.push({ key: 'video', icon: <VideoCameraOutlined />, label: '生成视频', onClick: () => openGenerate(r, 'video') });
+        more.push({ key: 'angles', icon: <PictureOutlined />, label: '多角度参考', onClick: () => openGenerate(r, 'scene-images') });
+      }
       if (r.type === 'audio') more.push({ key: 'music', icon: <CustomerServiceOutlined />, label: '生成音乐', onClick: () => openGenerate(r, 'music') });
-      if (!TYPE_META[r.type]?.auto) more.push({ key: 'auto-prompt', icon: <RadarChartOutlined />, label: 'AI 优化提示词', onClick: () => onAutoPrompt(r.id) });
+      if (!TYPE_META[r.type]?.auto) more.push({ key: 'auto-prompt', icon: <RadarChartOutlined />, label: 'AI 优化提示词', onClick: () => openAutoPrompt(r.id) });
       const primary = ['character', 'scene', 'prop', 'costume'].includes(r.type)
         ? <Tooltip title="AI 生成立绘/画面"><Button size="small" type="primary" icon={<ThunderboltOutlined />} loading={!!generatingIds[r.id]} onClick={() => openGenerate(r, 'image')}>{r.file_path ? '重新生成' : '生成'}</Button></Tooltip>
         : r.type === 'audio'
@@ -471,7 +533,7 @@ export default function AssetCenter({ initialType = 'character', embedded = fals
         </Descriptions.Item>
       )}
       {r.type === 'character' && r.metadata?.voiceSamples?.length > 0 && (
-        <Descriptions.Item label="语音样例">
+        <Descriptions.Item label="语言音色">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {r.metadata.voiceSamples.map((s, i) => (
               <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -496,13 +558,13 @@ export default function AssetCenter({ initialType = 'character', embedded = fals
           {!connected && <Tag color="orange">进度推送未连接</Tag>}
         </Space>}
         extra={<Space>
-          <Tooltip title="从改编稿提取角色/场景/道具/服装/音频设定，自动建立资产档案">
+          <Tooltip title="从改编稿提取角色/场景/道具/服装/音乐设定，自动建立资产档案">
             <Button icon={<RadarChartOutlined />} onClick={() => openGenerate(null, 'extract')}>提取设定</Button>
           </Tooltip>
           <Tooltip title="检测并合并同名同类型的重复资产（保留有图/有历史的，其余删除）">
             <Button icon={<DeleteOutlined />} onClick={onMerge}>合并重复</Button>
           </Tooltip>
-          <Button size="small" icon={<RadarChartOutlined />} loading={!!generatingIds.__batch__} onClick={onAutoPromptBatch}>批量优化提示词</Button>
+          <Button size="small" icon={<RadarChartOutlined />} loading={!!generatingIds.__batch__} onClick={() => openAutoPrompt()}>批量优化提示词</Button>
           <Button size="small" icon={<PictureOutlined />} onClick={() => openModelSwitcher()}>生成模型</Button>
           <Button icon={<ReloadOutlined />} onClick={load}>刷新</Button>
           {!TYPE_META[activeType]?.auto && (
@@ -521,16 +583,16 @@ export default function AssetCenter({ initialType = 'character', embedded = fals
         />
       </Card>
 
-      {/* 新建/编辑 */}
+      {/* 新建/编辑：字段按目标资产类型（编辑时取资产自身类型，新建时取当前 tab） */}
       <Modal title={editing ? '编辑资产' : `新建${TYPE_META[activeType]?.label}`} open={modalOpen} onCancel={() => setModalOpen(false)} onOk={onSave} okText="保存" width={560}>
         <Form form={form} layout="vertical" style={{ marginTop: 16 }}>
           <Form.Item name="name" label="名称" rules={[{ required: true, message: '请输入名称' }]}>
-            <Input placeholder={TYPE_META[activeType]?.label + '名称'} />
+            <Input placeholder={TYPE_META[editType]?.label + '名称'} />
           </Form.Item>
           <Form.Item name="description" label="描述">
             <Input.TextArea rows={2} placeholder="简要描述" />
           </Form.Item>
-          {activeType === 'character' && (
+          {editType === 'character' && (
             <>
               <Form.Item name="appearance_prompt" label="外貌描述">
                 <Input.TextArea rows={2} placeholder="例如：银发少年，琥珀色眼睛，穿着白色风衣" />
@@ -538,15 +600,24 @@ export default function AssetCenter({ initialType = 'character', embedded = fals
               <Form.Item name="personality_prompt" label="性格特征">
                 <Input.TextArea rows={2} placeholder="例如：沉默寡言但内心温柔" />
               </Form.Item>
-              <Form.Item name="voice_prompt" label="声音特征">
-                <Input placeholder="例如：低沉而温柔" />
+              <Form.Item label="参考音色（选项带音色介绍，选后自动写入下方声音特征）" style={{ marginBottom: 8 }}>
+                <VoiceReferenceSelect value={voiceRefFile} onChange={applyVoiceRef} />
+              </Form.Item>
+              <Form.Item
+                name="voice_prompt"
+                label="声音特征"
+                extra={voiceRefFile
+                  ? `已选参考音色：生成语音样例/配音时将克隆「${voiceRefFile}」的音色（IndexTTS）。想加新音色：把音频放进 ComfyUI 的 input/exampleAudio 目录，回到下拉框点「刷新」`
+                  : '生成语言音色/配音时作为音色依据。想加新音色：把音频放进 ComfyUI 的 input/exampleAudio 目录，回到下拉框点「刷新」'}
+              >
+                <Input.TextArea rows={2} placeholder="例如：低沉而温柔" />
               </Form.Item>
               <Form.Item name="costume_prompt" label="服装设计">
                 <Input.TextArea rows={2} placeholder="服装细节描述" />
               </Form.Item>
             </>
           )}
-          {activeType === 'scene' && (
+          {editType === 'scene' && (
             <>
               <Form.Item name="scene_overview_prompt" label="场景概览">
                 <Input.TextArea rows={2} placeholder="场景整体氛围与布局" />
@@ -556,7 +627,7 @@ export default function AssetCenter({ initialType = 'character', embedded = fals
               </Form.Item>
             </>
           )}
-          {activeType === 'audio' && (
+          {editType === 'audio' && (
             <Form.Item name="voice_prompt" label="配音文本" extra="作为语音合成（TTS）的朗读内容">
               <Input.TextArea rows={3} placeholder="例如：在这座被遗弃的城市里，我听见了风的低语..." />
             </Form.Item>
@@ -568,7 +639,27 @@ export default function AssetCenter({ initialType = 'character', embedded = fals
       </Modal>
 
       {/* 详情 */}
-      <Modal title={detail?.name || '资产详情'} open={!!detail} onCancel={() => setDetail(null)} footer={<Button onClick={() => setDetail(null)}>关闭</Button>} width={620}>
+      <Modal
+        title={detail?.name || '资产详情'}
+        open={!!detail}
+        onCancel={() => setDetail(null)}
+        footer={(
+          <Space>
+            <Button onClick={() => setDetail(null)}>关闭</Button>
+            {/* 详情页直接进入编辑（描述/各提示词字段都可在编辑弹窗修改）；自动入库类型（分镜帧/视频）与列表一致不提供编辑 */}
+            {!TYPE_META[detail?.type]?.auto && (
+              <Button
+                type="primary"
+                icon={<EditOutlined />}
+                onClick={() => { const d = detail; setDetail(null); openEdit(d); }}
+              >
+                编辑
+              </Button>
+            )}
+          </Space>
+        )}
+        width={620}
+      >
         {detail && renderDetail(detail)}
       </Modal>
 
@@ -671,7 +762,7 @@ export default function AssetCenter({ initialType = 'character', embedded = fals
         />
       </Modal>
 
-      {/* 统一「提取 / 生成」参数弹窗：选 API 配置 + 提示词/素材预览 + 参数 */}
+      {/* 统一「提取 / 生成」参数弹窗：选 API 配置 + 提示词/素材预览 + 参数（projectId 供 extract 预览已有资产清单） */}
       <AssetGenerateModal
         open={!!genModal}
         onClose={() => setGenModal(null)}
@@ -681,6 +772,28 @@ export default function AssetCenter({ initialType = 'character', embedded = fals
         asset={genModal?.asset || null}
         mode={genModal?.mode}
         contentPreview={scriptPreview}
+        projectId={id}
+      />
+
+      {/* AI 优化提示词确认弹窗（单资产 / 全项目共用）；执行期间保持打开，失败留在弹窗 */}
+      <AnalysisParamsModal
+        open={!!autoPromptModal}
+        onClose={() => setAutoPromptModal(null)}
+        onConfirm={(params) => {
+          const m = autoPromptModal;
+          if (!m) return undefined;
+          const p = { configId: params.configId, temperature: params.temperature };
+          if (m?.batch) return onAutoPromptBatch(p);
+          return onAutoPrompt(m.assetId, p);
+        }}
+        configs={genConfigs}
+        effective={genEffective}
+        contentPreview=""
+        title="AI 优化提示词确认"
+        okText="开始优化"
+        projectId={id}
+        promptKey="asset_optimize"
+        assetId={autoPromptModal?.batch ? undefined : autoPromptModal?.assetId}
       />
 
       {/* 合并重复确认弹窗：展示将保留/删除的明细，用户确认后才真正删除 */}

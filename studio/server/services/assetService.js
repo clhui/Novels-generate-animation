@@ -5,6 +5,7 @@ const { v4: uuidv4 } = require('uuid');
 const { db } = require('../db');
 const ai = require('./aiClient');
 const genLog = require('./generationLogService');
+const { BASE_PROMPTS } = require('./systemPrompts');
 
 const ASSET_TYPES = ['character', 'scene', 'prop', 'costume', 'audio']; // 手动创建 + 生成能力校验
 const AUTO_TYPES  = ['frame', 'video'];                                 // 仅自动入库（流水线产物）
@@ -39,7 +40,10 @@ function loadStyleContext(projectId) {
 
   const artStyle = style.selectedArtStyle || style.styleDirection || artText;
   const worldRules = swb.rules || wb.rules || '';
-  const locations = (swb.locations && swb.locations.length) ? swb.locations : (wb.locations || []).map((l) => l.name).filter(Boolean);
+  // locations 统一归一为字符串数组（战略/世界观的 locations 可能是字符串或对象数组，直接 .join 会抛「join is not a function」，
+  // 导致分镜生成与预览整体失败——按来源时优先战略拍板，其次 AI 分析）。
+  const rawLocations = (swb.locations && Array.isArray(swb.locations) && swb.locations.length) ? swb.locations : (Array.isArray(wb.locations) ? wb.locations : []);
+  const locations = rawLocations.map((l) => (typeof l === 'string' ? l : (l?.name || ''))).filter(Boolean);
   const timeline = swb.timeline || wb.timeline || '';
   return { artStyle, worldRules, locations, timeline };
 }
@@ -305,6 +309,29 @@ function mergeDuplicates(projectId) {
   return { groups, merged, kept, removed };
 }
 
+const EXTRACT_TYPE_ZH = { character: '角色', scene: '场景', prop: '道具', costume: '服装', audio: '音频' };
+
+/**
+ * 已有资产名清单文本（提取设定防近似重名）：只列可提取的五类资产。
+ * extractFromScript 的 prompt 注入与 promptPreview「提示词组成」展示共用此函数，保证「展示 = 实际注入」。
+ * 返回 '' 表示项目尚无资产。
+ */
+function existingAssetNamesText(projectId) {
+  const rows = db.prepare(
+    "SELECT type, name FROM assets WHERE project_id = ? AND type IN ('character','scene','prop','costume','audio')"
+  ).all(projectId);
+  const byType = {};
+  for (const a of rows) {
+    const n = (a.name || '').trim();
+    if (!n) continue;
+    (byType[a.type] ||= []).push(n);
+  }
+  return Object.entries(byType)
+    .filter(([, names]) => names.length > 0)
+    .map(([type, names]) => `- ${EXTRACT_TYPE_ZH[type] || type}：${names.join('、')}`)
+    .join('\n');
+}
+
 /**
  * 从「改编稿」提取角色/场景/道具/服装/音频设定并自动建档。
  * 改编稿是后续所有步骤的权威文本源（workingTextOf 优先它），比 AI 分析更贴近最终可制作设定。
@@ -319,23 +346,20 @@ async function extractFromScript(projectId, { onProgress, configId, temperature,
 
   onProgress?.(10, '正在读取改编稿设定...');
 
-  // 已有资产名清单：注入 prompt，让 AI 提取时沿用确切的已有的名称，避免「张总」vs「副总裁张总」这类近似名导致的判重失败（差一个字的幂等失效）。
-  const existingRows = db.prepare('SELECT type, name FROM assets WHERE project_id = ?').all(projectId);
-  const existingByType = {};
-  for (const a of existingRows) {
-    const n = (a.name || '').trim();
-    if (!n) continue;
-    (existingByType[a.type] ||= []).push(n);
-  }
-  const existingList = Object.entries(existingByType)
-    .filter(([, names]) => names.length > 0)
-    .map(([type, names]) => `- ${type}（已存在）：${names.join('、')}`)
-    .join('\n');
+  // 已有资产名清单：注入 prompt 让 AI 沿用确切已有名称。判重是 type+name 精确匹配，
+  // 「林远」vs「林远舟」差一个字就会重复建档——必须显式禁止近似改名。
+  const existingList = existingAssetNamesText(projectId);
   const existingBlock = existingList
-    ? `\n请注意，以下【已存在】的设定无需重复提取，且 name 必须沿用上述已有的确切名称（不要自行改写成同义词或近似名），否则会被视为重复而跳过：\n${existingList}\n`
+    ? `\n本项目【已存在】的资产如下（按类型）。重新提取时必须遵守：
+1. 与下面清单同名/同实体的设定无需重复提取（同名会被跳过，不会重复建档）；
+2. 若稿件中的实体与已有资产是同一个（哪怕称呼略有差异：别名、简称、敬称、多一字少一字、加前后缀），name 必须原样沿用下面列出的已有确切名称，禁止改写成近似名或另起新名；
+3. 只有全新的实体才使用新名称。
+已存在清单：
+${existingList}
+`
     : '';
 
-  const system = '你是动画前期设定师。从动画剧集改编稿中提取可制作的角色/场景/道具/服装/音频设定。必须返回严格的 JSON 对象，不要输出任何其他文字。';
+  const system = require('./projectService').systemPromptFor(projectId, 'asset_extract');
   const user = `以下是一份动画剧集改编稿。请通读后提取其中明确出现的人物、场景、关键道具、服装、以及适合配音/音乐/音效的音频设定，供后续逐项生成立绘、场景图、道具图、服装图、音频。
 ${existingBlock}
 提取规则：
@@ -358,7 +382,7 @@ ${existingBlock}
 ${script.slice(0, 12000)}`;
 
   onProgress?.(30, '正在调用 AI 提取设定...');
-  const resp = await ai.chatWithInfoAuto({ system, user, temperature: temperature ?? 0.3 }, configId ? { configId } : undefined);
+  const resp = await ai.chatWithInfoAuto({ system, user, temperature: temperature ?? 0.7 }, configId ? { configId } : undefined);
   const data = ai.extractJson(resp.text, { characters: [], scenes: [], props: [], costumes: [], audios: [] });
 
   try {
@@ -393,6 +417,7 @@ ${script.slice(0, 12000)}`;
   };
 
   // 现有资产：type+name → 已有资产 id（同名时直接更新该资产，保留其生成历史，不再新建重复）
+  const existingRows = db.prepare('SELECT id, type, name FROM assets WHERE project_id = ?').all(projectId);
   const existing = new Map(
     existingRows.map((a) => [`${a.type}::${(a.name || '').trim()}`, a.id])
   );
@@ -447,7 +472,10 @@ ${script.slice(0, 12000)}`;
 function buildPrompt(asset, styleCtx = {}) {
   const art = (styleCtx.artStyle || '').trim();
   const styleTag = art ? `, ${art}` : '';            // 有艺术风格则注入，否则回退硬编码
-  const worldRule = styleCtx.worldRules ? `；世界观设定：${styleCtx.worldRules}` : '';
+  // 不把 worldRules（战略世界观的叙事规则）拼进画面提示词：那是剧情呈现层面的元规则，
+  // 常含角色名/台词（如「通过第7集林晚台词…保持云笙独特性」），喂给文生图会让图里长出
+  // 文字和多余主体，与「no characters」自相矛盾。世界观只供 autoPrompt 等文本步骤参考，
+  // 资产字段里需要哪些视觉细节由优化步骤落笔，这里只信字段本体 + 艺术风格。
   switch (asset.type) {
     case 'character': {
       const parts = [];
@@ -456,7 +484,7 @@ function buildPrompt(asset, styleCtx = {}) {
       if (asset.costume_prompt) parts.push(`服装: ${asset.costume_prompt}`);
       if (asset.prompt) parts.push(asset.prompt);
       const base = parts.join('\n') || asset.description || asset.name;
-      return `${base}${worldRule}, full-body character design, full body visible from head to toe, full-length standing pose, entire figure in frame${styleTag || ', anime style'}, high quality, detailed, 8k, single character, clean background`;
+      return `${base}, full-body character design, full body visible from head to toe, full-length standing pose, entire figure in frame${styleTag || ', anime style'}, high quality, detailed, 8k, single character, clean background`;
     }
     case 'scene': {
       const parts = [];
@@ -464,7 +492,7 @@ function buildPrompt(asset, styleCtx = {}) {
       if (asset.scene_objects_prompt) parts.push(`场景物件: ${asset.scene_objects_prompt}`);
       if (asset.prompt) parts.push(asset.prompt);
       const base = parts.join('\n') || asset.description || asset.name;
-      return `${base}${worldRule}, environment concept art${styleTag || ', anime background'}, cinematic lighting, high quality, detailed, 8k, no characters`;
+      return `${base}, environment concept art${styleTag || ', anime background'}, cinematic lighting, high quality, detailed, 8k, no characters`;
     }
     case 'prop': {
       return `${asset.prompt || asset.description || asset.name}, prop design${styleTag || ', anime style'}, high quality, detailed, clean background`;
@@ -513,7 +541,13 @@ async function generateAsset(assetId, { onProgress, configId, params = {}, promp
     onProgress?.(40, '正在调用 AI 生成...');
     const styleCtx = loadStyleContext(asset.project_id);
     const prompt = promptOverride || buildPrompt(asset, styleCtx);
-    const result = await ai.textToImageAuto(prompt, params, explicit);
+    // params.imageAssetIds 非空数组 → 走图生图：参考图清单按 imageToImage 真实参数形状映射为 params.images
+    // （aiClient 的 stageMedia 负责把资产 id / web 路径解析为 ComfyUI 文件）。带参考图但厂商不支持时 imageToImage
+    // 会直接抛错（不静默降级为文生图）。imageAssetIds 为空/未传 → 文生图，行为完全不变。
+    const refAssetIds = Array.isArray(params.imageAssetIds) ? params.imageAssetIds.filter(Boolean) : [];
+    const result = refAssetIds.length
+      ? await ai.imageToImageAuto(prompt, { ...params, images: refAssetIds }, explicit)
+      : await ai.textToImageAuto(prompt, params, explicit);
 
     if (result.url) {
       await completeWithMeta(asset, result.url, result.configInfo);
@@ -577,7 +611,9 @@ async function generatePortraitBatch(assetId, { angles = PORTRAIT_ANGLES, expres
     try {
       onProgress?.(5 + Math.round((done / total) * 90), `生成肖像 ${done + 1}/${total}: ${label}`);
       const prompt = `${basePrompt}, ${angle} view, ${expression} expression, detailed character portrait, high quality${styleCtx.artStyle ? `, ${styleCtx.artStyle}` : ', 2D animation style'}`;
-      const result = await ai.textToImageAuto(prompt, { ...params, seed: 1000 + done }, explicit);
+      // seed：用户显式填了则用 seed+idx（尊重用户），否则回退 1000+idx 确定性序列
+      const seed = params.seed != null ? Number(params.seed) + done : 1000 + done;
+      const result = await ai.textToImageAuto(prompt, { ...params, seed }, explicit);
       let url = result.url || '';
       if (!url && (result.taskId || result.id)) {
         const output = await ai.pollTask(result.config, result.taskId || result.id);
@@ -590,7 +626,7 @@ async function generatePortraitBatch(assetId, { angles = PORTRAIT_ANGLES, expres
         try {
           genLog.log({
             project_id: asset.project_id, content_type: 'image', target_type: 'asset', target_id: asset.id,
-            configInfo: result.configInfo, prompt, params: { angle, expression, seed: 1000 + done }, result_path: url,
+            configInfo: result.configInfo, prompt, params: { angle, expression, seed }, result_path: url,
             summary: `${asset.name} 肖像 ${label}`,
           });
         } catch (e) { console.warn('[GenLog] 肖像记录失败:', e.message); }
@@ -620,6 +656,16 @@ async function generatePortraitBatch(assetId, { angles = PORTRAIT_ANGLES, expres
 }
 
 /**
+ * 从 voice_prompt 解析【参考音色】行（VoiceReferenceSelect 选中时写入，格式「【参考音色】文件名｜介绍」）。
+ * 有该行 = 用户为角色指定了音色克隆参考 → 配音应走 voiceClone（IndexTTS）而非注册音色 TTS。
+ * 返回参考文件名（可能含扩展名），无则 ''。
+ */
+function parseVoiceRef(voicePrompt) {
+  const m = /【参考音色】\s*(.+?)(?:\s*[｜|]\s*|\s*$)/m.exec(String(voicePrompt || ''));
+  return (m?.[1] || '').trim();
+}
+
+/**
  * 生成配音（TTS）—— audio 类型资产
  * 文本优先级: 传入 text > voice_prompt > description > name
  */
@@ -634,14 +680,19 @@ async function generateVoice(assetId, { text, onProgress, configId, params = {},
   update(assetId, { status: 'generating', error: '' });
   onProgress?.(10, '准备配音文本...');
   const explicit = configId ? { configId } : undefined;
+  // voice_prompt 带【参考音色】行 → 走声音克隆（IndexTTS）；否则走注册音色 TTS 降级链
+  const voiceRef = parseVoiceRef(asset.voice_prompt);
 
   try {
-    onProgress?.(40, '正在合成语音...');
-    const result = await ai.textToVoiceAuto(speechText, params, explicit);
+    onProgress?.(40, voiceRef ? '正在克隆音色合成语音...' : '正在合成语音...');
+    // 音色提示词：显式传入的 voice_hint/voiceHint 优先，否则用资产 voice_prompt（对齐 generateVoiceSamples）
+    const result = voiceRef
+      ? await ai.voiceCloneAuto(speechText, { ...params, audio: voiceRef }, explicit)
+      : await ai.textToVoiceAuto(speechText, { ...params, voiceHint: params.voice_hint || params.voiceHint || asset.voice_prompt || '' }, explicit);
 
-    let webPath = '';
+    let webPath = result.url || '';
     // OpenAI TTS 同步返回 buffer
-    if (result.buffer) {
+    if (!webPath && result.buffer) {
       const { saveBufferToUploads } = require('./fileStorage');
       webPath = await saveBufferToUploads(result.buffer, { ext: 'mp3', prefix: 'tts' });
     }
@@ -671,6 +722,7 @@ async function generateVoice(assetId, { text, onProgress, configId, params = {},
     try { metadata = JSON.parse(asset.metadata || '{}'); } catch {}
     if (!metadata.sub_type) metadata.sub_type = 'dialogue';
     if (result.configInfo) metadata.generatedBy = result.configInfo;
+    if (voiceRef) metadata.voiceRef = voiceRef;
 
     db.prepare(`
       UPDATE assets SET status = 'completed', file_path = ?, metadata = ?, error = '', updated_at = datetime('now','localtime')
@@ -694,8 +746,9 @@ async function generateVoice(assetId, { text, onProgress, configId, params = {},
 }
 
 /**
- * 生成场景音乐（BGM）—— audio 类型资产
- * 走 text2music 能力（ComfyUI AceStep / Stable Audio），metadata.sub_type 记 bgm，合成时作背景音乐。
+ * 生成场景音乐（BGM）—— audio 类型资产。
+ * 无歌词：走 text2music 能力（ComfyUI AceStep / Stable Audio），metadata.sub_type 记 bgm。
+ * 传了 params.lyrics：改走 text2song（风格=音乐描述，歌词=lyrics），sub_type 记 song。
  * 音乐描述优先级: 传入 text > description > name
  */
 async function generateMusic(assetId, { text, onProgress, configId, params = {}, promptOverride } = {}) {
@@ -706,13 +759,18 @@ async function generateMusic(assetId, { text, onProgress, configId, params = {},
   const musicDesc = (promptOverride || text || asset.description || asset.name || '').trim();
   if (!musicDesc) throw new Error('缺少音乐描述，请在描述中填写或生成时传入');
 
+  const lyrics = String(params.lyrics || '').trim();
+  const isSong = lyrics.length > 0;
+
   update(assetId, { status: 'generating', error: '' });
-  onProgress?.(10, '准备音乐提示词...');
+  onProgress?.(10, isSong ? '准备歌曲提示词...' : '准备音乐提示词...');
   const explicit = configId ? { configId } : undefined;
 
   try {
-    onProgress?.(40, '正在生成音乐...');
-    const result = await ai.textToMusicAuto(musicDesc, params, explicit);
+    onProgress?.(40, isSong ? '正在生成歌曲...' : '正在生成音乐...');
+    const result = isSong
+      ? await ai.textToSongAuto(musicDesc, { ...params, lyrics }, explicit)
+      : await ai.textToMusicAuto(musicDesc, params, explicit);
     let webPath = result.url || '';
     // 云端返回 http → 落盘本地
     if (webPath && /^https?:\/\//i.test(webPath)) {
@@ -724,10 +782,11 @@ async function generateMusic(assetId, { text, onProgress, configId, params = {},
       throw new Error('未获取到音乐结果');
     }
 
-    // metadata：sub_type=bgm（背景音乐）；合并生成来源
+    // metadata：sub_type=bgm（背景音乐）或 song（歌曲）；合并生成来源
     let metadata = {};
     try { metadata = JSON.parse(asset.metadata || '{}'); } catch {}
-    metadata.sub_type = 'bgm';
+    metadata.sub_type = isSong ? 'song' : 'bgm';
+    if (isSong) metadata.lyrics = lyrics;
     if (result.configInfo) metadata.generatedBy = result.configInfo;
 
     db.prepare(`
@@ -750,6 +809,65 @@ async function generateMusic(assetId, { text, onProgress, configId, params = {},
   }
 }
 
+/** 注册一条「资产视频」资产（type=video，关联源资产），返回资产 id。 */
+function registerAssetVideo({ projectId, name, url, sourceAssetId, configInfo = {} }) {
+  const id = uuidv4();
+  const metadata = { autoCreated: true, category: 'asset_video', sub_type: 'visual', sourceAssetId, tags: ['视频', 'auto'], generatedBy: configInfo || {} };
+  db.prepare(`
+    INSERT INTO assets (id, project_id, type, name, description, file_path,
+      thumb_path, related_asset_id, metadata, status, error)
+    VALUES (?, ?, 'video', ?, ?, ?, '', ?, ?, 'completed', '')
+  `).run(id, projectId, name, name, url, JSON.stringify(metadata), sourceAssetId);
+  return id;
+}
+
+/**
+ * 资产生成视频（images2video：多张参考图 → 视频）。
+ * 参考图 = 源资产主图 + metadata.variants 里的图片（web 路径，stageMedia 直接接受）。
+ * 产物注册为 type=video 资产并关联源资产。返回 { url, assetId }。
+ */
+async function generateVideo(assetId, { onProgress, configId, params = {}, promptOverride } = {}) {
+  const asset = getById(assetId);
+  if (!asset) throw new Error('资产不存在');
+  if (!['character', 'scene'].includes(asset.type)) throw new Error('只有角色/场景资产支持生成视频');
+  if (!asset.file_path) throw new Error('资产还没有图片，请先生成');
+  const speech = (promptOverride || asset.appearance_prompt || asset.scene_overview_prompt || asset.prompt || asset.name || '').trim();
+  if (!speech) throw new Error('缺少提示词，请在生成时传入或填写资产描述');
+
+  let meta = {}; try { meta = JSON.parse(asset.metadata || '{}'); } catch {}
+  let variants = []; try { variants = Array.isArray(meta.variants) ? meta.variants : []; } catch {}
+  // 参考图来源：params.imageAssetIds 非空数组时用它替换默认集合（主图 + variants 图）；否则维持原行为。
+  // 资产 id / web 路径均由 aiClient stageMedia 按现有路径解析，注入链路不变，只换来源清单。
+  const overrideRefs = Array.isArray(params.imageAssetIds) ? params.imageAssetIds.filter(Boolean) : [];
+  const refImgs = overrideRefs.length
+    ? overrideRefs
+    : [asset.file_path, ...(variants.map((v) => v.file_path).filter(Boolean))];
+  const imageAssetIds = [...new Set(refImgs)].slice(0, 4);
+
+  onProgress?.(10, '生成视频中（需要数分钟）...');
+  const explicit = configId ? { configId } : undefined;
+  const result = await ai.imagesToVideoAuto(speech, {
+    imageAssetIds,
+    duration: params.duration,
+    width: params.width,
+    height: params.height,
+    steps: params.steps,
+    seed: params.seed,
+    negativePrompt: params.negative_prompt || params.negativePrompt,
+  }, explicit);
+  const url = result.url || '';
+  if (!url) throw new Error('视频生成未返回结果');
+  const vidId = registerAssetVideo({ projectId: asset.project_id, name: `${asset.name} · 视频`, url, sourceAssetId: asset.id, configInfo: result.configInfo });
+  try {
+    genLog.log({
+      project_id: asset.project_id, content_type: 'video', target_type: 'asset', target_id: vidId,
+      configInfo: result.configInfo, result_path: url, summary: `${asset.name} 生视频（${imageAssetIds.length} 参考图）`,
+    });
+  } catch (e) { console.warn('[GenLog] 资产视频记录失败:', e.message); }
+  onProgress?.(100, '视频生成完成');
+  return { success: true, url, assetId: vidId };
+}
+
 /** 各资产类型 → 可 AI 优化的提示词字段 key */
 const PROMPT_FIELDS = {
   character: ['appearance_prompt', 'personality_prompt', 'voice_prompt', 'costume_prompt'],
@@ -764,7 +882,29 @@ const TYPE_ZH = { character: '角色', scene: '场景', prop: '道具', costume:
  * 根据资产信息 + 项目风格/世界观，AI 自动生成/优化该资产的提示词描述字段（写回原字段）。
  * 用于提取/分析后把粗糙提示词打磨得更具体、一致、可直接用于生成。
  */
-async function autoPrompt(assetId, { onProgress } = {}) {
+/**
+ * 改编稿中与资产相关的片段（步骤5/6 ← 步骤4 衔接）：取改编稿里出现该资产名的前 2 处上下文，
+ * 一处都没有则回退稿子开头总览。让提示词优化落在剧本实际描写上，而不是只凭分析档案的只言片语。
+ */
+function adaptationExcerptsOf(projectId, name, span = 200) {
+  const p = db.prepare('SELECT adapted_script FROM projects WHERE id = ?').get(projectId) || {};
+  const script = String(p.adapted_script || '').trim();
+  if (!script) return [];
+  const excerpts = [];
+  if (name) {
+    let from = 0;
+    while (excerpts.length < 2) {
+      const idx = script.indexOf(name, from);
+      if (idx < 0) break;
+      excerpts.push(script.slice(Math.max(0, idx - span), idx + span).trim());
+      from = idx + name.length;
+    }
+  }
+  if (excerpts.length === 0) excerpts.push(script.slice(0, span * 2));
+  return excerpts;
+}
+
+async function autoPrompt(assetId, { onProgress, temperature, configId } = {}) {
   const asset = getById(assetId);
   if (!asset) throw new Error('资产不存在');
   const fields = PROMPT_FIELDS[asset.type];
@@ -773,8 +913,10 @@ async function autoPrompt(assetId, { onProgress } = {}) {
   const label = TYPE_ZH[asset.type] || asset.type;
 
   onProgress?.(20, '读取项目风格/世界观...');
-  const system = '你是动画前期设定师。根据资产信息与项目风格/世界观，优化该资产的各提示词字段，使其更具体、一致、可直接用于 AI 生成。必须返回严格的 JSON 对象。';
-  const user = `为以下${label}资产优化提示词描述（保留原有合理内容、补足细节、风格统一）：
+  const excerpts = adaptationExcerptsOf(asset.project_id, asset.name);
+  const system = require('./projectService').systemPromptFor(asset.project_id, 'asset_optimize');
+  const user = `为以下${label}资产优化提示词描述（保留原有合理内容、补足细节、风格统一）。
+硬性要求：各字段只写「画面可直接呈现」的视觉描述；项目艺术风格/世界观只是参考基调，禁止把世界观设定原文、剧情呈现规则、台词、角色间关系等元信息照抄进字段（它们喂给文生图会让图里出现文字和多余主体）。
 名称：${asset.name}
 已有描述：${asset.description || ''}
 ${asset.appearance_prompt ? '已有外貌：' + asset.appearance_prompt : ''}
@@ -786,19 +928,23 @@ ${asset.scene_objects_prompt ? '已有场景物件：' + asset.scene_objects_pro
 ${asset.prompt ? '已有绘画提示词：' + asset.prompt : ''}
 项目艺术风格：${styleCtx.artStyle || '（未定）'}
 项目世界观：${styleCtx.worldRules || '（未定）'}
+${excerpts.length ? `\n改编稿相关片段（本资产的提示词优先与这些剧本描写保持一致）：\n${excerpts.map((s, i) => `(${i + 1}) …${s}…`).join('\n')}` : ''}
 
 输出 JSON 对象（字段名用下划线，只输出存在的字段，多项用英文分号连接，覆盖旧值）：
 ${JSON.stringify(Object.fromEntries(fields.map((f) => [f, ''])))}`;
 
   onProgress?.(45, '正在生成/优化提示词...');
-  const resp = await ai.chatWithInfoAuto({ system, user, temperature: 0.5 });
+  const resp = await ai.chatWithInfoAuto({ system, user, temperature: temperature != null ? Number(temperature) : 0.7 }, configId ? { configId } : undefined);
   const data = ai.extractJson(resp.text, {});
   const patch = {};
   for (const f of fields) {
     if (typeof data[f] === 'string' && data[f].trim()) patch[f] = data[f].trim();
   }
   if (Object.keys(patch).length === 0) throw new Error('提示词生成未返回有效内容');
-  update(assetId, { ...patch, __changeType: 'auto_prompt' });
+  // 标记提示词已基于改编稿优化过（批量生成据此跳过重复优化，不覆盖后续手工调整）
+  let meta = {}; try { meta = JSON.parse(asset.metadata || '{}'); } catch {}
+  meta.promptSource = 'adapted';
+  update(assetId, { ...patch, metadata: meta, __changeType: 'auto_prompt' });
   onProgress?.(100, '提示词已更新');
 
   try {
@@ -810,18 +956,52 @@ ${JSON.stringify(Object.fromEntries(fields.map((f) => [f, ''])))}`;
   return { success: true, updated: Object.keys(patch) };
 }
 
-/** 批量优化项目内所有非自动资产的提示词。返回处理数 */
-async function autoPromptProject(projectId, { onProgress } = {}) {
-  const rows = db.prepare(
+/** 全项目批量优化的目标资产（非 frame/video）。autoPromptProject 执行与 promptPreview「提示词组成」展示共用此函数，保证「展示 = 实际注入」。 */
+function autoPromptTargets(projectId) {
+  return db.prepare(
     `SELECT id, name, type FROM assets WHERE project_id = ? AND type NOT IN ('frame','video') ORDER BY type, created_at`
   ).all(projectId);
+}
+
+/** 批量优化项目内所有非自动资产的提示词。返回处理数。
+ *  逐资产进度带「(序号/总数) 资产名：」前缀——autoPrompt 内部的通用消息（如「正在生成/优化提示词...」）
+ *  不再覆盖批量上下文，能看出在优化哪个/第几个/还剩几个；百分比映射整体区间且只前进不回退。 */
+async function autoPromptProject(projectId, { onProgress, temperature, configId } = {}) {
+  const rows = autoPromptTargets(projectId);
+  if (!rows.length) return 0;
+  onProgress?.(4, `共 ${rows.length} 个资产待优化提示词`);
   let done = 0;
   for (let i = 0; i < rows.length; i++) {
     const a = rows[i];
-    onProgress?.(5 + Math.round((i / Math.max(1, rows.length)) * 90), `优化提示词：${a.name}...`);
-    try { await autoPrompt(a.id, { onProgress }); done++; } catch (e) { console.warn(`[提示词] ${a.name} 优化失败:`, e.message); }
+    let high = 0;
+    const prog = (p, m) => {
+      const ratio = Math.min(1, Math.max(0, (p || 0) / 100));
+      high = Math.max(high, 5 + Math.round(((i + ratio) / Math.max(1, rows.length)) * 90));
+      onProgress?.(high, `(${i + 1}/${rows.length}) ${a.name}：${m || '优化中'}`);
+    };
+    prog(0, '开始优化');
+    try { await autoPrompt(a.id, { onProgress: prog, temperature, configId }); done++; } catch (e) { console.warn(`[提示词] ${a.name} 优化失败:`, e.message); }
   }
   return done;
+}
+
+/**
+ * 步骤衔接（步骤5/6 ← 步骤4）：批量生成前确保资产提示词已基于改编稿+战略优化过一次。
+ * metadata.promptSource === 'adapted' 时跳过（autoPrompt 成功即置标记；用户后续手动优化不会被重复覆盖）。
+ * 优化失败不抛出——降级用现有档案继续生成。
+ */
+async function ensureAdaptedPrompts(assetId, { onProgress, configId, temperature } = {}) {
+  const asset = getById(assetId);
+  if (!asset) return false;
+  let meta = {}; try { meta = JSON.parse(asset.metadata || '{}'); } catch {}
+  if (meta.promptSource === 'adapted') return false;
+  try {
+    await autoPrompt(assetId, { onProgress, configId, temperature });
+    return true;
+  } catch (e) {
+    console.warn(`[资产] ${asset.name} 提示词优化失败（用现有档案继续）:`, e.message);
+    return false;
+  }
 }
 
 const VOICE_SAMPLE_TYPES = ['greeting', 'laugh', 'cry', 'characteristic'];
@@ -833,14 +1013,43 @@ const VOICE_SAMPLE_TEXT = {
 };
 const VOICE_SAMPLE_ZH = { greeting: '问候', laugh: '大笑', cry: '哭泣', characteristic: '招牌台词' };
 
+// 单样本总时长上限：textToVoiceAuto 走失败降级链，链上每个配置各等满超时（120s×N），
+// 实测把任务锁卡了 14 分钟。超时按失败落空继续；在途请求自然结束后结果被丢弃（不落库，无副作用）。
+const VOICE_SAMPLE_TIMEOUT_MS = 180000;
+function withTimeout(p, ms, label) {
+  return Promise.race([
+    p,
+    new Promise((_, reject) => setTimeout(() => reject(new Error(`${label}超时（${Math.round(ms / 1000)}s）`)), ms)),
+  ]);
+}
+
+/**
+ * 角色性别推断（按性别选注册音色用）：voice_prompt 的声音描述最权威（男声/少女/磁性/male voice…），
+ * 其次 description 的自指身份词（男主/少年/小姐…）。刻意不看 personality_prompt 和亲属称呼——
+ * 「为救妹妹」「母亲被害」这类背景故事是误判的主要来源。都命中或都无命中返回 ''——不猜，回落配置默认音色。
+ */
+function inferGender(asset) {
+  const voiceText = String(asset?.voice_prompt || '');
+  if (/男声|男音|男嗓|少年|大叔|老年男|磁性/.test(voiceText)) return 'male';
+  if (/女声|女音|女嗓|少女|御姐|萝莉|女郎/.test(voiceText)) return 'female';
+  if (/male voice|masculine|young male|deep male/i.test(voiceText)) return 'male';
+  if (/female voice|feminine|soft female/i.test(voiceText)) return 'female';
+  const text = String(asset?.description || '');
+  const male = /男主|男主角|男性|男人|男孩|青年男子|中年男子|老者|老翁|王爷|公子|王子|先生/.test(text);
+  const female = /女主|女主角|女性|女人|女孩|青年女子|中年女子|老妪|王妃|夫人|小姐|公主|女郎/.test(text);
+  if (male && !female) return 'male';
+  if (female && !male) return 'female';
+  return '';
+}
+
 /**
  * 批量生成角色语音样例（一致性素材集）
- * 用角色 voice_prompt（音色）作为语音参数，逐条合成 greeting/laugh/cry/characteristic 样例；
- * 单条失败不中断，落库留空继续。成功写 metadata.voiceSamples。
+ * 用角色 voice_prompt（音色）作为语音参数合成样例；单条失败不中断，落库留空继续。成功写 metadata.voiceSamples。
+ * 默认只生成 1 条「问候」——样例的用途是后期参考音色，一条即可；全量 4 类可用 opts.types 显式指定。
  * @param {string} assetId 角色资产 id
  * @param {{types?: string[], onProgress?: Function}} opts
  */
-async function generateVoiceSamples(assetId, { types = VOICE_SAMPLE_TYPES, onProgress, configId, params = {}, promptOverride } = {}) {
+async function generateVoiceSamples(assetId, { types = ['greeting'], onProgress, configId, params = {}, promptOverride } = {}) {
   const asset = getById(assetId);
   if (!asset) throw new Error('资产不存在');
   if (asset.type !== 'character') throw new Error('只有角色资产支持语音样例生成');
@@ -850,8 +1059,13 @@ async function generateVoiceSamples(assetId, { types = VOICE_SAMPLE_TYPES, onPro
   const { saveBufferToUploads, saveRemoteToUploads } = require('./fileStorage');
   // 音色：必须用配置里注册的 voice id（qwen3-tts 等只认注册音色）。
   // 角色 voice_prompt（描述式）作为音色提示词 hint 一并传给 TTS，用于 CosyVoice 等支持描述式音色的模型。
-  // 具体 voice id 由各配置自身 extra.voice 决定（降级链上每家的注册音色可能不同，不强制默认配置的音色）。
+  // 音色按角色性别解析（aiClient：显式voice > 配置voice_male/voice_female > 厂商性别默认 > extra.voice），
+  // 推断不出性别传空 → 各配置走自己的默认 voice；降级链上每家按自身 extra 解析，不串用别家注册 id。
+  // voice_prompt 带【参考音色】行时改走 voiceClone（IndexTTS 音色克隆）——
+  // 克隆失败直接记该样例失败，不回退注册音色（回退会产出与参考无关的音色，误导用户）。
   const voiceHint = asset.voice_prompt || '';
+  const gender = inferGender(asset);
+  const voiceRef = parseVoiceRef(asset.voice_prompt);
 
   update(assetId, { status: 'generating', error: '' });
 
@@ -863,10 +1077,16 @@ async function generateVoiceSamples(assetId, { types = VOICE_SAMPLE_TYPES, onPro
     try {
       onProgress?.(5 + Math.round((okCount / types.length) * 90), `生成语音样例 ${samples.length + 1}/${types.length}: ${label}`);
       const text = VOICE_SAMPLE_TEXT[type] || '这是语音样例。';
-      const result = await ai.textToVoiceAuto(text, { ...params, voiceHint }, explicit);
+      const result = await withTimeout(
+        voiceRef
+          ? ai.voiceCloneAuto(text, { ...params, audio: voiceRef }, explicit)
+          : ai.textToVoiceAuto(text, { ...params, voiceHint, gender }, explicit),
+        VOICE_SAMPLE_TIMEOUT_MS,
+        `语音样例 ${label}`,
+      );
 
-      let webPath = '';
-      if (result.buffer) {
+      let webPath = result.url || '';
+      if (!webPath && result.buffer) {
         webPath = await saveBufferToUploads(result.buffer, { ext: 'mp3', prefix: 'sample' });
       } else if (result.audioUrl) {
         webPath = await saveRemoteToUploads(result.audioUrl, { ext: 'mp3', prefix: 'sample' });
@@ -895,6 +1115,8 @@ async function generateVoiceSamples(assetId, { types = VOICE_SAMPLE_TYPES, onPro
   let metadata = {};
   try { metadata = JSON.parse(asset.metadata || '{}'); } catch {}
   metadata.voiceSamples = samples;
+  metadata.voiceGender = gender || ''; // 记录本次音色按什么性别解析的（''=没推断出，用配置默认），便于排查与重生成对比
+  if (voiceRef) metadata.voiceRef = voiceRef; // 记录本次走音色克隆用的参考文件，便于排查与重生成对比
 
   if (okCount === 0) {
     metadata.generatedBy = metadata.generatedBy || {};
@@ -936,7 +1158,9 @@ async function generateSceneImages(assetId, { angles = SCENE_ANGLES, onProgress,
     try {
       onProgress?.(5 + Math.round((done / total) * 90), `生成场景参考图 ${done + 1}/${total}: ${label}`);
       const prompt = `${basePrompt}, ${angle} view, ${label} angle, environment concept art, cinematic lighting, high quality, detailed, no characters`;
-      const result = await ai.textToImageAuto(prompt, { ...params, seed: 1000 + done }, explicit);
+      // seed：用户显式填了则用 seed+idx（尊重用户），否则回退 1000+idx 确定性序列
+      const seed = params.seed != null ? Number(params.seed) + done : 1000 + done;
+      const result = await ai.textToImageAuto(prompt, { ...params, seed }, explicit);
       let url = result.url || '';
       if (!url && (result.taskId || result.id)) {
         const output = await ai.pollTask(result.config, result.taskId || result.id);
@@ -948,7 +1172,7 @@ async function generateSceneImages(assetId, { angles = SCENE_ANGLES, onProgress,
         try {
           genLog.log({
             project_id: asset.project_id, content_type: 'image', target_type: 'asset', target_id: asset.id,
-            configInfo: result.configInfo, prompt, params: { angle, seed: 1000 + done }, result_path: url,
+            configInfo: result.configInfo, prompt, params: { angle, seed }, result_path: url,
             summary: `${asset.name} 场景参考图 ${label}`,
           });
         } catch (e) { console.warn('[GenLog] 场景参考图记录失败:', e.message); }
@@ -990,11 +1214,11 @@ function promptPreview(assetId) {
     let meta = {};
     try { meta = JSON.parse(asset.metadata || '{}'); } catch {}
     const sub = meta.sub_type || 'dialogue';
-    const apiType = sub === 'bgm' ? 'text2music' : 'text2voice';
-    const prompt = sub === 'bgm'
+    const apiType = sub === 'bgm' ? 'text2music' : sub === 'song' ? 'text2song' : 'text2voice';
+    const prompt = sub === 'bgm' || sub === 'song'
       ? (asset.description || asset.name || '')
       : (asset.voice_prompt || asset.description || asset.name || '');
-    return { prompt, apiType, material: { sub_type: sub, voice_prompt: asset.voice_prompt || '' } };
+    return { prompt, apiType, material: { sub_type: sub, voice_prompt: asset.voice_prompt || '', lyrics: meta.lyrics || '' } };
   }
   // 图片类（character/scene/prop/costume/frame）：用 buildPrompt 汇编真实提示词
   return {
@@ -1010,4 +1234,4 @@ function promptPreview(assetId) {
   };
 }
 
-module.exports = { list, getById, create, update, remove, contentHistory, rollbackAsset, scanDuplicates, mergeDuplicates, mergeAssetGroup, generateAsset, generateVoice, generateMusic, generateVoiceSamples, generatePortraitBatch, generateSceneImages, buildPrompt, loadStyleContext, extractFromScript, promptPreview, autoPrompt, autoPromptProject, ASSET_TYPES, AUTO_TYPES, ALL_TYPES, PORTRAIT_ANGLES, PORTRAIT_EXPRESSIONS, VOICE_SAMPLE_TYPES, SCENE_ANGLES };
+module.exports = { list, getById, create, update, remove, contentHistory, rollbackAsset, scanDuplicates, mergeDuplicates, mergeAssetGroup, generateAsset, generateVoice, generateMusic, generateVideo, generateVoiceSamples, generatePortraitBatch, generateSceneImages, buildPrompt, loadStyleContext, extractFromScript, promptPreview, autoPrompt, autoPromptProject, autoPromptTargets, ensureAdaptedPrompts, adaptationExcerptsOf, existingAssetNamesText, inferGender, PROMPT_FIELDS, ASSET_TYPES, AUTO_TYPES, ALL_TYPES, PORTRAIT_ANGLES, PORTRAIT_EXPRESSIONS, VOICE_SAMPLE_TYPES, SCENE_ANGLES };

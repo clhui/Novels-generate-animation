@@ -7,7 +7,7 @@ const { db } = require('../db');
 const ai = require('../services/aiClient');
 const comfyuiClient = require('../services/comfyuiClient');
 const { saveRemoteToUploads, saveBufferToUploads } = require('../services/fileStorage');
-const { capabilityMetas, mediaAggregate, computeIgnored, providerOf, buildInjectableParams } = require('../services/paramRegistry');
+const { capabilityMetas, mediaAggregate, computeIgnored, providerOf, buildInjectableParams, paramsOf, MOCK_PROMPTS } = require('../services/paramRegistry');
 const axios = require('axios');
 
 const router = Router();
@@ -15,27 +15,70 @@ const router = Router();
 /**
  * 把异常转成可读错误信息：axios 的网络错误只有"Request failed with status code 400"，
  * 上游（Agnes/OpenAI 等）的真实错误在 e.response.data 里，尽量透出。
+ * 兼容各种上游响应形态：字符串 / {error:{message}} / {error:"..."} / {message} /
+ * {detail} / 其他小对象序列化兜底，避免「调试失败」面板显示空错误。
  */
 function describeError(e) {
   let msg = e.message || String(e);
   const data = e.response?.data;
+  const pick = (v) => typeof v === 'string' && v.trim() ? v.trim().slice(0, 500) : '';
   if (typeof data === 'string' && data.trim()) {
-    msg = `${msg}（${data.trim().slice(0, 500)}）`;
-  } else if (data?.error?.message) {
-    msg = `${msg}（${data.error.message.slice(0, 500)}）`;
-  } else if (data?.message) {
-    msg = `${msg}（${data.message.slice(0, 500)}）`;
+    msg = `${msg}（${pick(data)}）`;
+  } else if (typeof data === 'object' && data) {
+    const inner = pick(data?.error?.message)
+      || pick(data?.error)
+      || pick(data?.message)
+      || pick(data?.detail)
+      || pick(data?.msg)
+      || pick(data?.reason);
+    if (inner) msg = `${msg}（${inner}）`;
+    else {
+      try { const j = JSON.stringify(data).slice(0, 500); if (j && j !== '{}') msg = `${msg}（${j}）`; } catch {}
+    }
   }
   return msg;
 }
 
-// 配置列表
+// 配置列表（附带工作流尺寸范式 + 消费参数清单，供弹窗按所选配置过滤展示）
 router.get('/', (req, res) => {
-  res.json(ai.getAllConfigs());
+  res.json(ai.getAllConfigs().map((c) => ({ ...c, resolution_style: ai.resolutionStyleOf(c), consumed_params: ai.consumedParamsOf(c) })));
 });
 
 // 内置能力清单（默认项，用户可在「能力管理」增删改排序；settings 覆盖合并，仿 scenario_rules）
 // 默认项现派生自 paramRegistry.CAPABILITIES（唯一注册表），本页不再自行维护键/名/图标/顺序。
+
+// 能力声明的输出类型（能力管理页可覆盖内置默认）；未配置回退 fallback，决定调试响应的 mediaType（前端预览按它渲染）
+function registryOutputType(apiType, fallback) {
+  try {
+    return capabilityMetas().find((c) => c.key === apiType)?.output_type || fallback;
+  } catch { return fallback; }
+}
+
+// 以落盘文件扩展名为准判定媒体类型（比上游返回值可靠：视频曾被误判成 image 导致前端按图片渲染 .mp4 破图）
+const extMediaTypeOf = (url) => {
+  const ext = String(url || '').split('?')[0].match(/\.([a-z0-9]+)$/i)?.[1] || '';
+  if (/^(mp4|webm|mov|mkv|avi|m4v)$/i.test(ext)) return 'video';
+  if (/^(mp3|wav|ogg|m4a|flac|aac|aiff)$/i.test(ext)) return 'audio';
+  if (/^(png|jpe?g|webp|gif|bmp)$/i.test(ext)) return 'image';
+  return '';
+};
+// 媒体类型优先级：扩展名推断 > 上游 result.mediaType > 能力声明
+const mediaTypeOf = (url, upstream, capKey, fallback) => extMediaTypeOf(url) || upstream || registryOutputType(capKey, fallback);
+
+// ref 家族必填媒体槽位校验：读能力注册表里 required:true 的 media_ref 参数，
+// 按 role 聚合判空，返回缺失的中文标签（如「音频」），空数组表示必填槽位齐全。
+function requiredSlotLabels(capKey, agg) {
+  const roleLabel = { images: '图片', videos: '视频', audios: '音频' };
+  const roleKey = { images: 'imageAssetIds', videos: 'videoAssetIds', audios: 'audioAssetIds' };
+  const requiredRoles = new Set(
+    (paramsOf(capKey) || []).filter((p) => p.type === 'media_ref' && p.required).map((p) => p.role)
+  );
+  const missing = [];
+  for (const role of requiredRoles) {
+    if ((agg[roleKey[role]] || []).length === 0) missing.push(roleLabel[role] || role);
+  }
+  return missing;
+}
 
 // 能力清单：默认 + 用户自定义合并（按 key，用户项覆盖默认项；纯新增项追加）
 router.get('/capabilities', (req, res) => {
@@ -59,7 +102,7 @@ router.delete('/capabilities', (req, res) => {
 
 // 各能力当前生效配置（默认优先）——供全局模型切换器展示
 router.get('/effective', (req, res) => {
-  res.json(ai.getEffectiveConfigs());
+  res.json(ai.getEffectiveConfigs().map((e) => ({ ...e, resolution_style: ai.resolutionStyleOf(e.config), consumed_params: ai.consumedParamsOf(e.config) })));
 });
 
 // 设为某能力的默认配置（同能力互斥）
@@ -131,7 +174,8 @@ router.post('/test', async (req, res) => {
       const reply = await ai.chat(config, { system: '只回复两个字：正常', user: '测试', maxTokens: 10 });
       res.json({ success: true, reply: String(reply).slice(0, 50) });
     } else {
-      res.json({ success: true, message: '配置已保存，生成时验证' });
+      // F11：无连通测试项的能力不再回「已验证」错觉，指引用 debug 真实调用
+      res.json({ success: false, error: '该能力无连通测试项，请用「调试」发起真实调用验证' });
     }
   } catch (e) {
     res.json({ success: false, error: describeError(e) });
@@ -142,6 +186,7 @@ router.post('/test', async (req, res) => {
  * 获取供应商模型列表（OpenAI 兼容：GET {base}/models，兼容 DeepSeek / OpenAI / 阿里 DashScope）
  * endpoint 常带 /chat/completions（如 https://api.deepseek.com/v1/chat/completions），剥掉后拼 /models。
  * DashScope 原生端点（/api/v1/services/...）没有 OpenAI 兼容 /models，切到 compatible-mode 拉取。
+ * Anthropic 不走 Bearer（需 x-api-key + anthropic-version），单独分支。
  * 返回 [{ id, owned_by }]，id 即模型名。
  */
 router.post('/models', async (req, res) => {
@@ -151,11 +196,13 @@ router.post('/models', async (req, res) => {
   const url = /\/api\/v1\/services\//.test(base)
     ? 'https://dashscope.aliyuncs.com/compatible-mode/v1/models'
     : `${base}/models`;
+  // Anthropic 的 /models 不走 OpenAI Bearer，需 x-api-key + anthropic-version 头；响应 data[].id 与兼容映射一致
+  const isAnthropic = /anthropic\.com/i.test(base);
+  const headers = isAnthropic
+    ? { 'x-api-key': api_key, 'anthropic-version': '2023-06-01' }
+    : { Authorization: `Bearer ${api_key}` };
   try {
-    const r = await axios.get(url, {
-      headers: { Authorization: `Bearer ${api_key}` },
-      timeout: 15000,
-    });
+    const r = await axios.get(url, { headers, timeout: 15000 });
     const models = (r.data?.data || [])
       .filter((m) => m && m.id)
       .map((m) => ({ id: m.id, owned_by: m.owned_by || '' }));
@@ -209,13 +256,14 @@ router.post('/debug', async (req, res) => {
       try { presetParams = JSON.parse(preset.parameters || '{}'); } catch {}
     }
     const canonical = buildInjectableParams(api_type, { ...presetParams, ...runtime });
-    const provider = providerOf(ai.parseExtra(config), model_type);
+    const provider = providerOf({ ...ai.parseExtra(config), endpoint: config.endpoint }, model_type);
     ignored = computeIgnored(api_type, provider, canonical);
 
     if (api_type === 'text2text') {
       log('调用聊天接口…');
       const system = canonical.system ?? '你是调试助手。';
-      const user = canonical.user ?? '你好，请自我介绍一下。';
+      // 空 user 用注册表示例提示词兜底（前端调试表单预填同一 mock 源）
+      const user = canonical.user ?? MOCK_PROMPTS.text2text ?? '你好，请自我介绍一下。';
       // 图片：URL/data URI/本地路径，每行一个或逗号分隔（支持 DeepSeek 视觉等多模态）
       const images = (Array.isArray(canonical.images) ? canonical.images : String(canonical.images || '').split(/[\n,]+/))
         .map((s) => String(s).trim()).filter(Boolean);
@@ -227,22 +275,26 @@ router.post('/debug', async (req, res) => {
     }
 
     if (api_type === 'text2image' || api_type === 'image2image') {
-      const prompt = canonical.prompt || 'a serene mountain lake at sunset, photorealistic';
+      // 空 prompt 不再报错：用注册表示例提示词兜底（前后端共用 MOCK_PROMPTS，与其它能力一致）
+      const prompt = String(canonical.prompt || '').trim() || MOCK_PROMPTS[api_type] || '';
+      if (!prompt) throw new Error('请先填写正向提示词再调用调试');
       const fn = api_type === 'image2image' ? ai.imageToImage : ai.textToImage;
       log(`调用${api_type === 'image2image' ? '图生图' : '文生图'}（${config.model_type}）…`);
       const result = await fn(config, prompt, {
         negativePrompt: canonical.negative_prompt,
-        resolution: canonical.resolution,
-        size: canonical.resolution,
+        width: canonical.width,
+        height: canonical.height,
+        steps: canonical.steps,
+        cfg: canonical.cfg,
+        n: canonical.n,
         seed: canonical.seed,
-        megapixels: canonical.megapixels,
         refImages: canonical.image_input,
         ratio: canonical.ratio,
       });
       mappingApplied = result.mappingApplied || [];
       if (result.url) {
         log('生成完成，已落盘到 uploads');
-        return finish({ success: true, provider: result.provider, mediaType: 'image', mediaUrls: [result.url], previewUrl: result.url });
+        return finish({ success: true, provider: result.provider, mediaType: mediaTypeOf(result.url, result.mediaType, api_type, 'image'), mediaUrls: [result.url], previewUrl: result.url });
       }
       if (result.taskId || result.id) {
         log(`异步任务已提交：${result.taskId || result.id}，轮询中…`);
@@ -252,7 +304,7 @@ router.post('/debug', async (req, res) => {
         if (url) {
           log('任务完成，下载结果…');
           const local = await saveRemoteToUploads(url, { prefix: 'debug' });
-          return finish({ success: true, provider: result.provider, mediaType: 'image', mediaUrls: [local], previewUrl: local });
+          return finish({ success: true, provider: result.provider, mediaType: mediaTypeOf(local, result.mediaType, api_type, 'image'), mediaUrls: [local], previewUrl: local });
         }
         throw new Error('异步任务完成但未找到输出 URL');
       }
@@ -260,30 +312,31 @@ router.post('/debug', async (req, res) => {
     }
 
     if (api_type === 'text2video' || api_type === 'image2video') {
-      const prompt = canonical.prompt || 'a calm ocean wave rolling toward the shore, cinematic';
+      const prompt = canonical.prompt || MOCK_PROMPTS[api_type] || 'a calm ocean wave rolling toward the shore, cinematic';
       const fn = api_type === 'image2video' ? ai.imageToVideo : ai.textToVideo;
       log(`调用${api_type === 'image2video' ? '图生视频' : '文生视频'}（${config.model_type}）…`);
       // 图生视频/文生视频媒体槽位聚合收口到后端（前端只传 image_input/reference_video 槽位字段）
       const agg = mediaAggregate(api_type, canonical);
       const result = await fn(config, prompt, {
         duration: canonical.duration,
-        resolution: canonical.resolution,
+        width: canonical.width,
+        height: canonical.height,
         aspect_ratio: canonical.aspect_ratio,
         seed: canonical.seed,
-        megapixels: canonical.megapixels,
         negative_prompt: canonical.negative_prompt,
         image_input: agg.imageAssetIds,
         reference_video: agg.videoAssetIds,
+        reference_audio: agg.audioAssetIds,
       });
       mappingApplied = result.mappingApplied || [];
       if (result.url) {
-        return finish({ success: true, provider: result.provider, mediaType: 'video', mediaUrls: [result.url], previewUrl: result.url });
+        return finish({ success: true, provider: result.provider, mediaType: mediaTypeOf(result.url, result.mediaType, api_type, 'video'), mediaUrls: [result.url], previewUrl: result.url });
       }
       if (result.taskId || result.id) {
         const tid = result.taskId || result.id;
         log(`视频任务已提交：${tid}，轮询中…`);
-        // Agnes 视频实测约 6 分钟出片，轮询超时放宽到 10 分钟（pollTask 内部已做 429 退避）
-        const output = await ai.pollTask(config, tid, { interval: 3000, timeout: 600000 });
+        // Agnes 视频出片可达 10 分钟以上，调试轮询上限与前端一致放宽到 1 小时（pollTask 内部已做 429 退避）
+        const output = await ai.pollTask(config, tid, { interval: 3000, timeout: 3600000 });
         raw.push({ polled: trunc(output) });
         const url = output?.video_url || output?.url || output?.result_url
           || output?.output?.video_url || output?.results?.[0]?.url
@@ -291,7 +344,7 @@ router.post('/debug', async (req, res) => {
         if (url) {
           log('任务完成，下载结果…');
           const local = await saveRemoteToUploads(url, { prefix: 'debug', ext: 'mp4' });
-          return finish({ success: true, provider: result.provider, mediaType: 'video', mediaUrls: [local], previewUrl: local });
+          return finish({ success: true, provider: result.provider, mediaType: registryOutputType(api_type, 'video'), mediaUrls: [local], previewUrl: local });
         }
         throw new Error('视频任务完成但未找到输出 URL');
       }
@@ -299,7 +352,7 @@ router.post('/debug', async (req, res) => {
     }
 
     if (api_type === 'text2voice') {
-      const text = canonical.text || '你好，这是一段语音合成测试。';
+      const text = canonical.text || MOCK_PROMPTS.text2voice || '你好，这是一段语音合成测试。';
       log('调用语音合成…');
       const result = await ai.textToVoice(config, text, { voice: canonical.voice, voiceHint: canonical.voice_hint });
       let webPath = '';
@@ -316,35 +369,81 @@ router.post('/debug', async (req, res) => {
       }
       if (!webPath) throw new Error('语音合成未返回音频');
       log('语音合成完成');
-      return finish({ success: true, provider: result.provider, mediaType: 'audio', mediaUrls: [webPath], previewUrl: webPath });
+      return finish({ success: true, provider: result.provider, mediaType: registryOutputType('text2voice', 'audio'), mediaUrls: [webPath], previewUrl: webPath });
+    }
+
+    if (api_type === 'voiceClone') {
+      const text = String(canonical.text || '').trim() || MOCK_PROMPTS.voiceClone || '你好，这是一段声音克隆测试。';
+      // 参考音频槽位聚合（媒体引用/资产 id/音色库文件名均可，解析在 ai.voiceClone 内收口）
+      const agg = mediaAggregate(api_type, canonical);
+      const ref = (agg.audioAssetIds || [])[0] || '';
+      log(`调用声音克隆（${config.model_type}）…`);
+      const result = await ai.voiceClone(config, text, {
+        audio: ref,
+        lang: canonical.lang,
+        duration_factor: canonical.duration_factor,
+        seed: canonical.seed,
+      });
+      mappingApplied = result.mappingApplied || [];
+      if (!result.url) throw new Error('声音克隆未返回音频');
+      log('声音克隆完成，已落盘到 uploads');
+      return finish({ success: true, provider: result.provider, mediaType: registryOutputType('voiceClone', 'audio'), mediaUrls: [result.url], previewUrl: result.url });
+    }
+
+    if (api_type === 'text2song') {
+      const prompt = String(canonical.prompt || '').trim() || MOCK_PROMPTS.text2song?.prompt || 'j-pop, bright, cheerful, piano';
+      const lyrics = String(canonical.lyrics || '').trim() || MOCK_PROMPTS.text2song?.lyrics || '';
+      if (!lyrics) throw new Error('请先在调试参数中填写歌词');
+      log(`调用歌曲生成（${config.model_type}）…`);
+      const result = await ai.textToSong(config, prompt, {
+        lyrics,
+        duration: canonical.duration,
+        lyrics_strength: canonical.lyrics_strength,
+        steps: canonical.steps,
+        cfg: canonical.cfg,
+        seed: canonical.seed,
+      });
+      mappingApplied = result.mappingApplied || [];
+      if (!result.url) throw new Error('歌曲生成未返回音频');
+      log('歌曲生成完成，已落盘到 uploads');
+      return finish({ success: true, provider: result.provider, mediaType: registryOutputType('text2song', 'audio'), mediaUrls: [result.url], previewUrl: result.url });
     }
 
     if (api_type === 'text2music') {
-      const prompt = canonical.prompt || 'upbeat lo-fi hip hop, soft piano, warm vinyl crackle, 90 bpm';
+      const prompt = canonical.prompt || MOCK_PROMPTS.text2music || 'upbeat lo-fi hip hop, soft piano, warm vinyl crackle, 90 bpm';
       log(`调用文生音乐（${config.model_type}）…`);
       const result = await ai.textToMusic(config, prompt, { duration: canonical.duration, seed: canonical.seed, steps: canonical.steps, cfg: canonical.cfg });
       mappingApplied = result.mappingApplied || [];
       if (result.url) {
         log('音乐生成完成，已落盘到 uploads');
-        return finish({ success: true, provider: result.provider, mediaType: 'audio', mediaUrls: [result.url], previewUrl: result.url });
+        return finish({ success: true, provider: result.provider, mediaType: mediaTypeOf(result.url, result.mediaType, 'text2music', 'audio'), mediaUrls: [result.url], previewUrl: result.url });
       }
       throw new Error('音乐生成未返回结果');
     }
 
-    if (api_type === 'ref2va') {
-      const prompt = canonical.prompt || '';
+    // ref 家族：参考生视频 / 多图生视频 / 图+音频生视频 / 视频+图+音乐生视频，共用同一套槽位聚合 + 注入链
+    const REF_FAMILY = {
+      ref2va: { fn: ai.referenceToVideo, label: '参考生视频' },
+      images2video: { fn: ai.imagesToVideo, label: '多图生视频' },
+      image_audio2video: { fn: ai.imageAudioToVideo, label: '图+音频生视频' },
+      ref_media2video: { fn: ai.refMediaToVideo, label: '视频/图/音乐生视频' },
+    };
+    if (REF_FAMILY[api_type]) {
+      const { fn, label } = REF_FAMILY[api_type];
+      const prompt = canonical.prompt || MOCK_PROMPTS[api_type] || '';
       // 槽位聚合收口到后端：image_input(_N)/reference_video(_N)/audio(_N) → 各角色 id 列表
-      const agg = mediaAggregate('ref2va', canonical);
+      const agg = mediaAggregate(api_type, canonical);
       const { imageAssetIds, videoAssetIds, audioAssetIds } = agg;
-      if (imageAssetIds.length === 0) throw new Error('参考生视频需要至少一张参考图片');
-      log(`调用参考生视频（${config.model_type}）：${imageAssetIds.length} 图 / ${videoAssetIds.length} 视频 / ${audioAssetIds.length} 音频`);
-      const result = await ai.referenceToVideo(config, prompt, {
+      const missing = requiredSlotLabels(api_type, agg);
+      if (missing.length) throw new Error(`${label}需要至少${missing.join('+')}`);
+      log(`调用${label}（${config.model_type}）：${imageAssetIds.length} 图 / ${videoAssetIds.length} 视频 / ${audioAssetIds.length} 音频`);
+      const result = await fn(config, prompt, {
         negativePrompt: canonical.negative_prompt,
-        resolution: canonical.resolution,
+        width: canonical.width,
+        height: canonical.height,
         duration: canonical.duration,
         steps: canonical.steps,
         seed: canonical.seed,
-        megapixels: canonical.megapixels,
         imageAssetIds,
         videoAssetIds,
         audioAssetIds,
@@ -353,9 +452,9 @@ router.post('/debug', async (req, res) => {
       mappingApplied = result.mappingApplied || [];
       if (result.url) {
         log('视频生成完成，已落盘到 uploads');
-        return finish({ success: true, provider: result.provider, mediaType: 'video', mediaUrls: [result.url], previewUrl: result.url });
+        return finish({ success: true, provider: result.provider, mediaType: mediaTypeOf(result.url, result.mediaType, api_type, 'video'), mediaUrls: [result.url], previewUrl: result.url });
       }
-      throw new Error('参考生视频未返回结果');
+      throw new Error(`${label}未返回结果`);
     }
 
     throw new Error(`该能力暂不支持调试：${api_type}`);

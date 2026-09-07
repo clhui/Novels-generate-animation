@@ -13,13 +13,15 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import {
-  Card, Tag, Typography, Button, Space, Spin, Image, Tooltip, Badge, Empty,
+  Card, Tag, Typography, Button, Space, Spin, Image, Tooltip, Badge, Empty, message,
 } from 'antd';
 import {
   ThunderboltOutlined, AudioOutlined, ReloadOutlined, ExpandOutlined,
 } from '@ant-design/icons';
-import { assetApi, projectApi, pipelineApi } from '../services/studioApi';
+import { assetApi, projectApi, pipelineApi, apiConfigApi } from '../services/studioApi';
 import useWebSocket from '../hooks/useWebSocket';
+import GenerationParamsModal from '../components/GenerationParamsModal';
+import AssetGenerateModal from '../components/AssetGenerateModal';
 
 const NODE_W = 180;
 
@@ -127,6 +129,10 @@ export default function DirectorCanvas() {
   const [episodes, setEpisodes] = useState([]);
   const [scenes, setScenes] = useState([]);
   const [generating, setGenerating] = useState({});
+  const [genModalOpen, setGenModalOpen] = useState(false);
+  const [assetModal, setAssetModal] = useState(null); // { asset, mode } 资产生成/配音确认弹窗
+  const [modalConfigs, setModalConfigs] = useState([]);
+  const [modalEffective, setModalEffective] = useState([]);
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const { connected, latestFor } = useWebSocket(['asset-progress']);
@@ -166,38 +172,40 @@ export default function DirectorCanvas() {
   }, [latestFor, id, load]);
 
   // ===== 生成动作 =====
-  const onGenerateAsset = useCallback(async (data) => {
-    const assetId = data.assetId;
+  // 打开资产生成/配音确认弹窗（mode 由资产类型决定：image 立绘/画面，voice 配音）
+  const openAssetGenerate = useCallback(async (data, mode) => {
+    const asset = (assets || []).find((a) => a.id === data.assetId) || { id: data.assetId, name: data.label, type: mode === 'voice' ? 'audio' : data.kind };
+    try {
+      const [list, eff] = await Promise.all([apiConfigApi.list(), apiConfigApi.effective()]);
+      setModalConfigs(list || []);
+      setModalEffective(eff || []);
+    } catch (e) {
+      message.warning(e.message || '读取配置失败');
+    }
+    setAssetModal({ asset, mode });
+  }, [assets]);
+
+  const onGenerateAsset = useCallback((data) => openAssetGenerate(data, 'image'), [openAssetGenerate]);
+  const onVoiceAsset = useCallback((data) => openAssetGenerate(data, 'voice'), [openAssetGenerate]);
+
+  const confirmAssetGenerate = useCallback(async (payload, saveAsDefault) => {
+    const { asset, mode } = assetModal || {};
+    const assetId = asset?.id;
+    if (!assetId) return;
     setGenerating((prev) => ({ ...prev, [assetId]: { progress: 5 } }));
     try {
-      await assetApi.generate(assetId);
+      const body = { ...payload, saveAsDefault };
+      await (mode === 'voice' ? assetApi.generateVoice(assetId, body) : assetApi.generate(assetId, body));
+      setAssetModal(null);
     } catch (e) {
       setGenerating((prev) => { const n = { ...prev }; delete n[assetId]; return n; });
     }
-  }, []);
+  }, [assetModal]);
 
-  const onVoiceAsset = useCallback(async (data) => {
-    const assetId = data.assetId;
-    setGenerating((prev) => ({ ...prev, [assetId]: { progress: 5 } }));
-    try {
-      await assetApi.generateVoice(assetId);
-    } catch (e) {
-      setGenerating((prev) => { const n = { ...prev }; delete n[assetId]; return n; });
-    }
+  const onGenerateScene = useCallback(async () => {
+    // 分镜批量生成先弹参数设置框，确认后再走 pipeline generation 步骤
+    setGenModalOpen(true);
   }, []);
-
-  const onGenerateScene = useCallback(async (data) => {
-    // 分镜生成走 pipeline generation 步骤（批量）
-    setGenerating((prev) => ({ ...prev, sceneBatch: { progress: 5 } }));
-    try {
-      await pipelineApi.runStep(id, 'generation');
-      load();
-    } catch (e) {
-      setGenerating((prev) => { const n = { ...prev }; delete n.sceneBatch; return n; });
-    } finally {
-      setGenerating((prev) => { const n = { ...prev }; delete n.sceneBatch; return n; });
-    }
-  }, [id, load]);
 
   // ===== 编排节点图 =====
   const layout = useMemo(() => {
@@ -331,6 +339,37 @@ export default function DirectorCanvas() {
       <div style={{ marginTop: 6, color: '#888', fontSize: 12 }}>
         提示：拖拽节点调整布局 · 滚轮缩放 · 点击节点上的 ⚡ 按钮执行生成 · 连线表示关系（角色↔场景、分镜→剧集）
       </div>
+
+      <GenerationParamsModal
+        mode="generation"
+        open={genModalOpen}
+        projectId={id}
+        onClose={() => setGenModalOpen(false)}
+        onConfirm={async (params, saveAsDefault) => {
+          setGenModalOpen(false);
+          setGenerating((prev) => ({ ...prev, sceneBatch: { progress: 5 } }));
+          try {
+            await pipelineApi.runStep(id, 'generation', { params, saveAsDefault });
+            load();
+          } catch (e) {
+            message.error(e.message || '启动步骤失败');
+          } finally {
+            setGenerating((prev) => { const n = { ...prev }; delete n.sceneBatch; return n; });
+          }
+        }}
+      />
+
+      {/* 资产生成 / 配音确认弹窗（⚡ 图片、🎙 配音） */}
+      <AssetGenerateModal
+        open={!!assetModal}
+        onClose={() => setAssetModal(null)}
+        onConfirm={confirmAssetGenerate}
+        configs={modalConfigs}
+        effective={modalEffective}
+        asset={assetModal?.asset || null}
+        mode={assetModal?.mode}
+        projectId={id}
+      />
     </div>
   );
 }

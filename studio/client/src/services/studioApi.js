@@ -6,6 +6,7 @@ export const projectApi = {
   get: (id) => api.get(`/api/projects/${id}`).then((r) => r.data),
   create: (data) => api.post('/api/projects', data).then((r) => r.data),
   update: (id, data) => api.put(`/api/projects/${id}`, data).then((r) => r.data),
+  updateSettings: (id, data) => api.put(`/api/projects/${id}/settings`, data).then((r) => r.data),
   remove: (id) => api.delete(`/api/projects/${id}`).then((r) => r.data),
   upload: (file, genre) => {
     const fd = new FormData();
@@ -23,8 +24,16 @@ export const projectApi = {
   uploadMedia: (fd) => api.post('/api/projects/upload-media', fd, { headers: { 'Content-Type': 'multipart/form-data' } }).then((r) => r.data),
   prompts: (id) => api.get(`/api/projects/${id}/prompts`).then((r) => r.data),
   updatePrompts: (id, data) => api.put(`/api/projects/${id}/prompts`, data).then((r) => r.data),
+  // 各 AI 步骤实际使用的系统提示词（确认弹窗展示用）；传 projectId 时 analysis/adaptation 取该项目覆盖值
+  systemPrompts: (projectId) => api.get('/api/system-prompts', { params: projectId ? { projectId } : {} }).then((r) => r.data),
+  // 某步骤实际发送内容的分块预览（系统提示词 + 可编辑正文 + 各注入上下文块），与后端真实注入同源
+  // assetType：批量资产场景（无单资产 assetId）按类型列出将处理的资产；sceneId：单镜 H3 预览该镜脚本细节与参考资产
+  stepPromptPreview: (projectId, step, assetId, assetType, episodeId, sceneId) => api.get('/api/prompt-preview', { params: { projectId, step, ...(assetId ? { assetId } : {}), ...(assetType ? { assetType } : {}), ...(episodeId ? { episodeId } : {}), ...(sceneId ? { sceneId } : {}) } }).then((r) => r.data),
   analyze: (id) => api.post(`/api/projects/${id}/analyze`).then((r) => r.data),
   adaptation: (id) => api.post(`/api/projects/${id}/adaptation`).then((r) => r.data),
+  adaptationMeta: (id) => api.get(`/api/projects/${id}/adaptation-meta`).then((r) => r.data),
+  adaptationHistory: (id) => api.get(`/api/projects/${id}/adaptation-history`).then((r) => r.data),
+  adaptationRestore: (id, versionId) => api.post(`/api/projects/${id}/adaptation/restore`, { versionId }).then((r) => r.data),
   episodes: (id) => api.get(`/api/projects/${id}/episodes`).then((r) => r.data),
   scenes: (id) => api.get(`/api/projects/${id}/scenes`).then((r) => r.data),
 };
@@ -50,8 +59,12 @@ export const sceneAssetsApi = {
 export const pipelineApi = {
   get: (projectId) => api.get(`/api/pipeline/project/${projectId}`).then((r) => r.data),
   runStep: (projectId, step, options) => api.post(`/api/pipeline/project/${projectId}/step`, { step, ...(options || {}) }).then((r) => r.data),
-  generateH3: (projectId) => api.post(`/api/pipeline/project/${projectId}/storyboard-h3`).then((r) => r.data),
-  generateSceneH3Video: (sceneId) => api.post(`/api/pipeline/scene/${sceneId}/h3-video`).then((r) => r.data),
+  storyboardEpisode: (projectId, episodeId, opts) => api.post(`/api/pipeline/project/${projectId}/episode/${episodeId}/storyboard`, { ...(opts || {}) }).then((r) => r.data),
+  generateH3: (projectId, params) => api.post(`/api/pipeline/project/${projectId}/storyboard-h3`, { params: params || {} }).then((r) => r.data),
+  regenerateSceneH3: (sceneId, params) => api.post(`/api/pipeline/scene/${sceneId}/h3-prompt`, { params: params || {} }).then((r) => r.data),
+  // H3 弹窗「自动挂载参考图 + 提示词引用对账」预览（与生成注入同源）
+  sceneH3Refs: (sceneId) => api.get(`/api/pipeline/scene/${sceneId}/h3-refs`).then((r) => r.data),
+  generateSceneH3Video: (sceneId, params) => api.post(`/api/pipeline/scene/${sceneId}/h3-video`, { params: params || {} }).then((r) => r.data),
 };
 
 // ============ 资产 ============
@@ -66,11 +79,12 @@ export const assetApi = {
   generate: (id, opts = {}) => api.post(`/api/assets/${id}/generate`, opts).then((r) => r.data),
   generateVoice: (id, opts = {}) => api.post(`/api/assets/${id}/generate-voice`, opts).then((r) => r.data),
   generateMusic: (id, opts = {}) => api.post(`/api/assets/${id}/generate-music`, opts).then((r) => r.data),
+  generateVideo: (id, opts = {}) => api.post(`/api/assets/${id}/generate-video`, opts).then((r) => r.data),
   generatePortraits: (id, opts = {}) => api.post(`/api/assets/${id}/generate-portraits`, opts).then((r) => r.data),
   generateVoiceSamples: (id, opts = {}) => api.post(`/api/assets/${id}/generate-voice-samples`, opts).then((r) => r.data),
   generateSceneImages: (id, opts = {}) => api.post(`/api/assets/${id}/generate-scene-images`, opts).then((r) => r.data),
-  autoPrompt: (id) => api.post(`/api/assets/${id}/auto-prompt`).then((r) => r.data),
-  autoPromptProject: (projectId) => api.post(`/api/assets/project/${projectId}/auto-prompts`).then((r) => r.data),
+  autoPrompt: (id, opts) => api.post(`/api/assets/${id}/auto-prompt`, opts || {}).then((r) => r.data),
+  autoPromptProject: (projectId, opts) => api.post(`/api/assets/project/${projectId}/auto-prompts`, opts || {}).then((r) => r.data),
   scanDuplicates: (projectId) => api.get(`/api/assets/project/${projectId}/scan-duplicates`).then((r) => r.data),
   mergeDuplicates: (projectId) => api.post(`/api/assets/project/${projectId}/merge-duplicates`).then((r) => r.data),
   contentHistory: (id) => api.get(`/api/assets/${id}/content-history`).then((r) => r.data),
@@ -91,8 +105,8 @@ export const apiConfigApi = {
   // 能力清单自定义管理（增删改排序）
   saveCapabilities: (list) => api.put('/api/api-configs/capabilities', list).then((r) => r.data),
   resetCapabilities: () => api.delete('/api/api-configs/capabilities').then((r) => r.data),
-  // debug 可能轮询视频任务最长达 10 分钟，需覆盖默认的 5 分钟 axios 超时
-  debug: (data) => api.post('/api/api-configs/debug', data, { timeout: 600000 }).then((r) => r.data),
+  // debug 可能轮询 H3 视频等长任务（实测 1000s+），超时放宽到 1 小时
+  debug: (data) => api.post('/api/api-configs/debug', data, { timeout: 3600000 }).then((r) => r.data),
 };
 
 // ============ 视频 ============
@@ -106,6 +120,7 @@ export const videoApi = {
 // ============ 任务 ============
 export const taskApi = {
   list: (params = {}) => api.get('/api/tasks', { params }).then((r) => r.data),
+  cancel: (taskId) => api.post(`/api/tasks/${taskId}/cancel`).then((r) => r.data),
 };
 
 // ============ 生成历史记录 ============
@@ -131,6 +146,9 @@ export const workflowApi = {
   nodeInfo: (nodeType, endpoint) => api.get(`/api/workflows/node-info/${nodeType}`, { params: { endpoint } }).then((r) => r.data),
   userTemplates: () => api.get('/api/workflows/user-templates').then((r) => r.data),
   userTemplate: (filename) => api.get(`/api/workflows/user-templates/${encodeURIComponent(filename)}`).then((r) => r.data),
+  // 能力必填参数 × 工作流注入目标体检（保存前预检 / 生成弹窗、调试页阻断）
+  coverage: (data) => api.post('/api/workflows/coverage', data).then((r) => r.data),
+  workflowCoverage: (id, cap) => api.get(`/api/workflows/${id}/coverage`, { params: { cap } }).then((r) => r.data),
 };
 
 // ============ ComfyUI 运行时管理 ============
@@ -146,6 +164,13 @@ export const comfyuiApi = {
     return api.post('/api/comfyui/upload-image', fd, { headers: { 'Content-Type': 'multipart/form-data' } }).then((r) => r.data);
   },
   objectInfo: (cls, endpoint) => api.get(`/api/comfyui/object-info/${encodeURIComponent(cls)}`, { params: endpoint ? { endpoint } : {} }).then((r) => r.data),
+};
+
+// ============ 参考音色（ComfyUI input/exampleAudio） ============
+export const voiceReferenceApi = {
+  list: () => api.get('/api/voice-references').then((r) => r.data),
+  // <audio> 预览地址（走 studio 服务端流式代理，避免跨域）
+  audioUrl: (file) => `/api/voice-references/audio?file=${encodeURIComponent(file)}`,
 };
 
 // ============ 工作流参数预设 ============
@@ -180,9 +205,12 @@ export const paramRegistryApi = {
 // ============ 改编战略（企划书 + 决策日志） ============
 export const strategyApi = {
   summary: (projectId) => api.get(`/api/strategy/${projectId}`).then((r) => r.data),
-  generate: (projectId) => api.post(`/api/strategy/${projectId}/generate`).then((r) => r.data),
-  regenerateModule: (projectId, moduleKey) => api.post(`/api/strategy/${projectId}/modules/${moduleKey}/regenerate`).then((r) => r.data),
+  // 7 模块串行生成可超过全局 300s 超时，这里放宽到 10 分钟
+  generate: (projectId, data) => api.post(`/api/strategy/${projectId}/generate`, data || {}, { timeout: 600000 }).then((r) => r.data),
+  regenerateModule: (projectId, moduleKey, data) => api.post(`/api/strategy/${projectId}/modules/${moduleKey}/regenerate`, data || {}, { timeout: 600000 }).then((r) => r.data),
   decisions: (projectId, params = {}) => api.get(`/api/strategy/${projectId}/decisions`, { params }).then((r) => r.data),
+  // 下游产物过期检测（改编稿/拆分/资产提示词/分镜 是否早于战略最后修订时间）
+  staleness: (projectId) => api.get(`/api/strategy/${projectId}/downstream-staleness`).then((r) => r.data),
   decide: (projectId, data) => api.post(`/api/strategy/${projectId}/decisions`, data).then((r) => r.data),
   updateMeta: (projectId, data) => api.put(`/api/strategy/${projectId}/meta`, data).then((r) => r.data),
   exportDoc: (projectId, format = 'json') => api.post(`/api/strategy/${projectId}/export`, { format }).then((r) => r.data),
