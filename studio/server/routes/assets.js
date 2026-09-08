@@ -229,7 +229,17 @@ router.post('/:id/auto-prompt', async (req, res) => {
   }
 });
 
-// 批量优化项目所有资产的提示词描述
+// AI 为角色从参考音色库匹配一个合适的音色并绑定（不生成新的语音文件；同步，直接返回结果）
+router.post('/:id/match-voice', async (req, res) => {
+  const asset = assetService.getById(req.params.id);
+  if (!asset) return res.status(404).json({ error: '资产不存在' });
+  try {
+    const result = await assetService.matchVoice(asset.id, { ...(req.body?.params || {}) });
+    res.json({ success: true, ...result });
+  } catch (e) {
+    res.status(500).json({ success: false, error: e.message });
+  }
+});
 router.post('/project/:projectId/auto-prompts', async (req, res) => {
   const task = taskService.create({ projectId: req.params.projectId, taskType: 'prompt', targetType: 'project', targetId: req.params.projectId });
   res.json({ success: true, message: '批量提示词优化已开始', taskId: task.id });
@@ -244,6 +254,16 @@ router.post('/project/:projectId/auto-prompts', async (req, res) => {
   } catch (e) {
     taskService.fail(task.id, { error: e.message });
     push(0, e.message);
+  }
+});
+
+// 批量给项目所有角色 AI 匹配音色（同步；单条失败不中断，返回成功数）
+router.post('/project/:projectId/match-voices', async (req, res) => {
+  try {
+    const done = await assetService.matchAllCharacterVoices(req.params.projectId, { ...(req.body?.params || {}) });
+    res.json({ success: true, done });
+  } catch (e) {
+    res.status(500).json({ success: false, error: e.message });
   }
 });
 

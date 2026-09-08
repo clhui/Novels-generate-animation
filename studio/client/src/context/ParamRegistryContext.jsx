@@ -18,24 +18,28 @@ export function ParamRegistryProvider({ children }) {
 
   useEffect(() => {
     if (cache) { setRegistry(cache); return; }
-    if (inflight) {
-      let alive = true;
-      inflight.then((r) => { if (alive) setRegistry(r); });
-      return () => { alive = false; };
-    }
-    inflight = paramRegistryApi.get()
-      .then((r) => {
-        if (r && r.success && Array.isArray(r.capabilities)) {
-          cache = r;
-          setRegistry(r);
-        }
-        return r;
-      })
-      .catch((e) => {
-        console.warn('[ParamRegistry] 注册表加载失败，回退静态枚举:', e.message);
-        inflight = null; // 允许下次重试
-        return null;
-      });
+    let alive = true;
+    let timer = null;
+    const load = () => {
+      if (!alive || cache || inflight) return;
+      inflight = paramRegistryApi.get()
+        .then((r) => {
+          if (alive && r && r.success && Array.isArray(r.capabilities)) {
+            cache = r;
+            setRegistry(r);
+            if (timer) clearInterval(timer);
+          }
+          return r;
+        })
+        .catch((e) => {
+          // 瞬时失败不静默降级为「全部能力暂不支持调试」：3s 后自动重试
+          console.warn('[ParamRegistry] 注册表加载失败，3s 后重试:', e.message);
+        })
+        .finally(() => { inflight = null; });
+    };
+    load();
+    timer = setInterval(load, 3000);
+    return () => { alive = false; inflight = null; if (timer) clearInterval(timer); };
   }, []);
 
   return <ParamRegistryContext.Provider value={registry}>{children}</ParamRegistryContext.Provider>;

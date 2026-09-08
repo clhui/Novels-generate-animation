@@ -526,10 +526,10 @@ async function generateAudio(baseUrl, { prompt, workflowSource, overrides, onPro
   onProgress?.(20, '加载音乐工作流...');
   const workflow = loadWorkflow(workflowSource);
   const promptObj = buildPrompt(workflow, { prompt, overrides });
-  // AceStep 音乐工作流的提示词在 TextEncodeAceStepAudio 节点的 tags 字段（无 [TEXT_PROMPT] 占位符），
-  // 生成前直接替换为实际 prompt，避免始终生成模板默认音乐
+  // AceStep 音乐/歌曲工作流的提示词在 TextEncodeAceStepAudio(.1.5) 节点的 tags 字段（无 [TEXT_PROMPT] 占位符），
+  // 生成前直接替换为实际 prompt，避免始终生成模板默认音乐。1.5 类名带后缀，用前缀正则命中。
   for (const node of Object.values(promptObj)) {
-    if (node?.class_type === 'TextEncodeAceStepAudio' && typeof node.inputs?.tags === 'string') {
+    if (/^TextEncodeAceStepAudio/i.test(String(node?.class_type || '')) && typeof node.inputs?.tags === 'string') {
       node.inputs.tags = prompt || '';
     }
   }

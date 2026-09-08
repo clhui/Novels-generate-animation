@@ -1042,6 +1042,91 @@ function inferGender(asset) {
   return '';
 }
 
+/** 从 LLM 返回的候选中，精确解析出一个真实存在于参考库的音色条目 */
+function pickVoiceRef(items, data) {
+  // 1) 直接给 file（含/不含扩展名）
+  const file = String(data.file || data.voice || '').trim();
+  if (file) {
+    const direct = items.find((r) => r.file.toLowerCase() === file.toLowerCase());
+    if (direct) return direct;
+    const stem = file.replace(/\.[^.]+$/, '').toLowerCase();
+    const byStem = items.find((r) => r.name.toLowerCase() === stem);
+    if (byStem) return byStem;
+  }
+  // 2) 按 name 包含匹配
+  const name = String(data.name || '').trim().toLowerCase();
+  if (name) {
+    const hit = items.find((r) => r.name.toLowerCase().includes(name) || name.includes(r.name.toLowerCase()));
+    if (hit) return hit;
+  }
+  return null;
+}
+
+/**
+ * AI 为角色从「参考音色库」挑选最合适的音色并绑定（不生成新的语音文件）。
+ * 用大语言模型根据角色性格/外貌/声音描述，从 ComfyUI input/exampleAudio 的现成参考音色里选一个最贴合的，
+ * 写入声音特征的【参考音色】行（保留其余描述）。下游给角色配音时即用该音色做声音克隆。
+ */
+async function matchVoice(assetId, { onProgress, temperature, configId } = {}) {
+  const asset = getById(assetId);
+  if (!asset) throw new Error('资产不存在');
+  if (asset.type !== 'character') throw new Error('只有角色支持 AI 匹配音色');
+  const { items } = require('./voiceReferenceService').listVoiceReferences();
+  if (!items.length) throw new Error('参考音色库为空：请在 ComfyUI input/exampleAudio 放入音频文件');
+
+  onProgress?.(20, '读取参考音色库...');
+  const catalog = items.map((r) => `- ${r.name}：${r.intro}`).join('\n');
+  const existingVoice = String(asset.voice_prompt || '').replace(/^【参考音色】.*$/gm, '').trim();
+  const system = `你是一名动画配音选角指导。根据角色的特征，从给定的参考音色库中挑选一个【最贴合】的音色（性别、年龄、声线、气质都要匹配角色人设）。只输出 JSON：{"file":"文件名（含扩展名）","name":"音色名","intro":"该音色介绍"}。file 必须原样取自下列列表。`;
+  const user = `角色名：${asset.name}
+性格：${asset.personality_prompt || '（未定）'}
+外貌/身份：${asset.appearance_prompt || asset.description || '（未定）'}
+声音描述：${existingVoice || '（无）'}
+
+可选参考音色：
+${catalog}
+
+请选一个最贴合该角色的音色，只输出 JSON。`;
+
+  onProgress?.(45, 'AI 正在挑选音色...');
+  const resp = await ai.chatWithInfoAuto({ system, user, temperature: temperature != null ? Number(temperature) : 0.3 }, configId ? { configId } : undefined);
+  const data = ai.extractJson(resp.text, {});
+  const chosen = pickVoiceRef(items, data);
+  if (!chosen) throw new Error('AI 未能从参考音色库匹配到合适音色，请稍后重试或手动选择');
+
+  // 绑定：写入声音特征的【参考音色】行
+  const bindLine = `【参考音色】${chosen.file}｜${chosen.intro}`;
+  const newVoice = [existingVoice, bindLine].filter(Boolean).join('\n');
+  update(assetId, { voice_prompt: newVoice, __changeType: 'manual' });
+  onProgress?.(100, `已绑定音色：${chosen.name}`);
+
+  try {
+    genLog.log({
+      project_id: asset.project_id, content_type: 'asset', target_type: 'asset', target_id: assetId,
+      configInfo: resp.configInfo, prompt: user, summary: `${asset.name} AI 匹配音色 → ${chosen.name}`,
+    });
+  } catch (e) { console.warn('[GenLog] 音色匹配记录失败:', e.message); }
+  return { file: chosen.file, name: chosen.name, intro: chosen.intro, voice_prompt: newVoice };
+}
+
+/** 批量给项目所有角色 AI 匹配音色（单条失败不中断）。返回处理数。 */
+async function matchAllCharacterVoices(projectId, { onProgress, temperature, configId } = {}) {
+  const chars = db.prepare(
+    "SELECT id, name FROM assets WHERE project_id = ? AND type = 'character' ORDER BY created_at"
+  ).all(projectId);
+  if (!chars.length) return 0;
+  let done = 0;
+  for (let i = 0; i < chars.length; i++) {
+    const a = chars[i];
+    const prog = (p, m) => onProgress?.(Math.min(99, Math.round(((i + (p || 0) / 100) / chars.length) * 100)), `(${i + 1}/${chars.length}) ${a.name}：${m || '处理中'}`);
+    try {
+      await matchVoice(a.id, { onProgress: prog, temperature, configId });
+    } catch (e) { console.warn(`[资产] 音色匹配失败 ${a.name}:`, e.message); }
+    done++;
+  }
+  return done;
+}
+
 /**
  * 批量生成角色语音样例（一致性素材集）
  * 用角色 voice_prompt（音色）作为语音参数合成样例；单条失败不中断，落库留空继续。成功写 metadata.voiceSamples。
@@ -1234,4 +1319,4 @@ function promptPreview(assetId) {
   };
 }
 
-module.exports = { list, getById, create, update, remove, contentHistory, rollbackAsset, scanDuplicates, mergeDuplicates, mergeAssetGroup, generateAsset, generateVoice, generateMusic, generateVideo, generateVoiceSamples, generatePortraitBatch, generateSceneImages, buildPrompt, loadStyleContext, extractFromScript, promptPreview, autoPrompt, autoPromptProject, autoPromptTargets, ensureAdaptedPrompts, adaptationExcerptsOf, existingAssetNamesText, inferGender, PROMPT_FIELDS, ASSET_TYPES, AUTO_TYPES, ALL_TYPES, PORTRAIT_ANGLES, PORTRAIT_EXPRESSIONS, VOICE_SAMPLE_TYPES, SCENE_ANGLES };
+module.exports = { list, getById, create, update, remove, contentHistory, rollbackAsset, scanDuplicates, mergeDuplicates, mergeAssetGroup, generateAsset, generateVoice, generateMusic, generateVideo, generateVoiceSamples, generatePortraitBatch, generateSceneImages, buildPrompt, loadStyleContext, extractFromScript, promptPreview, autoPrompt, autoPromptProject, autoPromptTargets, ensureAdaptedPrompts, adaptationExcerptsOf, existingAssetNamesText, inferGender, matchVoice, matchAllCharacterVoices, PROMPT_FIELDS, ASSET_TYPES, AUTO_TYPES, ALL_TYPES, PORTRAIT_ANGLES, PORTRAIT_EXPRESSIONS, VOICE_SAMPLE_TYPES, SCENE_ANGLES };

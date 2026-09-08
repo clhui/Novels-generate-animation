@@ -398,7 +398,9 @@ router.post('/debug', async (req, res) => {
       const result = await ai.textToSong(config, prompt, {
         lyrics,
         duration: canonical.duration,
-        lyrics_strength: canonical.lyrics_strength,
+        bpm: canonical.bpm,
+        language: canonical.language,
+        keyscale: canonical.keyscale,
         steps: canonical.steps,
         cfg: canonical.cfg,
         seed: canonical.seed,

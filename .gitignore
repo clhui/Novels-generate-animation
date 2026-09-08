@@ -12,3 +12,31 @@ data/*.db-wal
 # Windows 设备文件
 nul
 downloads/
+
+# --- Studio 运行时/构建产物（勿入库） ---
+studio/data/
+studio/server/data/
+studio/client/dist/
+studio/client-dist/
+desktop-app/
+
+# 调试/验证残留
+.verify/
+data/shots/
+data/_inspect_data.js
+data/check_*.py
+data/compare_db.py
+data/diff_rows.py
+data/final_check.py
+data/get_engine.py
+data/logs_*.py
+data/logs_search.py
+data/read_auto.py
+data/revert_old.py
+data/img-body.json
+_wait.mjs
+exports/
+studio/server/server.log.err
+
+# 生成脚本产物（由 scripts/write_startup_ps1.js 生成）
+启动项目.ps1

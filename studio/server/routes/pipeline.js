@@ -68,6 +68,28 @@ router.post('/project/:projectId/episode/:episodeId/storyboard', async (req, res
   }
 });
 
+// 重新提炼机位：删掉项目现有机位，按当前分镜内容重新归纳 3-8 个机位并逐镜绑定（force 重跑，不破坏分镜）
+router.post('/project/:projectId/reposition', async (req, res) => {
+  const project = db.prepare('SELECT id FROM projects WHERE id = ?').get(req.params.projectId);
+  if (!project) return res.status(404).json({ error: '项目不存在' });
+  const scenes = db.prepare('SELECT COUNT(*) c FROM scenes WHERE project_id = ?').get(req.params.projectId).c;
+  if (!scenes) return res.status(400).json({ error: '当前项目还没有分镜，先生成分镜再提炼机位' });
+  const task = taskService.create({ projectId: req.params.projectId, taskType: 'pipeline', targetType: 'project', targetId: req.params.projectId, message: 'reposition' });
+  res.json({ success: true, message: '机位提炼已开始', taskId: task.id });
+  const push = (progress, message, error) => {
+    taskService.update(task.id, { progress, message });
+    broadcast({ type: 'pipeline-progress', projectId: req.params.projectId, step: 'storyboard', taskId: task.id, progress, message, ...(error ? { error: true } : {}) });
+  };
+  try {
+    const n = await pipelineService.deriveAndBindCameraPositions(project, push, { force: true, configId: req.body?.configId, temperature: req.body?.temperature });
+    taskService.complete(task.id);
+    push(100, `机位提炼完成（${n} 个机位，逐镜绑定）`);
+  } catch (e) {
+    taskService.fail(task.id, { error: e.message });
+    push(0, e.message, true);
+  }
+});
+
 // 仅重刷所有分镜的 H3（Ref2VA）提示词，不动分镜本身
 router.post('/project/:projectId/storyboard-h3', async (req, res) => {
   const task = taskService.create({ projectId: req.params.projectId, taskType: 'pipeline', targetType: 'project', targetId: req.params.projectId });
@@ -136,6 +158,27 @@ router.post('/scene/:sceneId/h3-video', async (req, res) => {
   } catch (e) {
     taskService.fail(task.id, { error: e.message });
     push(0, e.message);
+  }
+});
+
+// 单镜画面生成：为指定分镜生成「分镜画面」图（scenes.image_path，自动入库分镜帧资产）
+router.post('/scene/:sceneId/image', async (req, res) => {
+  const sc = db.prepare('SELECT project_id FROM scenes WHERE id = ?').get(req.params.sceneId);
+  const projectId = sc?.project_id || '';
+  const task = taskService.create({ projectId, taskType: 'pipeline', targetType: 'scene', targetId: req.params.sceneId });
+  res.json({ success: true, message: '分镜画面生成已开始', taskId: task.id });
+  const push = (progress, message) => {
+    taskService.update(task.id, { progress, message });
+    broadcast({ type: 'pipeline-progress', projectId, step: 'generation', taskId: task.id, progress, message });
+  };
+  try {
+    push(10, '生成分镜画面...');
+    const r = await pipelineService.generateSceneImage(req.params.sceneId, req.body?.params || {});
+    taskService.complete(task.id);
+    push(100, '分镜画面生成完成');
+  } catch (e) {
+    taskService.fail(task.id, { error: e.message });
+    push(0, e.message, true);
   }
 });
 

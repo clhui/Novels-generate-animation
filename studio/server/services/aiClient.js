@@ -350,6 +350,9 @@ async function chatWithInfo(config, { system, user, temperature = 0.7, maxTokens
   const extra = parseExtra(config);
   const model = extra.model || config.model_type || 'qwen-max';
   const imagesNorm = await normalizeImages(images);
+  // 配置文件级 max_tokens 覆盖（推理/长 JSON 生成类任务建议设大，如 8192）；未设才用调用方默认
+  const maxTokensResolved = (extra.max_tokens != null && !Number.isNaN(Number(extra.max_tokens)) && Number(extra.max_tokens) > 0)
+    ? Number(extra.max_tokens) : maxTokens;
 
   // API 规范选择：extra.api_style 显式指定（responses / anthropic / chat / dashscope）优先，否则按供应商推断
   // 'auto' 视为未指定，不覆盖推断
@@ -365,7 +368,7 @@ async function chatWithInfo(config, { system, user, temperature = 0.7, maxTokens
     const url = (config.endpoint || 'https://api.anthropic.com/v1').replace(/\/$/, '') + '/messages';
     const res = await axios.post(
       url,
-      { model, max_tokens: maxTokens, system, messages: [{ role: 'user', content: buildAnthropicContent(user, imagesNorm) }] },
+      { model, max_tokens: maxTokensResolved, system, messages: [{ role: 'user', content: buildAnthropicContent(user, imagesNorm) }] },
       { headers: { 'x-api-key': config.api_key, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' }, timeout: 180000 }
     );
     text = res.data.content?.[0]?.text || '';
@@ -377,7 +380,7 @@ async function chatWithInfo(config, { system, user, temperature = 0.7, maxTokens
       model,
       input: [{ role: 'user', content: buildResponsesContent(user, imagesNorm) }],
       ...(system ? { instructions: system } : {}),
-      max_output_tokens: maxTokens,
+      max_output_tokens: maxTokensResolved,
     }, {
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.api_key}` },
       timeout: 180000,
@@ -396,7 +399,7 @@ async function chatWithInfo(config, { system, user, temperature = 0.7, maxTokens
             { role: 'user', content: buildDashScopeContent(user, imagesNorm) },
           ],
         },
-        parameters: { result_format: 'message', temperature, max_tokens: maxTokens },
+        parameters: { result_format: 'message', temperature, max_tokens: maxTokensResolved },
       }, { headers, timeout: 180000 });
       text = res.data?.output?.choices?.[0]?.message?.content || res.data?.output?.text || '';
     } catch (e) {
@@ -411,7 +414,7 @@ async function chatWithInfo(config, { system, user, temperature = 0.7, maxTokens
           { role: 'user', content: buildChatContent(user, imagesNorm) },
         ],
         temperature,
-        max_tokens: maxTokens,
+        max_tokens: maxTokensResolved,
       }, { headers, timeout: 180000 });
       text = res.data.choices?.[0]?.message?.content || '';
     }

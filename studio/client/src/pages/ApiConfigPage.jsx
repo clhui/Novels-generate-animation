@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import {
   Card, Table, Button, Space, Tag, Typography, Modal, Form, Input, Select, InputNumber, Collapse,
-  message, Popconfirm, Switch, Alert, Tooltip, Row, Col, Image, Divider, Empty, Progress,
+  message, Popconfirm, Switch, Alert, Tooltip, Row, Col, Image, Divider, Empty, Progress, Spin,
 } from 'antd';
 import {
   PlusOutlined, DeleteOutlined, EditOutlined, ThunderboltOutlined,
@@ -154,7 +154,7 @@ export default function ApiConfigPage() {
   const [presets, setPresets] = useState([]);
   const [projects, setProjects] = useState([]);
   // 能力清单来自参数注册表（唯一事实源）：labelOf / byKey / paramsOf / capabilities / registry(含 mockPrompts)
-  const { labelOf, byKey, paramsOf, capabilities, registry } = useParamRegistry();
+  const { labelOf, byKey, paramsOf, capabilities, registry, ready: registryReady } = useParamRegistry();
   const capabilityOptions = capabilities.map((c) => ({ value: c.key, label: `${c.key} · ${c.label}` }));
   const [form] = Form.useForm();
   // ── 列表筛选 ──
@@ -1039,7 +1039,10 @@ export default function ApiConfigPage() {
                     </div>
                   )}
                   <Form form={debugForm} layout="vertical" size="small">
-                    {byKey(debugCfg.api_type)?.debuggable ? (
+                    {!registryReady ? (
+                      // 注册表未就绪（加载中或拉取失败）——不能把未就绪误判为「能力不支持调试」
+                      <div style={{ padding: 24, textAlign: 'center' }}><Spin tip="能力参数加载中…" /></div>
+                    ) : byKey(debugCfg.api_type)?.debuggable ? (
                       debugFilterActive ? (
                         <FilteredParamFields capKey={debugCfg.api_type} visibleKeys={debugFilterKeys} projectId={debugProjectId} projects={projects} promptKey={debugPromptKey} promptInsert={promptInsert} />
                       ) : (
@@ -1055,7 +1058,7 @@ export default function ApiConfigPage() {
                       icon={<ExperimentOutlined />}
                       loading={debugLoading}
                       onClick={runDebug}
-                      disabled={!byKey(debugCfg.api_type)?.debuggable || coverageBlocked}
+                      disabled={!registryReady || !byKey(debugCfg.api_type)?.debuggable || coverageBlocked}
                       style={{ flex: 1 }}
                     >
                       {debugLoading

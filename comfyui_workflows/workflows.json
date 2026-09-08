@@ -248,19 +248,19 @@
   },
   {
     "id": "voiceclone_indextts25",
-    "name": "IndexTTS2.5 声音克隆（参考语音生语音）",
+    "name": "IndexTTS 2.5 参考生成语音（声音克隆）",
     "category": "voiceClone",
-    "description": "IndexTTS 2.5 声音克隆：参考音频 + 台词文本 → 克隆音色的台词语音（中英混/多语言，语速可调）",
+    "description": "IndexTTS 2.5：参考音频 + 台词文本 → 克隆音色语音（多语言/语速/种子可调）",
     "filename": "indextts25_voiceclone.json",
     "createdAt": "2026-09-08T00:00:00.000Z",
     "updatedAt": "2026-09-08T00:00:00.000Z"
   },
   {
     "id": "text2song_acestep",
-    "name": "ACE-Step 歌曲生成（风格+歌词）",
+    "name": "ACE-Step 1.5 XL Turbo 歌曲生成（风格+歌词）",
     "category": "text2song",
-    "description": "ACE-Step v1：风格标签(tags) + 歌词(lyrics) → 带人声歌曲；时长/步数/CFG/种子可调",
-    "filename": "text2song_acestep.json",
+    "description": "ACE-Step 1.5 XL Turbo：风格标签(tags)+歌词(lyrics)+BPM/调式 → 带人声歌曲（8 步 turbo，mp3）",
+    "filename": "text2song_acestep15_turbo.json",
     "createdAt": "2026-09-08T00:00:00.000Z",
     "updatedAt": "2026-09-08T00:00:00.000Z"
   }

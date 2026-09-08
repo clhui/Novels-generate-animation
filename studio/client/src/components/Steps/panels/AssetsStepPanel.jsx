@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Card, Space, Typography, message, Button } from 'antd';
-import { PictureOutlined, ThunderboltFilled } from '@ant-design/icons';
+import { PictureOutlined, ThunderboltFilled, RobotOutlined } from '@ant-design/icons';
 import AssetCenter from '../../../pages/AssetCenter';
 import { useParams } from 'react-router-dom';
-import { pipelineApi, apiConfigApi } from '../../../services/studioApi';
+import { pipelineApi, apiConfigApi, assetApi } from '../../../services/studioApi';
 import { StepRunButton } from '../StepShell';
 import AnalysisParamsModal from '../../AnalysisParamsModal';
 import PromptConfig from '../../PromptConfig';
@@ -19,6 +19,7 @@ export default function AssetsStepPanel({ type }) {
   const isCharacter = type === 'character';
   const stepKey = isCharacter ? 'characters' : 'scenes';
   const [batchLoading, setBatchLoading] = useState(false);
+  const [matchLoading, setMatchLoading] = useState(false); // AI 批量匹配音色
   const [textModalOpen, setTextModalOpen] = useState(false);
   const [apiConfigs, setApiConfigs] = useState([]);
   const [apiEffective, setApiEffective] = useState([]);
@@ -44,11 +45,10 @@ export default function AssetsStepPanel({ type }) {
           configId: params?.configId,
           temperature: params?.temperature,
           imageConfigId: params?.imageConfigId,
-          voiceConfigId: params?.voiceConfigId,
         },
         saveAsDefault,
       });
-      message.info(isCharacter ? '已开始批量生成立绘/语言音色' : '已开始批量生成场景图');
+      message.info(isCharacter ? '已开始批量生成立绘' : '已开始批量生成场景图');
     } catch (e) {
       message.error(e.message || '批量生成失败');
       return false; // 确认弹窗约定：false = 失败，保持打开
@@ -58,11 +58,23 @@ export default function AssetsStepPanel({ type }) {
     return undefined;
   };
 
-  // 出图/音色模型候选（批量生成的实际执行者）；角色批量额外带音色选择
+  // AI 批量匹配音色：为所有角色从参考音色库绑定合适的现成音色（不生成语音文件）
+  const onMatchAll = async () => {
+    if (!isCharacter) return;
+    setMatchLoading(true);
+    try {
+      const res = await assetApi.matchProjectVoices(id);
+      message.success(`已为 ${res.done || 0} 个角色匹配音色`);
+    } catch (e) {
+      message.error(e.message || '批量匹配音色失败');
+    } finally {
+      setMatchLoading(false);
+    }
+  };
+
+  // 出图模型候选（批量生成的实际执行者）
   const imageCandidates = apiConfigs.filter((c) => c.api_type === 'text2image' && c.enabled === 1);
   const imageDefaultId = apiEffective.find((e) => e.api_type === 'text2image')?.config?.id || imageCandidates[0]?.id;
-  const voiceCandidates = apiConfigs.filter((c) => c.api_type === 'text2voice' && c.enabled === 1);
-  const voiceDefaultId = apiEffective.find((e) => e.api_type === 'text2voice')?.config?.id || voiceCandidates[0]?.id;
   const extraSelects = [
     {
       name: 'imageConfigId',
@@ -71,13 +83,6 @@ export default function AssetsStepPanel({ type }) {
       candidates: imageCandidates,
       defaultId: imageDefaultId,
     },
-    ...(isCharacter ? [{
-      name: 'voiceConfigId',
-      label: '音色模型（角色语言音色用）',
-      help: '角色语言音色（每角色 1 条问候，用于后期参考音色）的实际生成使用此处选择的语音配置。',
-      candidates: voiceCandidates,
-      defaultId: voiceDefaultId,
-    }] : []),
   ];
 
   return (
@@ -85,14 +90,17 @@ export default function AssetsStepPanel({ type }) {
       <Space style={{ marginBottom: 12, width: '100%', justifyContent: 'space-between' }} wrap>
         <Text type="secondary">
           {isCharacter
-            ? '检查 AI 提取的角色设定，可逐个生成立绘，或一键批量（立绘 + 语言音色）。完成后进入下一步。'
+            ? '检查 AI 提取的角色设定，可逐个生成立绘，或一键批量生成立绘；音色由「AI 匹配音色」从参考库绑定现成音频。完成后进入下一步。'
             : '检查场景设定，可逐个或一键批量生成场景首帧图。完成后进入下一步。'}
         </Text>
         <Space>
           <PromptConfig projectId={id} hideModel stepKey="asset_optimize" />
           <Button icon={<ThunderboltFilled />} loading={batchLoading} onClick={openBatchModal}>
-            {isCharacter ? '批量生成立绘+语言音色' : '批量生成场景图'}
+            {isCharacter ? '批量生成立绘' : '批量生成场景图'}
           </Button>
+          {isCharacter && (
+            <Button icon={<RobotOutlined />} loading={matchLoading} onClick={onMatchAll}>AI 批量匹配音色</Button>
+          )}
           <StepRunButton stepKey={stepKey} ctaLabel={isCharacter ? '完成角色设计' : '完成场景设计'} />
         </Space>
       </Space>

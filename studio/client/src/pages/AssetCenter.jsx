@@ -253,6 +253,29 @@ export default function AssetCenter({ initialType = 'character', embedded = fals
   // 当前已选参考音色文件名（从【参考音色】行解析，驱动下拉框回显）
   const voiceRefFile = (String(voicePromptValue || '').match(/^【参考音色】(.+?)(?:[｜|]|\n|$)/m) || [])[1]?.trim() || undefined;
 
+  // AI 为角色从参考音色库匹配并绑定音色（同步，不生成语音文件）。返回 {name,file,intro,voice_prompt}，失败返回 null。
+  const onMatchVoice = async (r) => {
+    if (!r?.id) return null;
+    setGeneratingIds((prev) => ({ ...prev, [r.id]: { progress: 5, message: 'AI 匹配音色中…' } }));
+    try {
+      const res = await assetApi.matchVoice(r.id);
+      message.success(`已为「${r.name}」绑定音色：${res.name}`);
+      await load();
+      return res;
+    } catch (e) {
+      message.error(e.message || 'AI 匹配音色失败');
+      return null;
+    } finally {
+      setGeneratingIds((prev) => { const n = { ...prev }; delete n[r.id]; return n; });
+    }
+  };
+
+  // 编辑弹窗内的「AI 匹配音色」：匹配成功后回写弹窗内声音特征
+  const onMatchVoiceInForm = async () => {
+    const res = await onMatchVoice(editing);
+    if (res?.voice_prompt != null) form.setFieldsValue({ voice_prompt: res.voice_prompt });
+  };
+
   const onDelete = async (assetId) => {
     try {
       await assetApi.remove(assetId);
@@ -459,7 +482,7 @@ export default function AssetCenter({ initialType = 'character', embedded = fals
       if (r.type === 'character') {
         more.push({ key: 'video', icon: <VideoCameraOutlined />, label: '生成视频', onClick: () => openGenerate(r, 'video') });
         more.push({ key: 'portraits', icon: <PictureOutlined />, label: '批量肖像', onClick: () => openGenerate(r, 'portraits') });
-        more.push({ key: 'vox', icon: <AudioOutlined />, label: '语言音色', onClick: () => openGenerate(r, 'voice-samples') });
+        more.push({ key: 'vox', icon: <RobotOutlined />, label: 'AI 匹配音色', onClick: () => onMatchVoice(r) });
       }
       if (r.type === 'scene') {
         more.push({ key: 'video', icon: <VideoCameraOutlined />, label: '生成视频', onClick: () => openGenerate(r, 'video') });
@@ -601,14 +624,21 @@ export default function AssetCenter({ initialType = 'character', embedded = fals
                 <Input.TextArea rows={2} placeholder="例如：沉默寡言但内心温柔" />
               </Form.Item>
               <Form.Item label="参考音色（选项带音色介绍，选后自动写入下方声音特征）" style={{ marginBottom: 8 }}>
-                <VoiceReferenceSelect value={voiceRefFile} onChange={applyVoiceRef} />
+                <Space direction="vertical" size={4} style={{ width: '100%' }}>
+                  <VoiceReferenceSelect value={voiceRefFile} onChange={applyVoiceRef} />
+                  {editing?.id && (
+                    <Button size="small" type="link" icon={<RobotOutlined />} style={{ padding: 0, height: 20 }} loading={!!generatingIds[editing.id]} onClick={onMatchVoiceInForm}>
+                      AI 为角色匹配一个合适的现成音色（不生成语音文件）
+                    </Button>
+                  )}
+                </Space>
               </Form.Item>
               <Form.Item
                 name="voice_prompt"
                 label="声音特征"
                 extra={voiceRefFile
-                  ? `已选参考音色：生成语音样例/配音时将克隆「${voiceRefFile}」的音色（IndexTTS）。想加新音色：把音频放进 ComfyUI 的 input/exampleAudio 目录，回到下拉框点「刷新」`
-                  : '生成语言音色/配音时作为音色依据。想加新音色：把音频放进 ComfyUI 的 input/exampleAudio 目录，回到下拉框点「刷新」'}
+                  ? `已选参考音色：给角色配音（对话/旁白）时会克隆「${voiceRefFile}」的音色（IndexTTS）。想换一个：下拉改选或点「AI 匹配」。`
+                  : '给角色配音时作为音色依据；可从上方的参考音色库选择，或点「AI 匹配」让模型挑一个合适的。'}
               >
                 <Input.TextArea rows={2} placeholder="例如：低沉而温柔" />
               </Form.Item>

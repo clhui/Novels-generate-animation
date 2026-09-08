@@ -60,11 +60,14 @@ export const pipelineApi = {
   get: (projectId) => api.get(`/api/pipeline/project/${projectId}`).then((r) => r.data),
   runStep: (projectId, step, options) => api.post(`/api/pipeline/project/${projectId}/step`, { step, ...(options || {}) }).then((r) => r.data),
   storyboardEpisode: (projectId, episodeId, opts) => api.post(`/api/pipeline/project/${projectId}/episode/${episodeId}/storyboard`, { ...(opts || {}) }).then((r) => r.data),
+  reposition: (projectId, opts) => api.post(`/api/pipeline/project/${projectId}/reposition`, { ...(opts || {}) }).then((r) => r.data),
   generateH3: (projectId, params) => api.post(`/api/pipeline/project/${projectId}/storyboard-h3`, { params: params || {} }).then((r) => r.data),
   regenerateSceneH3: (sceneId, params) => api.post(`/api/pipeline/scene/${sceneId}/h3-prompt`, { params: params || {} }).then((r) => r.data),
   // H3 弹窗「自动挂载参考图 + 提示词引用对账」预览（与生成注入同源）
   sceneH3Refs: (sceneId) => api.get(`/api/pipeline/scene/${sceneId}/h3-refs`).then((r) => r.data),
   generateSceneH3Video: (sceneId, params) => api.post(`/api/pipeline/scene/${sceneId}/h3-video`, { params: params || {} }).then((r) => r.data),
+  // 单镜画面生成（分镜卡片「生成画面」按钮）
+  generateSceneImage: (sceneId, params) => api.post(`/api/pipeline/scene/${sceneId}/image`, { params: params || {} }).then((r) => r.data),
 };
 
 // ============ 资产 ============
@@ -85,6 +88,9 @@ export const assetApi = {
   generateSceneImages: (id, opts = {}) => api.post(`/api/assets/${id}/generate-scene-images`, opts).then((r) => r.data),
   autoPrompt: (id, opts) => api.post(`/api/assets/${id}/auto-prompt`, opts || {}).then((r) => r.data),
   autoPromptProject: (projectId, opts) => api.post(`/api/assets/project/${projectId}/auto-prompts`, opts || {}).then((r) => r.data),
+  // AI 从参考音色库匹配并绑定角色音色（不生成语音文件）
+  matchVoice: (id, opts = {}) => api.post(`/api/assets/${id}/match-voice`, opts || {}).then((r) => r.data),
+  matchProjectVoices: (projectId, opts = {}) => api.post(`/api/assets/project/${projectId}/match-voices`, opts || {}).then((r) => r.data),
   scanDuplicates: (projectId) => api.get(`/api/assets/project/${projectId}/scan-duplicates`).then((r) => r.data),
   mergeDuplicates: (projectId) => api.post(`/api/assets/project/${projectId}/merge-duplicates`).then((r) => r.data),
   contentHistory: (id) => api.get(`/api/assets/${id}/content-history`).then((r) => r.data),

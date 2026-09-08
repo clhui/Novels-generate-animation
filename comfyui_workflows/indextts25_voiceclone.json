@@ -2,25 +2,39 @@
   "1": {
     "class_type": "LoadAudio",
     "inputs": {
-      "audio": "exampleAudio/reference.wav"
+      "audio": "audio.mp3"
     }
   },
   "2": {
     "class_type": "IndexTTS25BaseNode",
     "inputs": {
-      "text": "[TEXT_PROMPT]",
-      "reference_audio": ["1", 0],
-      "lang": "ZH/EN",
-      "duration_factor": 1.0,
-      "seed": 0
+      "reference_audio": [
+        "1",
+        0
+      ],
+      "cache_control": [
+        "3",
+        0
+      ],
+      "text": "大家好，这是 IndexTTS 二点五 在 ComfyUI 里的声音。支持中英日西阿五种语言，还能控制语速和发音。",
+      "lang": "ZH",
+      "duration_factor": 1
     }
   },
   "3": {
-    "class_type": "SaveAudioMP3",
+    "class_type": "IndexTTS25CacheControlNode",
     "inputs": {
-      "audio": ["2", 0],
-      "filename_prefix": "voiceclone/ComfyUI",
-      "quality": "V0"
+      "keep_models_cached": false
+    }
+  },
+  "4": {
+    "class_type": "SaveAudio",
+    "inputs": {
+      "audio": [
+        "2",
+        0
+      ],
+      "filename_prefix": "IndexTTS2_5/tts2_5_base"
     }
   }
 }

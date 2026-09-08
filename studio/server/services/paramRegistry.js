@@ -211,12 +211,14 @@ const PARAMS = {
     P('seed', 'number', { label: '随机种子', min: 0, max: 2147483647, scope: ['debug', 'workbench'], group: 'advanced' }),
   ],
   text2song: [
-    P('prompt', 'textarea', { label: '风格与特点描述', required: true, scope: ['debug', 'workbench', 'wizard'], group: 'basic', vendor_note: 'ACE-Step tags：逗号分隔的风格标签，如「j-pop, bright, piano, female vocal」' }),
+    P('prompt', 'textarea', { label: '风格与特点描述', required: true, scope: ['debug', 'workbench', 'wizard'], group: 'basic', vendor_note: 'ACE-Step tags：逗号分隔的风格标签，如「j-pop, bright, piano, female vocal, +95 BPM」' }),
     P('lyrics', 'textarea', { label: '歌词（语言内容）', required: true, scope: ['debug', 'wizard'], group: 'basic', vendor_note: '支持 [verse]/[chorus]/[bridge]/[outro] 结构标签；纯器乐可留空或写 [instrumental]' }),
-    P('duration', 'number', { label: '时长（秒）', min: 10, max: 240, default: 60, scope: ['debug', 'workbench', 'wizard'], group: 'basic', vendor_note: 'ACE-Step 按整段生成，超过模型上限会截断' }),
-    P('lyrics_strength', 'number', { label: '歌词强度', min: 0, max: 1, step: 0.05, default: 0.99, scope: ['debug'], group: 'advanced' }),
-    P('steps', 'number', { label: '采样步数', min: 4, max: 100, default: 50, scope: ['debug', 'workbench'], group: 'advanced' }),
-    P('cfg', 'number', { label: 'CFG', min: 1, max: 20, step: 0.5, default: 5, scope: ['debug', 'workbench'], group: 'advanced' }),
+    P('duration', 'number', { label: '时长（秒）', min: 10, max: 300, default: 60, scope: ['debug', 'workbench', 'wizard'], group: 'basic', vendor_note: 'ACE-Step 按整段生成，超过模型上限会截断' }),
+    P('bpm', 'number', { label: 'BPM（每分钟节拍）', min: 40, max: 220, default: 95, scope: ['debug', 'workbench'], group: 'advanced' }),
+    P('language', 'enum', { label: '语言', enum_values: ['en', 'zh', 'ja', 'ko', 'fr', 'de', 'es'], default: 'en', scope: ['debug', 'workbench'], group: 'advanced' }),
+    P('keyscale', 'text', { label: '调式', placeholder: '如 E minor / C major', scope: ['debug', 'workbench'], group: 'advanced' }),
+    P('steps', 'number', { label: '采样步数', min: 4, max: 100, default: 8, scope: ['debug', 'workbench'], group: 'advanced' }),
+    P('cfg', 'number', { label: 'CFG', min: 1, max: 20, step: 0.5, default: 1, scope: ['debug', 'workbench'], group: 'advanced' }),
     P('seed', 'number', { label: '随机种子', min: 0, max: 2147483647, scope: ['debug', 'workbench'], group: 'advanced' }),
   ],
   voiceClone: [
@@ -286,6 +288,7 @@ const DEFAULT_LABELS = {
   resolution: '分辨率', size: '尺寸', width: '宽度', height: '高度', megapixels: '兆像素', duration: '时长（秒）',
   steps: '采样步数', cfg: 'CFG', seed: '随机种子', n: '生成数量', ratio: '宽高比', aspect_ratio: '宽高比', temperature: '温度', max_tokens: '最大token数',
   voice: '语音', voice_hint: '音色提示', speed: '语速', language: '语言', genre: '音乐类型', mood: '情绪', intensity: '强度',
+  bpm: 'BPM', keyscale: '调式',
   sampler: '采样器', checkpoint_loader: '模型加载器', strength: '强度', style: '图片风格', fps: '帧率', inference_steps: '推理步数',
 };
 
@@ -321,7 +324,7 @@ const VENDOR_AFFINITY = {
   text2voice: { openai: { consumes: ['text', 'voice'], ignores: ['voice_hint'] }, dashscope: { consumes: ['text', 'voice', 'voice_hint'] } },
   voiceClone: { comfyui: { consumes: ['text', 'audio', 'lang', 'duration_factor', 'seed'], note: '唯一支持能力（IndexTTS2.5），其他供应商直接报错' } },
   text2music: { comfyui: { consumes: ['prompt', 'duration', 'steps', 'cfg', 'seed'] } },
-  text2song: { comfyui: { consumes: ['prompt', 'lyrics', 'lyrics_strength', 'duration', 'steps', 'cfg', 'seed'], note: '唯一支持能力（ACE-Step），其他供应商直接报错' } },
+  text2song: { comfyui: { consumes: ['prompt', 'lyrics', 'duration', 'bpm', 'language', 'keyscale', 'steps', 'cfg', 'seed'], note: '唯一支持能力（ACE-Step 1.5 XL turbo），其他供应商直接报错' } },
 };
 
 // ─────────────────────────────────────────────────────────────

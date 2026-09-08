@@ -701,8 +701,21 @@ ${arc.map((b, i) => `${i + 1}. ${b.segment || '段'}：${b.mood || ''}${b.shift 
   // 名字 → 资产 id 映射（未命中留空，不误绑）
   const nameToId = {};
   [...charAssets, ...sceneAssets, ...costumeAssets].forEach((a) => { nameToId[a.name] = a.id; });
+  const charNames = charAssets.map((a) => a.name);
+  const sceneNames = sceneAssets.map((a) => a.name);
+  const costumeNames = costumeAssets.map((a) => a.name);
 
-  return { posInstruction, assetInstruction, emotionInstruction, styleInstruction, editingInstruction, positions, nameToId, refAssets };
+  return { posInstruction, assetInstruction, emotionInstruction, styleInstruction, editingInstruction, positions, nameToId, refAssets, charNames, sceneNames, costumeNames };
+}
+
+/** 资产名模糊解析：AI 返回的角色/场景/服装名 → 资产 id。精确 > 别名/简称/包含（取名字最短的命中，避免「林」乱绑多个）。
+ *  生成分镜时 AI 可能用别名、简写或带修饰（如「林尘」写成「林师兄」「主角林尘」），精确匹配不到时兜底。 */
+function resolveAssetId(rawName, nameToId, nameList) {
+  const n = String(rawName || '').trim();
+  if (!n) return '';
+  if (nameToId[n]) return nameToId[n];
+  const hit = nameList.filter((nm) => nm.includes(n) || n.includes(nm)).sort((a, b) => a.length - b.length)[0];
+  return hit ? nameToId[hit] : '';
 }
 
 /** 剪辑原则正文（打包在仓库里的 video-editing-principles skill，模块级缓存只读一次） */
@@ -720,18 +733,24 @@ function editingPrinciplesContent() {
  *  （这部剧自己的构图语言，而非通用模板），建库后逐镜绑定。提炼失败不抛出——镜头保持未绑定可手工归。
  *  返回创建的机位数。 */
 async function deriveAndBindCameraPositions(project, onProgress, opts = {}) {
+  // force：删掉现有全部机位再按当前分镜重提炼（用于「重新提炼机位」，刷新旧/通用机位名；不破坏分镜）
+  if (opts.force) db.prepare('DELETE FROM camera_positions WHERE project_id = ?').run(project.id);
   const scenes = db.prepare(
-    'SELECT id, title, description, camera FROM scenes WHERE project_id = ? ORDER BY episode_id, scene_number'
+    `SELECT s.id, s.title, s.description, s.camera, s.character_id, c.name AS char_name
+     FROM scenes s LEFT JOIN assets c ON c.id = s.character_id
+     WHERE s.project_id = ? ORDER BY s.episode_id, s.scene_number`
   ).all(project.id).slice(0, 150);
   if (!scenes.length) return 0;
   onProgress?.(90, '根据镜头内容提炼机位...');
-  const list = scenes.map((s, i) =>
-    `${i}. 【${s.title || '未命名'}】运镜：${s.camera || '-'}；画面：${String(s.description || '').replace(/\s+/g, ' ').slice(0, 80)}`
-  ).join('\n');
-  const system = '你是动画摄影指导。把一批分镜镜头归纳为少量可复用的机位（构图模板），并给每个镜头指定所属机位。必须返回严格的 JSON 对象，不要输出任何其他文字。';
+  const list = scenes.map((s, i) => {
+    const role = s.char_name ? `角色：${s.char_name}；` : '';
+    return `${i}. 【${s.title || '未命名'}】${role}运镜：${s.camera || '-'}；画面：${String(s.description || '').replace(/\s+/g, ' ').slice(0, 80)}`;
+  }).join('\n');
+  const system = '你是动画摄影指导。把一批分镜镜头归纳为少量可复用的机位（特定角色的固定拍法），并给每个镜头指定所属机位。必须返回严格的 JSON 对象，不要输出任何其他文字。';
   const user = `以下是一部动画的分镜镜头（共 ${scenes.length} 个）。请归纳出 3-8 个可复用机位：
-- 机位 = 会反复出现的构图模板；name 2-6 字；description 写清构图特征（主体/景别/角度/朝向）
-- 同类构图合并为一个机位，不要一镜一机位
+- 机位名用「角色 的 景别/构图」格式（如「云笙的特写」「林晚与玄冥的远景」）——同一主体的固定拍法；无明确角色的镜头可用「场景+景别」或纯景别词（如「大殿全景」）
+- 同一角色 + 同一景别/构图只建一个机位（保证该角色反复出现时构图一致）；同类构图合并，不要一镜一机位
+- name 4-12 字；description 写清构图特征（主体/景别/角度/朝向）
 - assignments 里每个镜头都必须分配（i = 镜头清单序号，pos = 机位名原文）
 
 镜头清单：
@@ -778,7 +797,9 @@ ${list}
   }
   for (let i = 0; i < scenes.length; i++) {
     if (assignedIdx.has(i)) continue;
-    if (assign(scenes[i], scenes[i].camera)) bound++; // 运镜关键词（如「特写」）与机位名互含时兜底
+    // 兜底：有角色则用「角色名+运镜」拼机位名（如「云笙的特写」），无角色用运镜词
+    const fallbackName = scenes[i].char_name ? `${scenes[i].char_name}的${scenes[i].camera || ''}` : (scenes[i].camera || '');
+    if (assign(scenes[i], fallbackName)) bound++;
   }
   onProgress?.(96, `已提炼 ${positions.length} 个机位，绑定 ${bound}/${scenes.length} 个镜头`);
   return positions.length;
@@ -813,7 +834,7 @@ async function generateStoryboards(project, onProgress, opts = {}) {
   // 项目原本有没有机位：有 → 生成时按机位清单归类；没有 → 生成完镜头后从内容提炼机位并绑定
   const hadPositions = db.prepare('SELECT COUNT(*) c FROM camera_positions WHERE project_id = ?').get(project.id).c > 0;
 
-  const { posInstruction, assetInstruction, emotionInstruction, styleInstruction, editingInstruction, positions, nameToId, refAssets } = buildStoryboardContexts(project);
+  const { posInstruction, assetInstruction, emotionInstruction, styleInstruction, editingInstruction, positions, nameToId, refAssets, charNames, sceneNames, costumeNames } = buildStoryboardContexts(project);
 
   const system = projectService.systemPromptFor(project.id, 'storyboard');
   const insert = db.prepare(`
@@ -850,9 +871,9 @@ async function generateStoryboards(project, onProgress, opts = {}) {
         scenes.forEach((s, j) => {
           const posId = findPos(s.camera_pos_name) || (s.camera_pos_id && validPosIds.has(s.camera_pos_id) ? s.camera_pos_id : '');
           // 资产名回查 id（命中才绑定）
-          const charId = nameToId[s.character_name] || '';
-          const sceneId = nameToId[s.scene_name] || '';
-          const costumeId = nameToId[s.costume_name] || '';
+          const charId = resolveAssetId(s.character_name, nameToId, charNames);
+          const sceneId = resolveAssetId(s.scene_name, nameToId, sceneNames);
+          const costumeId = resolveAssetId(s.costume_name, nameToId, costumeNames);
           insert.run(
             uuidv4(), project.id, ep.id, j + 1,
             s.title || `分镜 ${j + 1}`,
@@ -920,17 +941,29 @@ function fetchRefAssets(projectId) {
  * 为单个剧集的所有分镜生成 H3（Ref2VA）提示词，写回 scenes.h3_prompt。
  * 返回成功填充的分镜数。逐集一次调用，h3_prompt 把参考资产标成 <Subject N>、该镜首帧标成 <Picture 1>。
  */
+/** H3 生成调用 + 空内容重试：模型偶发截断/返回畸形 JSON（如「Unterminated string」），解析为空数组时自动重试一次，
+ *  往往恢复；两次仍空则交由调用方报错。返回 { resp, arr }。 */
+async function chatH3(system, user, opts = {}) {
+  let resp, arr;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    resp = await ai.chatWithInfoAuto(
+      { system, user, temperature: opts.temperature != null ? Number(opts.temperature) : 0.7 },
+      opts.configId ? { configId: opts.configId } : undefined
+    );
+    arr = ai.extractJson(resp.text, []);
+    if (Array.isArray(arr) && arr.length) break;
+    console.warn(`[H3] 第 ${attempt + 1} 次未返回可解析内容，重试...`);
+  }
+  return { resp, arr };
+}
+
 async function generateEpisodeH3(project, ep, assets, opts = {}) {
   const shots = db.prepare(
     'SELECT id, title, description, dialogue, camera, duration, prompt, mood, emotion_change, expression, ref_prev_end, ref_next_start, character_id, costume_id, scene_asset_id FROM scenes WHERE episode_id = ? ORDER BY scene_number'
   ).all(ep.id).map(withSceneAssetNames);
   if (shots.length === 0) return 0;
   const user = buildH3UserPrompt(ep, shots, assets);
-  const resp = await ai.chatWithInfoAuto(
-    { system: projectService.systemPromptFor(project.id, 'h3'), user, temperature: opts.temperature != null ? Number(opts.temperature) : 0.7 },
-    opts.configId ? { configId: opts.configId } : undefined
-  );
-  const arr = ai.extractJson(resp.text, []);
+  const { resp, arr } = await chatH3(projectService.systemPromptFor(project.id, 'h3'), user, opts);
   let filled = 0;
   if (Array.isArray(arr)) {
     const upd = db.prepare('UPDATE scenes SET h3_prompt = ? WHERE id = ?');
@@ -1010,14 +1043,10 @@ function sceneH3ContextOf(sceneId) {
 async function regenerateSceneH3Prompt(sceneId, opts = {}) {
   const { scene, episode, refAssets } = sceneH3ContextOf(sceneId);
   const user = buildH3UserPrompt(episode, [scene], refAssets);
-  const resp = await ai.chatWithInfoAuto(
-    { system: projectService.systemPromptFor(scene.project_id, 'h3'), user, temperature: opts.temperature != null ? Number(opts.temperature) : 0.7 },
-    opts.configId ? { configId: opts.configId } : undefined
-  );
-  const arr = ai.extractJson(resp.text, []);
+  const { resp, arr } = await chatH3(projectService.systemPromptFor(scene.project_id, 'h3'), user, opts);
   const first = Array.isArray(arr) ? arr[0] : null;
   const prompt = first?.h3_prompt ? String(first.h3_prompt).trim() : '';
-  if (!prompt) throw new Error('H3 提示词生成失败（未返回内容）');
+  if (!prompt) throw new Error('H3 提示词生成失败（模型未返回有效内容，已重试）');
   db.prepare("UPDATE scenes SET h3_prompt = ?, updated_at = datetime('now','localtime') WHERE id = ?").run(prompt, sceneId);
   try {
     genLog.log({
@@ -1215,6 +1244,72 @@ function sceneH3RefsPreview(sceneId) {
 }
 
 /**
+ * 单镜画面生成：为指定分镜生成「分镜画面」（scenes.image_path），与步骤7「画面生成」的逐镜逻辑同源。
+ * - 机位一致性：同机位用 posSeed 确定性 seed + 构图一致性 prompt 后缀；
+ * - 绑定资产合成：角色外貌/表情 + 服装 + 场景 + 镜头 prompt + 全片艺术风格；
+ * - 勾选 img2img 用绑定资产参考图/机位首帧走图生图，否则文生图；
+ * - 完成后更新 scenes.image_path + 落 genLog + 自动入库分镜帧(frame)资产（H3 视频 <Picture 1> 的来源）。
+ * @param {string} sceneId
+ * @param {{configId?, width?, height?, steps?, cfg?, seed?, negative_prompt?, img2img?, presetId?}} params
+ * @returns {Promise<{url, seed?}>}
+ */
+async function generateSceneImage(sceneId, params = {}) {
+  const sc = db.prepare('SELECT * FROM scenes WHERE id = ?').get(sceneId);
+  if (!sc) throw new Error('分镜不存在');
+  const project = projectService.getById(sc.project_id);
+  const { configId, ...rawRest } = params;
+  const genParams = {
+    ...mergePresetParams('text2image', rawRest),
+    ...(rawRest.img2img != null ? { img2img: rawRest.img2img } : {}),
+  };
+  const explicitCfg = configId ? { configId } : undefined;
+  const posMap = loadPosMap(project.id);
+  const assetMap = loadAssetMap(project.id);
+  const styleCtx = loadStyleContext(project.id);
+  const pos = sc.camera_pos_id ? posMap[sc.camera_pos_id] : null;
+  const gen = { ...genParams, negativePrompt: genParams.negative_prompt ?? genParams.negativePrompt ?? '' };
+  gen.seed = genParams.seed != null ? Number(genParams.seed) : (pos ? posSeed(pos.id) : undefined);
+  const finalPrompt = buildBoundPrompt(sc, assetMap, pos, styleCtx.artStyle);
+
+  let result;
+  if (gen.img2img) {
+    const refImages = gatherShotRefImages(sc, assetMap, pos);
+    if (refImages.length) result = await ai.imageToImageAuto(finalPrompt, { ...gen, refImages }, explicitCfg);
+    else result = await ai.textToImageAuto(finalPrompt, gen, explicitCfg);
+  } else {
+    result = await ai.textToImageAuto(finalPrompt, gen, explicitCfg);
+  }
+  let url = result.url || '';
+  if (!url && (result.taskId || result.id)) {
+    const output = await ai.pollTask(result.config, result.taskId || result.id);
+    url = (output?.results || []).map((r) => r.url).filter(Boolean)[0] || '';
+  }
+  if (!url) throw new Error('画面生成未返回结果');
+
+  let meta = {};
+  try { meta = JSON.parse(sc.metadata || '{}'); } catch {}
+  meta.generatedBy = result.configInfo || {};
+  db.prepare(
+    `UPDATE scenes SET image_path = ?, status = 'completed', metadata = ?, updated_at = datetime('now','localtime') WHERE id = ?`
+  ).run(url, JSON.stringify(meta), sc.id);
+  try {
+    genLog.log({
+      project_id: project.id, content_type: 'image', target_type: 'scene', target_id: sc.id,
+      configInfo: result.configInfo, prompt: finalPrompt, params: { seed: gen.seed, boundPrompt: finalPrompt },
+      result_path: url,
+    });
+  } catch (e) { console.warn('[GenLog] 分镜画面记录失败:', e.message); }
+  try {
+    const autoAsset = require('./assetAutoCreator');
+    autoAsset.registerFrame({
+      projectId: project.id, sceneId: sc.id, sceneNumber: sc.scene_number,
+      title: sc.title, url, prompt: finalPrompt, configInfo: result.configInfo,
+    });
+  } catch (e) { console.warn('[AutoAsset] 分镜画面入库失败:', e.message); }
+  return { url, seed: gen.seed };
+}
+
+/**
  * 剧集分镜视频生成：按 capKey（from 前端参考勾选推导）分派到不同能力工作流。
  * - ref2va（默认，兼容 generation 批量 H3 开关）/ images2video / image_audio2video / ref_media2video
  * 共用「参考图 = 分镜帧 + 绑定资产 + 镜头首尾帧」拼装；音色 → TTS 对白配音轨；音乐 → BGM；
@@ -1312,17 +1407,17 @@ function perAssetProgress(onProgress, base, span, idx, total, label) {
   };
 }
 
-/** 批量生成所有角色资产的主立绘 + 语音样例（单条失败不中断）。返回处理的角色数。
+/** 批量生成所有角色资产的主立绘（单条失败不中断）。返回处理的角色数。
  *  步骤衔接（步骤5 ← 步骤4）：生成前先用改编稿优化资产提示词（configId=文生文，只用于这一步）；
- *  立绘/声样分别用 imageConfigId(text2image) / voiceConfigId(text2voice) 显式配置（withFailoverEx 校验
- *  api_type，传错类型直接报错不降级），未传时走各自默认链。 */
+ *  立绘用 imageConfigId(text2image) 显式配置（withFailoverEx 校验 api_type，传错直接报错不降级），未传走默认链。
+ *  音色不在此生成语音文件——角色页由「AI 匹配音色」从参考库绑定现成音频。 */
 async function batchGenerateCharacters(projectId, onProgress, opts = {}) {
   const assetService = require('./assetService');
   const chars = db.prepare(
     "SELECT id, name FROM assets WHERE project_id = ? AND type = 'character' ORDER BY created_at"
   ).all(projectId);
   if (!chars.length) return 0;
-  onProgress?.(4, `共 ${chars.length} 个角色待生成（立绘 + 语音样例）`);
+  onProgress?.(4, `共 ${chars.length} 个角色待生成（立绘）`);
   let done = 0;
   for (let i = 0; i < chars.length; i++) {
     const a = chars[i];
@@ -1330,7 +1425,6 @@ async function batchGenerateCharacters(projectId, onProgress, opts = {}) {
     prog(0, '开始生成');
     await assetService.ensureAdaptedPrompts(a.id, { onProgress: prog, configId: opts.configId, temperature: opts.temperature });
     try { await assetService.generateAsset(a.id, { onProgress: prog, configId: opts.imageConfigId }); } catch (e) { console.warn(`[资产] 立绘失败 ${a.name}:`, e.message); }
-    try { await assetService.generateVoiceSamples(a.id, { onProgress: prog, configId: opts.voiceConfigId }); } catch (e) { console.warn(`[资产] 声样失败 ${a.name}:`, e.message); }
     done++;
   }
   return done;
@@ -1356,4 +1450,4 @@ async function batchGenerateScenes(projectId, onProgress, opts = {}) {
   return done;
 }
 
-module.exports = { STEPS, getPipeline, executeStep, generateStoryboards, generateStoryboardH3, generateSceneH3Video, regenerateSceneH3Prompt, batchGenerateCharacters, batchGenerateScenes, strategyDigestOf, buildStoryboardContexts, deriveAndBindCameraPositions, STORYBOARD_EPISODE_MAX, sceneH3RefsPreview, sceneH3ContextOf, fetchRefAssets };
+module.exports = { STEPS, getPipeline, executeStep, generateStoryboards, generateStoryboardH3, generateSceneH3Video, regenerateSceneH3Prompt, batchGenerateCharacters, batchGenerateScenes, strategyDigestOf, buildStoryboardContexts, deriveAndBindCameraPositions, resolveAssetId, STORYBOARD_EPISODE_MAX, sceneH3RefsPreview, sceneH3ContextOf, fetchRefAssets, generateSceneImage };

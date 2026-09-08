@@ -35,6 +35,7 @@ export default function EpisodesPage({ mode, embedded = false }) {
   const [splitting, setSplitting] = useState(false);
   const [storyboarding, setStoryboarding] = useState(false);
   const [storyboardingEp, setStoryboardingEp] = useState(null); // 单集「生成本集分镜」按钮 loading 态（episodeId）
+  const [repositioning, setRepositioning] = useState(false); // 「重新提炼机位」loading 态
   const [h3Loading, setH3Loading] = useState(false);
   const [h3VideoLoading, setH3VideoLoading] = useState(null);
   const [h3RegenLoading, setH3RegenLoading] = useState(null);
@@ -55,8 +56,9 @@ export default function EpisodesPage({ mode, embedded = false }) {
     strategyApi.staleness(id).then(setStaleness).catch(() => {});
   }, [id]);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    // silent：后台静默刷新（不进整页加载态，避免小交互（如勾选 ref）闪一下）
+    if (!silent) setLoading(true);
     try {
       const [p, eps, scs, cps, assetsRes] = await Promise.all([
         projectApi.get(id),
@@ -83,10 +85,10 @@ export default function EpisodesPage({ mode, embedded = false }) {
   useEffect(() => {
     const latest = latestFor(id, 'pipeline-progress');
     if (!latest) return;
-    if (latest.step === 'episodes' && latest.progress >= 100) { setSplitting(false); load(); }
-    if (latest.step === 'storyboard' && latest.progress >= 100) { setStoryboarding(false); setStoryboardingEp(null); load(); }
-    if (latest.step === 'generation' && latest.progress >= 100) { setH3VideoLoading(null); load(); }
-    if (latest.error) { message.error(latest.message); setStoryboardingEp(null); }
+    if (latest.step === 'episodes' && latest.progress >= 100) { setSplitting(false); load(true); }
+    if (latest.step === 'storyboard' && latest.progress >= 100) { setStoryboarding(false); setStoryboardingEp(null); setRepositioning(false); load(true); }
+    if (latest.step === 'generation' && latest.progress >= 100) { setH3VideoLoading(null); load(true); }
+    if (latest.error) { message.error(latest.message); setStoryboardingEp(null); setRepositioning(false); }
   }, [messages, id, latestFor, load]);
 
   // ── 文生文确认弹窗（拆分剧集 / 生成分镜 / H3 提示词共用） ──
@@ -111,7 +113,7 @@ export default function EpisodesPage({ mode, embedded = false }) {
       return { ...prev, settings: { ...s, use_editing_principles: v } };
     });
     try { await projectApi.updateSettings(id, { use_editing_principles: v }); }
-    catch (e) { message.error(e.message || '保存失败'); load(); }
+    catch (e) { message.error(e.message || '保存失败'); load(true); }
   };
 
   const openTextModal = async (cfg) => {
@@ -147,6 +149,14 @@ export default function EpisodesPage({ mode, embedded = false }) {
     return undefined;
   };
 
+  // 「重新提炼机位」：删掉现有机位、按当前分镜内容重新归纳绑定（不重生成分镜，刷新旧/通用机位名）
+  const onReposition = async () => {
+    if (!cameraPositions.length && !scenes.length) { message.warning('当前没有分镜，先生成分镜再提炼机位'); return; }
+    setRepositioning(true);
+    try { await pipelineApi.reposition(id, {}); message.info('机位提炼已开始（删旧机位，按当前分镜重新归纳）'); }
+    catch (e) { message.error(e.message || '机位提炼失败'); setRepositioning(false); }
+  };
+
   const runH3All = async (p) => {
     setH3Loading(true);
     try { await pipelineApi.generateH3(id, { configId: p.configId, temperature: p.temperature }); message.info('已开始生成分镜 H3 提示词'); }
@@ -156,7 +166,7 @@ export default function EpisodesPage({ mode, embedded = false }) {
 
   const regenSceneH3 = async (sceneId, p) => {
     setH3RegenLoading(sceneId);
-    try { await pipelineApi.regenerateSceneH3(sceneId, { configId: p.configId, temperature: p.temperature }); message.info('该镜 H3 提示词已重生成'); load(); }
+    try { await pipelineApi.regenerateSceneH3(sceneId, { configId: p.configId, temperature: p.temperature }); message.info('该镜 H3 提示词已重生成'); load(true); }
     catch (e) { message.error(e.message); return false; }
     finally { setH3RegenLoading(null); }
     return undefined;
@@ -185,7 +195,7 @@ export default function EpisodesPage({ mode, embedded = false }) {
         message.success('机位已创建');
       }
       setPosModalOpen(false);
-      load();
+      load(true);
     } catch (e) {
       message.error(e.response?.data?.error || e.message || '保存失败');
     }
@@ -195,7 +205,7 @@ export default function EpisodesPage({ mode, embedded = false }) {
     try {
       await cameraPosApi.remove(posId);
       message.success('机位已删除，关联分镜已解绑');
-      load();
+      load(true);
     } catch (e) {
       message.error(e.response?.data?.error || e.message || '删除失败');
     }
@@ -211,7 +221,7 @@ export default function EpisodesPage({ mode, embedded = false }) {
         return { ...p, scene_count: p.id === posId ? cnt + 1 : (s2 => s2)(p.scene_count) };
       }));
       // 简单方式：直接重新 load（数据量小）
-      load();
+      load(true);
     } catch (e) {
       message.error(e.response?.data?.error || e.message || '绑定失败');
     }
@@ -224,7 +234,7 @@ export default function EpisodesPage({ mode, embedded = false }) {
     try {
       await cameraPosApi.bind(scene.camera_pos_id, sceneId, 'unbind');
       setScenes((prev) => prev.map((s) => (s.id === sceneId ? { ...s, camera_pos_id: '' } : s)));
-      load();
+      load(true);
     } catch (e) {
       message.error(e.response?.data?.error || e.message || '解绑失败');
     }
@@ -246,7 +256,7 @@ export default function EpisodesPage({ mode, embedded = false }) {
       // 本地更新避免整页刷新
       const map = { character: 'character_id', costume: 'costume_id', scene_asset: 'scene_asset_id' };
       setScenes((prev) => prev.map((s) => (s.id === sceneId ? { ...s, [map[role]]: assetId || '' } : s)));
-      load();
+      load(true);
     } catch (e) {
       message.error(e.response?.data?.error || e.message || '绑定失败');
     }
@@ -264,7 +274,7 @@ export default function EpisodesPage({ mode, embedded = false }) {
         ref_next_start: field === 'ref_next_start' ? value : scene.ref_next_start,
       });
       setScenes((prev) => prev.map((s) => (s.id === scene.id ? { ...s, [field]: value ? '1' : '' } : s)));
-      load();
+      load(true); // 静默刷新，避免整页进加载态闪一下
     } catch (e) {
       message.error(e.message || '保存失败');
     }
@@ -289,7 +299,7 @@ export default function EpisodesPage({ mode, embedded = false }) {
       await sceneAssetsApi.update(editingScene.id, v);
       message.success('镜头资产已更新');
       setBindModalOpen(false);
-      load();
+      load(true);
     } catch (e) {
       message.error(e.response?.data?.error || e.message || '保存失败');
     }
@@ -375,6 +385,9 @@ export default function EpisodesPage({ mode, embedded = false }) {
               同一机位的分镜画面保持视觉连续性（如 A 说话→B 说话→A 再说话，A 的两个镜头归同一机位）
             </Text>
             <Button size="small" type="dashed" icon={<VideoCameraAddOutlined />} onClick={() => openPosModal(null)}>新增机位</Button>
+            <Tooltip title="删掉现有机位，按当前分镜内容重新归纳 3-8 个机位并逐镜绑定（刷新旧机位名/角色机位）">
+              <Button size="small" type="dashed" icon={<ThunderboltOutlined />} loading={repositioning} onClick={onReposition}>重新提炼机位</Button>
+            </Tooltip>
           </Space>
           {cameraPositions.length > 0 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -403,6 +416,7 @@ export default function EpisodesPage({ mode, embedded = false }) {
         ) : (
           <Collapse
             accordion
+            defaultActiveKey={episodes.length ? [episodes[0].id] : undefined}
             items={episodes.map((ep, i) => {
               const epScenes = scenesByEpisode[ep.id] || [];
               return {
