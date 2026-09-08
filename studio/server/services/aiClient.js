@@ -146,7 +146,12 @@ function loadConfigWorkflow(cfg) {
     if (!source) return { source: '', wf: null, mapped: [] };
     const row = db.prepare('SELECT mapped_params FROM workflows WHERE id = ?').get(source);
     let mapped = [];
-    try { mapped = JSON.parse(row?.mapped_params || '[]') || []; } catch { mapped = []; }
+    try {
+      const p = JSON.parse(row?.mapped_params || '[]');
+      // mapped_params 有的是 JSON 对象（如 {"text":{nodeId...}} 的映射结构）而非键数组——统一归一为数组，
+      // 否则 consumedParamsOf 的 for...of 会抛「lw.mapped is not iterable」，连带 /api-configs/effective 500
+      mapped = Array.isArray(p) ? p : [];
+    } catch { mapped = []; }
     return { source, wf: comfyuiClient.loadWorkflow(source), mapped };
   } catch { return { source: '', wf: null, mapped: [] }; }
 }
@@ -182,7 +187,7 @@ function consumedParamsOf(cfg) {
     const lw = loadConfigWorkflow(cfg);
     if (!lw) return null;
     const KEYS = new Set(['prompt', 'negative_prompt', 'width', 'height']);
-    for (const k of lw.mapped) {
+    for (const k of (Array.isArray(lw.mapped) ? lw.mapped : [])) {
       if (k === 'size') { KEYS.add('width'); KEYS.add('height'); }
       else KEYS.add(k);
     }
