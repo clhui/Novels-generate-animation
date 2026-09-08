@@ -9,7 +9,7 @@ import {
   ReloadOutlined, ThunderboltOutlined, ThunderboltFilled, VideoCameraOutlined,
   ClockCircleOutlined, CameraOutlined, SoundOutlined,
   VideoCameraAddOutlined, EditOutlined, DeleteOutlined, TagOutlined,
-  UserOutlined, HomeOutlined, SkinOutlined, SyncOutlined,
+  UserOutlined, HomeOutlined, SkinOutlined, SyncOutlined, PictureOutlined,
 } from '@ant-design/icons';
 import { projectApi, pipelineApi, videoApi, cameraPosApi, assetApi, sceneAssetsApi, apiConfigApi, strategyApi } from '../services/studioApi';
 import useWebSocket from '../hooks/useWebSocket';
@@ -41,6 +41,9 @@ export default function EpisodesPage({ mode, embedded = false }) {
   const [h3RegenLoading, setH3RegenLoading] = useState(null);
   const [h3ModalOpen, setH3ModalOpen] = useState(false);
   const [h3ModalScene, setH3ModalScene] = useState(null);
+  // 单镜画面生成（分镜卡片「生成画面」按钮）
+  const [imgModalScene, setImgModalScene] = useState(null);
+  const [imgImageLoading, setImgImageLoading] = useState(null);
   const [posModalOpen, setPosModalOpen] = useState(false);
   const [editingPos, setEditingPos] = useState(null); // null=新增, obj=编辑
   const [posForm] = Form.useForm();
@@ -170,6 +173,23 @@ export default function EpisodesPage({ mode, embedded = false }) {
     catch (e) { message.error(e.message); return false; }
     finally { setH3RegenLoading(null); }
     return undefined;
+  };
+
+  // ── 单镜画面生成（分镜卡片「生成画面」按钮）─────────────────
+  const openSceneImage = (s) => setImgModalScene(s);
+  const runSceneImage = async (params) => {
+    const sc = imgModalScene;
+    setImgModalScene(null);
+    if (!sc) return;
+    setImgImageLoading(sc.id);
+    try {
+      await pipelineApi.generateSceneImage(sc.id, params);
+      message.info('分镜画面生成已开始');
+    } catch (e) {
+      message.error(e.message);
+    } finally {
+      setImgImageLoading(null);
+    }
   };
 
   // ── 机位管理 ────────────────────────────────────────────
@@ -515,6 +535,10 @@ export default function EpisodesPage({ mode, embedded = false }) {
                                     {/* 镜头资产绑定编辑 */}
                                     <Tooltip title="绑定角色/场景/服装资产 + 表情（生成时合成进提示词）">
                                       <Button size="small" type="text" icon={<UserOutlined />} style={{ padding: 0, height: 20 }} onClick={() => openBindModal(s)} />
+                                    </Tooltip>
+                                    {/* 生成/重新生成分镜画面（H3 视频 <Picture 1> 的分镜帧来源） */}
+                                    <Tooltip title={s.image_path ? '重新生成分镜画面图' : '生成分镜画面图（供 H3 视频作 <Picture 1> 分镜帧参考）'}>
+                                      <Button size="small" type="text" icon={<PictureOutlined />} loading={imgImageLoading === s.id} style={{ padding: 0, height: 20 }} onClick={() => openSceneImage(s)} />
                                     </Tooltip>
                                     {/* 单镜重生成 H3 提示词（对齐媒体编号） */}
                                     <Tooltip title="基于当前镜头脚本重生成该镜 H3 提示词（对齐参考媒体编号）">
