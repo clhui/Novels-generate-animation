@@ -497,80 +497,7 @@ export default function EpisodesPage({ mode, embedded = false }) {
                                 title={
                                   <div style={{ display: 'flex', alignItems: 'center', gap: 4, minHeight: 22 }}>
                                     <Tag color="purple" style={{ margin: 0 }}>#{s.scene_number}</Tag>
-                                    <Typography.Text strong style={{ fontSize: 13, flex: 1 }} ellipsis>{s.title}</Typography.Text>
-                                    {/* 机位快速切换 */}
-                                    <Dropdown
-                                      menu={{
-                                        items: [
-                                          ...cameraPositions.map((p) => ({
-                                            key: p.id,
-                                            label: (
-                                              <Space>
-                                                <span style={{ width: 10, height: 10, borderRadius: 5, background: p.color, display: 'inline-block' }} />
-                                                {p.name}
-                                                {s.camera_pos_id === p.id && <Tag style={{ margin: 0 }} color={p.color}>当前</Tag>}
-                                              </Space>
-                                            ),
-                                            onClick: () => s.camera_pos_id === p.id ? unbindSceneFromPos(s.id) : bindSceneToPos(s.id, p.id),
-                                          })),
-                                          { type: 'divider' },
-                                          ...(s.camera_pos_id ? [{ key: 'unbind', label: '解除机位', onClick: () => unbindSceneFromPos(s.id) }] : []),
-                                        ],
-                                        disabled: cameraPositions.length === 0,
-                                      }}
-                                      trigger={['click']}
-                                    >
-                                      <Tooltip title={cameraPositions.length === 0 ? '先在上方创建机位' : '点击设置机位'}>
-                                        {posInfo ? (
-                                          <Tag color={posInfo.color} icon={<VideoCameraOutlined />} style={{ margin: 0, cursor: 'pointer', fontSize: 11 }}>
-                                            {posInfo.name}
-                                          </Tag>
-                                        ) : (
-                                          <Tag icon={<VideoCameraAddOutlined />} style={{ margin: 0, cursor: 'pointer', fontSize: 11, color: '#999', borderStyle: 'dashed' }}>
-                                            机位
-                                          </Tag>
-                                        )}
-                                      </Tooltip>
-                                    </Dropdown>
-                                    {/* 镜头资产绑定编辑 */}
-                                    <Tooltip title="绑定角色/场景/服装资产 + 表情（生成时合成进提示词）">
-                                      <Button size="small" type="text" icon={<UserOutlined />} style={{ padding: 0, height: 20 }} onClick={() => openBindModal(s)} />
-                                    </Tooltip>
-                                    {/* 生成/重新生成分镜画面（H3 视频 <Picture 1> 的分镜帧来源） */}
-                                    <Tooltip title={s.image_path ? '重新生成分镜画面图' : '生成分镜画面图（供 H3 视频作 <Picture 1> 分镜帧参考）'}>
-                                      <Button size="small" type="text" icon={<PictureOutlined />} loading={imgImageLoading === s.id} style={{ padding: 0, height: 20 }} onClick={() => openSceneImage(s)} />
-                                    </Tooltip>
-                                    {/* 单镜重生成 H3 提示词（对齐媒体编号） */}
-                                    <Tooltip title="基于当前镜头脚本重生成该镜 H3 提示词（对齐参考媒体编号）">
-                                      <Button
-                                        size="small" type="text" icon={<SyncOutlined />} loading={h3RegenLoading === s.id}
-                                        style={{ padding: 0, height: 20 }}
-                                        onClick={() => openTextModal({ title: 'H3 提示词生成确认', okText: '开始生成', promptKey: 'h3', hideContent: true, sceneId: s.id, action: (p) => regenSceneH3(s.id, p) })}
-                                      />
-                                    </Tooltip>
-                                    {/* H3 参考生视频 */}
-                                    <Tooltip title={s.h3_prompt ? '用 H3 提示词 + 参考图生成分镜视频' : '先生成 H3 提示词'}>
-                                      <Button
-                                        size="small" type="text" icon={<ThunderboltFilled />} loading={h3VideoLoading === s.id}
-                                        style={{ padding: 0, height: 20 }}
-                                        onClick={() => {
-                                          if (!s.h3_prompt) {
-                                            Modal.confirm({
-                                              title: '该分镜还没有 H3 提示词',
-                                              content: '视频生成依赖分镜的 H3 提示词。是否先为本集生成 H3 提示词？（生成后分镜列表会自动刷新）',
-                                              okText: '先生成 H3 提示词',
-                                              cancelText: '取消',
-                                              onOk: () => { openTextModal({ title: 'H3 提示词生成确认', okText: '开始生成', promptKey: 'h3', hideContent: true, action: runH3All }); },
-                                            });
-                                            return;
-                                          }
-                                          // 清掉上一次可能残留的 loading（WS 完成消息丢失会导致按钮卡在 loading、点击被吞）
-                                          setH3VideoLoading(null);
-                                          setH3ModalScene(s);
-                                          setH3ModalOpen(true);
-                                        }}
-                                      />
-                                    </Tooltip>
+                                    <Typography.Text strong style={{ fontSize: 13, flex: 1, minWidth: 0 }} ellipsis>{s.title}</Typography.Text>
                                   </div>
                                 }
                               >
@@ -619,6 +546,37 @@ export default function EpisodesPage({ mode, embedded = false }) {
                                     )}
                                   </div>
                                 )}
+
+                                {/* 操作按钮：机位 / 绑定 / 生成画面 / H3 提示词 / H3 视频 */}
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 8, paddingTop: 8, borderTop: '1px solid #f0f0f0' }}>
+                                  <Dropdown
+                                    menu={{
+                                      items: [
+                                        ...cameraPositions.map((p) => ({
+                                          key: p.id,
+                                          label: (
+                                            <Space>
+                                              <span style={{ width: 10, height: 10, borderRadius: 5, background: p.color, display: 'inline-block' }} />
+                                              {p.name}
+                                              {s.camera_pos_id === p.id && <Tag style={{ margin: 0 }} color={p.color}>当前</Tag>}
+                                            </Space>
+                                          ),
+                                          onClick: () => s.camera_pos_id === p.id ? unbindSceneFromPos(s.id) : bindSceneToPos(s.id, p.id),
+                                        })),
+                                        { type: 'divider' },
+                                        ...(s.camera_pos_id ? [{ key: 'unbind', label: '解除机位', onClick: () => unbindSceneFromPos(s.id) }] : []),
+                                      ],
+                                      disabled: cameraPositions.length === 0,
+                                    }}
+                                    trigger={['click']}
+                                  >
+                                    <Button size="small" icon={<VideoCameraOutlined />}>机位{posInfo ? `：${posInfo.name}` : ''}</Button>
+                                  </Dropdown>
+                                  <Button size="small" icon={<UserOutlined />} onClick={() => openBindModal(s)}>绑定</Button>
+                                  <Button size="small" icon={<PictureOutlined />} loading={imgImageLoading === s.id} onClick={() => openSceneImage(s)}>{s.image_path ? '重生成画面' : '生成画面'}</Button>
+                                  <Button size="small" icon={<SyncOutlined />} loading={h3RegenLoading === s.id} onClick={() => openTextModal({ title: 'H3 提示词生成确认', okText: '开始生成', promptKey: 'h3', hideContent: true, sceneId: s.id, action: (p) => regenSceneH3(s.id, p) })}>H3提示词</Button>
+                                  <Button size="small" type="primary" ghost icon={<ThunderboltFilled />} loading={h3VideoLoading === s.id} onClick={() => { if (!s.h3_prompt) { Modal.confirm({ title: '该分镜还没有 H3 提示词', content: '视频生成依赖分镜的 H3 提示词。是否先为本集生成 H3 提示词？（生成后分镜列表会自动刷新）', okText: '先生成 H3 提示词', cancelText: '取消', onOk: () => { openTextModal({ title: 'H3 提示词生成确认', okText: '开始生成', promptKey: 'h3', hideContent: true, action: runH3All }); } }); return; } setH3VideoLoading(null); setH3ModalScene(s); setH3ModalOpen(true); }}>分镜视频</Button>
+                                </div>
                               </Card>
                             );
                           })}
@@ -738,6 +696,16 @@ export default function EpisodesPage({ mode, embedded = false }) {
             setH3VideoLoading(null);
           }
         }}
+      />
+
+      {/* 单镜画面生成弹窗（分镜卡片「生成画面」按钮）：复用生成参数弹窗选模型/分辨率/步数 */}
+      <GenerationParamsModal
+        mode="generation"
+        open={!!imgModalScene}
+        scene={imgModalScene}
+        projectId={id}
+        onClose={() => setImgModalScene(null)}
+        onConfirm={runSceneImage}
       />
 
       {/* 文生文确认弹窗（拆分剧集 / 生成分镜 / H3 提示词共用）；执行期间保持打开，失败留在弹窗 */}
