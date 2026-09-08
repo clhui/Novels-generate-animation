@@ -219,6 +219,21 @@ function normalizeAgnesSize(size) {
 }
 
 /**
+ * Agnes 的 seed 契约是 -1~999（实测 >999 返回 400「seed must be between -1 and 999」）。
+ * 而 ComfyUI / posSeed 用的是 0~2147483646 的大整数。两者冲突，导致"默认走云上 Agnes 时
+ * 同机位确定性 seed 会被 400 拒绝"。这里把非空 seed 确定性映射进 [0,999]：
+ * 同输入 seed 恒映射到同值（保持「同机位复现」语义），负 seed 保留（-1 是 Agnes 的随机档）。
+ * 返回 undefined 表示不传（交给供应商默认）。
+ */
+function agnesSeed(seed) {
+  if (seed == null || seed === '') return undefined;
+  const n = Number(seed);
+  if (!Number.isFinite(n)) return undefined;
+  if (n < 0) return n; // -1 = 随机
+  return n % 999; // 0~998
+}
+
+/**
  * 运行时尺寸归一：注册表范式为 width/height 数值对。
  * 存量调用（旧预设/extra_config/前端缓存）仍可能传 resolution（'W*H'/档位串）或 size，统一解析成 {w, h}。
  */
@@ -582,7 +597,7 @@ async function textToImage(config, prompt, params = {}) {
       prompt,
       size: normalizeAgnesSize((w && h) ? `${w}*${h}` : (extra.size || '1K')),
       ratio: params.ratio || extra.ratio || undefined,
-      seed: params.seed != null ? params.seed : undefined, // 留空 = 供应商默认（F9：不再强塞 42）
+      seed: agnesSeed(params.seed), // 留空 = 供应商默认（F9：不再强塞 42）
     }, {
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.api_key}` },
       timeout: 180000,
@@ -985,7 +1000,7 @@ async function imageToImage(config, prompt, params = {}) {
       prompt,
       size: normalizeAgnesSize((w && h) ? `${w}*${h}` : (extra.size || '1K')),
       ratio: params.ratio || extra.ratio || undefined,
-      seed: params.seed != null ? params.seed : undefined, // 留空 = 供应商默认（F9：不再强塞 42）
+      seed: agnesSeed(params.seed), // 留空 = 供应商默认（F9：不再强塞 42）
       extra_body: { image: imgs, response_format: 'url' },
     }, {
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.api_key}` },
@@ -1094,7 +1109,7 @@ async function imageToVideo(config, prompt, params = {}) {
       seconds: String(seconds),
       size: agnesVideoSize(vw.w, vw.h, extra.size),
       aspect_ratio: params.aspect_ratio || params.aspectRatio || extra.aspect_ratio || '16:9',
-      seed: params.seed != null ? params.seed : undefined, // 留空 = 供应商默认（F9：不再强塞 42）
+      seed: agnesSeed(params.seed), // 留空 = 供应商默认（F9：不再强塞 42）
       images: imgs,
       audios: audios.length ? audios : undefined,
     }, {
@@ -1214,12 +1229,16 @@ async function textToSong(config, prompt, params = {}) {
         const { applied, touched } = applyWorkflowParams(promptObj, { workflowSource, capKey: 'text2song', params: canonical, placeholders: PLACEHOLDER_FILES });
         mappingApplied = applied;
         applyMusicParams(promptObj, canonical, touched);
-        // 追加歌词：TextEncodeAceStepAudio(.1.5) 的 lyrics / lyrics_strength 字段
+        // 追加歌词/时长/乐理参数：TextEncodeAceStepAudio(.1.5) 的 lyrics/duration/bpm/language/keyscale
         for (const node of Object.values(promptObj)) {
           if (!node?.inputs) continue;
           if (/^TextEncodeAceStepAudio/i.test(String(node.class_type || ''))) {
             if ('lyrics' in node.inputs) node.inputs.lyrics = lyrics;
-            if (canonical.lyrics_strength != null && 'lyrics_strength' in node.inputs) node.inputs.lyrics_strength = Number(canonical.lyrics_strength);
+            // 1.5 节点的时长在 TextEncodeAceStepAudio1.5.duration（同时 EmptyAceStep1.5LatentAudio.seconds 已由 applyMusicParams 设置）
+            if ('duration' in node.inputs && canonical.duration != null) node.inputs.duration = Number(canonical.duration);
+            if (canonical.bpm != null && 'bpm' in node.inputs) node.inputs.bpm = Number(canonical.bpm);
+            if (canonical.language != null && 'language' in node.inputs) node.inputs.language = String(canonical.language);
+            if (canonical.keyscale != null && 'keyscale' in node.inputs) node.inputs.keyscale = String(canonical.keyscale);
           }
         }
       },
@@ -1421,7 +1440,7 @@ async function runRef2vaLikeAgnes(capKey, config, prompt, params = {}) {
     seconds: String(params.duration || extra.duration || '5'),
     size: agnesVideoSize(whOf(params).w, whOf(params).h, extra.size),
     aspect_ratio: params.aspect_ratio || params.aspectRatio || extra.aspect_ratio || '16:9',
-    seed: params.seed != null ? params.seed : undefined, // 留空 = 供应商默认（F9：不再强塞 42）
+    seed: agnesSeed(params.seed), // 留空 = 供应商默认（F9：不再强塞 42）
     images,
     audios: audios.length ? audios : undefined,
   }, {
@@ -1878,7 +1897,8 @@ async function voiceClone(config, text, params = {}) {
       node.inputs.text = String(text || '');
       if ('lang' in node.inputs) node.inputs.lang = lang;
       if (durationFactor != null && 'duration_factor' in node.inputs) node.inputs.duration_factor = durationFactor;
-      if (params.seed != null && params.seed !== '' && 'seed' in node.inputs) node.inputs.seed = +params.seed;
+      // seed 字段可能被转换器丢弃（未进模板 inputs）：显式传了就直接写入，不依赖字段是否已存在
+      if (params.seed != null && params.seed !== '') node.inputs.seed = +params.seed;
     }
   }
 
